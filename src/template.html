@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>銀家麻將｜高齡友善 16 張原型</title>
+<meta name="description" content="銀家 EnJoy 銀家麻將：台灣 16 張麻將，高齡模式大字慢慢打、一般模式快節奏，麻將學堂、AI 輔助、每日 10／20 局。">
+<meta name="theme-color" content="#1f5b45">
+<link rel="icon" href="assets/logo-mark.webp">
+<link rel="apple-touch-icon" href="assets/logo-mark.webp">
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand"><img class="logo-mark" src="assets/logo-mark.webp" alt="銀家 EnJoy"><span>銀家麻將<small>銀家 EnJoy・一起玩 才是贏家</small></span></div>
+    <div class="topinfo">
+      <span class="pill round">今日 <b id="round-no">0/10</b> 局</span>
+      <span class="pill">剩 <b id="wall-left">0</b> 張</span>
+      <span class="pill"><i class="coin"></i> <b id="my-coins">0</b></span>
+    </div>
+    <button class="icon-btn" id="btn-settings" aria-label="設定">⚙ 設定</button>
+  </header>
+
+  <section class="opps" id="opps"></section>
+
+  <section class="center">
+    <div class="last-discard" id="last-discard"><div class="who"><b>準備開局</b>按「開始」</div></div>
+    <div class="msg" id="msg"></div>
+    <div class="my-river-wrap"><div class="label-sm">我打過的牌</div><div class="river" id="my-river"></div></div>
+  </section>
+
+  <section class="me">
+    <div class="me-bar" id="me-bar">
+      <img class="avatar" id="me-avatar" src="assets/av02m.webp" alt="我的頭像">
+      <div><div class="opp-name" id="me-name">我</div><div class="opp-sub" id="me-sub"></div></div>
+      <div class="flowers" id="me-flowers"></div>
+      <div class="me-melds" id="me-melds"></div>
+      <div class="toggles"><button class="ai-toggle auto-toggle" id="btn-auto" aria-pressed="false">🙋 代打<b>關</b></button>
+      <button class="ai-toggle" id="btn-ai" aria-pressed="false">🤖 AI輔助<b>關</b></button></div>
+    </div>
+    <div class="hint" id="hint"></div>
+    <div class="hand locked" id="hand"></div>
+    <div class="actions" id="actions"></div>
+  </section>
+</div>
+
+<div class="overlay" id="ov-claim"><div class="sheet" id="claim-sheet"></div></div>
+<div class="overlay middle" id="ov-result"><div class="sheet" id="result-sheet"></div></div>
+<div class="overlay middle" id="ov-settings"><div class="sheet" id="settings-sheet"></div></div>
+<div class="overlay middle" id="ov-tut"><div class="sheet" id="tut-sheet"></div></div>
+<div class="toast" id="toast"></div>
+<div class="celebrate" id="celebrate" aria-live="polite"></div>
+<div class="stage" id="stage"></div>
+<div class="redpack" id="redpack"></div>
+
+<div class="screen" id="scr-login">
+  <div class="login-card">
+    <img class="login-logo" src="assets/logo-full.webp" alt="銀家 EnJoy">
+    <h1>銀家麻將</h1>
+    <p class="login-sub">台灣 16 張・一起玩 才是贏家</p>
+    <div class="login-pane show" data-pane="main">
+      <button class="btn-line" id="btn-line"><span class="pv">LINE</span>LINE 一鍵登入</button>
+      <button class="btn-google" id="btn-google"><span class="pv g">G</span>用 Google 帳號登入</button>
+      <button class="btn-google btn-phone" id="btn-phone"><span class="pv ph">📱</span>手機號碼簡訊登入</button>
+    </div>
+    <div class="login-pane" data-pane="phone">
+      <label class="nick-label" for="ph-input">請輸入手機號碼</label>
+      <input id="ph-input" class="nick-input" inputmode="numeric" autocomplete="tel" maxlength="10" placeholder="0912345678">
+      <p class="field-err" id="ph-err"></p>
+      <div class="row-btns"><button class="btn-pass" id="ph-back">◀ 返回</button><button class="btn-primary" id="ph-send">傳送驗證碼</button></div>
+    </div>
+    <div class="login-pane" data-pane="otp">
+      <p>驗證碼已傳到 <b id="otp-to"></b></p>
+      <input id="otp-input" class="nick-input otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="６位數字" aria-label="簡訊驗證碼">
+      <p class="otp-auto" id="otp-auto"></p>
+      <p class="field-err" id="otp-err"></p>
+      <p class="label-sm" id="otp-left" style="color:#8a7558"></p>
+      <button class="btn-primary btn-big" id="otp-ok" style="width:100%">確認登入</button>
+      <div class="row-btns"><button class="btn-pass" id="otp-back">◀ 改號碼</button><button class="btn-pass" id="otp-resend" disabled>重新傳送</button></div>
+    </div>
+    <p class="login-status" role="status"></p>
+    <p class="login-note">原型示範：按下後會模擬授權成功，不會連到你真正的 LINE、Google 帳號，也不會真的發簡訊。</p>
+  </div>
+</div>
+<div class="screen" id="scr-exit"><div class="login-card"></div></div>
+<div class="screen" id="scr-academy"><div class="login-card acad-card"></div></div>
+<div class="screen" id="scr-create"><div class="login-card create-card" id="create-card"></div></div>
+
+<script>/*__ENGINE__*/</script>
+<script>/*__ACADEMY__*/</script>
+<script>/*__ACCOUNT__*/</script>
+<script>/*__AUDIO__*/</script>
+<script>/*__UI__*/</script>
+</body>
+</html>

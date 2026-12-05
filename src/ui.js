@@ -1,0 +1,1309 @@
+// ============================================================
+// 銀家麻將（高齡友善版）— 介面層
+// ============================================================
+(function () {
+  'use strict';
+  const { T, RULES, STAKES, Game, WIND_CH, CN_NUM } = window.MJ;
+  const AU = window.YJAudio;
+  const PROVIDER_TXT = { line: 'LINE', google: 'Google', phone: '手機號碼' };
+  const $ = id => document.getElementById(id);
+
+  const NAMES = ['我', '王阿姨', '李伯伯', '陳奶奶'];
+  // 銀家 EnJoy Avatar（Q版角色）
+  const CHARS = {
+    '01m': '棒球帽・方框眼鏡', '01f': '交叉髮帶・圓框眼鏡',
+    '02m': '漁夫帽・飛行墨鏡', '02f': '運動空頂帽・星星彩繪',
+    '03m': '報童帽・八字鬍', '03f': '鐘形帽・花瓣彩繪',
+    '04m': '針織毛帽・應援彩繪', '04f': '貝雷帽・貓眼墨鏡',
+    '05m': '巴拿馬草帽・灰鬍', '05f': '寬簷草帽・雀斑',
+  };
+  // 牌友：下家固定大東哥、上家固定小如姐，對家每局從三位長輩隨機
+  const NPC_AV = { dong: 'dong', ru: 'ru', wang: '03f', li: '05m', chen: '04f' };
+  const ELDERS = ['wang', 'li', 'chen'];
+  const SEAT_NPC = { 1: 'dong', 2: 'wang', 3: 'ru' };
+  const AVATARS = ['02m', 'dong', '03f', 'ru'];
+  const avImg = (seat, cls = 'avatar') => `<img class="${cls}" src="assets/av${AVATARS[seat]}.webp" alt="${NAMES[seat]}的頭像">`;
+  const REL = ['', '下家', '對家', '上家'];
+
+  // ---------- 設定（盡量記住，失敗也不影響遊戲） ----------
+  const DEFAULTS = { font: 'big', speed: 'slow', voice: true, sayTiles: true, difficulty: 'easy', hints: true, anim: true, aiAssist: false, avatar: '02m', npcVoice: true, bgm: true, mode: 'senior', matchType: 'single' };
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('yinjia-mj-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('yinjia-mj-' + k, JSON.stringify(v)); } catch (e) { /* 預覽環境可能無法儲存 */ } },
+  };
+  const settings = Object.assign({}, DEFAULTS, store.get('settings', {}));
+  function assignAvatars() {
+    AVATARS[0] = settings.avatar;
+    if (NPC_AV[SEAT_NPC[2]] === settings.avatar) SEAT_NPC[2] = ELDERS.find(e => NPC_AV[e] !== settings.avatar);
+    for (const s of [1, 2, 3]) { AVATARS[s] = NPC_AV[SEAT_NPC[s]]; NAMES[s] = AU.NPC[SEAT_NPC[s]].name; }
+    try { for (const s of [1, 2, 3]) game.players[s].name = NAMES[s]; } catch (e) { /* game 尚未建立 */ }
+    try { setMyVoice(); } catch (e) { }
+  }
+  function setMyVoice() {
+    const male = /m$/.test(settings.avatar);
+    AU.NPC.me = { name: NAMES[0], gender: male ? 'm' : 'f', pitch: male ? 0.85 : 1.15, pitchReal: 1, rate: 1 };
+  }
+  function pickElder() {
+    const pool = ELDERS.filter(e => NPC_AV[e] !== settings.avatar);
+    SEAT_NPC[2] = pool[Math.floor(Math.random() * pool.length)];
+    assignAvatars();
+  }
+  assignAvatars();
+  const SPEED = { slow: { discard: 1200, action: 1100 }, normal: { discard: 700, action: 700 } };
+  // 遊戲模式：高齡模式＝目前節奏；一般模式（20–50 歲）參考開源程式的快速檔與連線麻將常見的出牌倒數
+  const MODES = {
+    senior: { name: '高齡模式', age: '50 歲以上', desc: '慢慢打、不限時、語音放慢', turnSec: 0, claimSec: 0, voiceRate: 0.85, npcRate: 1, stageMs: [3600, 2600], celebrateMs: 2200 },
+    general: { name: '一般模式', age: '20–50 歲', desc: '快節奏，出牌 15 秒、吃碰 8 秒倒數', turnSec: 15, claimSec: 8, voiceRate: 1.1, npcRate: 1.2, stageMs: [1600, 1200], celebrateMs: 1300, speed: { discard: 450, action: 400 } },
+  };
+  const M = () => MODES[settings.mode] || MODES.senior;
+  const dailyLimit = () => settings.mode === 'general' ? 20 : 10;
+  const pace = kind => (M().speed || SPEED[settings.speed])[kind] || 500;
+  // 倒數計時（一般模式）
+  const timer = { id: null, left: 0, onEnd: null };
+  function startTimer(sec, onEnd) {
+    stopTimer();
+    if (!sec) return;
+    timer.left = sec; timer.onEnd = onEnd;
+    timer.id = setInterval(() => {
+      timer.left--;
+      document.querySelectorAll('.cd-num').forEach(e => { e.textContent = timer.left; e.parentElement.classList.toggle('urgent', timer.left <= 3); });
+      if (timer.left <= 3 && timer.left > 0) tick(1000, .04);
+      if (timer.left <= 0) { const f = timer.onEnd; stopTimer(); if (f) f(); }
+    }, 1000);
+  }
+  function stopTimer() { clearInterval(timer.id); timer.id = null; timer.left = 0; timer.onEnd = null; }
+  const cdHTML = () => timer.id ? `<span class="countdown"><span class="cd-num">${timer.left}</span>秒</span>` : '';
+
+  // ---------- 語音（速度放慢 15%） ----------
+  function say(text, interrupt) {
+    if (!settings.voice || !('speechSynthesis' in window)) return;
+    try {
+      if (interrupt) speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'zh-TW'; u.rate = M().voiceRate;
+      speechSynthesis.speak(u);
+    } catch (e) { }
+  }
+
+  // ---------- 小音效 ----------
+  let actx = null;
+  function tick(freq = 520, dur = 0.06) {
+    if (!settings.voice) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.frequency.value = freq; o.type = 'triangle';
+      g.gain.setValueAtTime(0.12, actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+      o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + dur);
+    } catch (e) { }
+  }
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  // ---------- 牌面 ----------
+  function tileEl(k, size = '') {
+    const d = document.createElement('div');
+    d.className = 'tile' + (size ? ' ' + size : '');
+    if (k == null) { d.classList.add('back'); return d; }
+    if (k < 27) {
+      d.classList.add(['wan', 'tong', 'tiao'][T.suit(k)]);
+      d.innerHTML = `<span class="n">${CN_NUM[k % 9]}</span><span class="s">${['萬', '筒', '條'][T.suit(k)]}</span>`;
+    } else if (k < 34) {
+      d.classList.add(['e', 's', 'w', 'n', 'zhong', 'fa', 'bai'][k - 27]);
+      d.innerHTML = `<span class="h">${T.name(k)}</span>`;
+    } else {
+      d.classList.add('flower');
+      d.innerHTML = `<span class="h">${T.name(k)}</span>`;
+    }
+    d.setAttribute('aria-label', T.sayName(k));
+    return d;
+  }
+  function meldEl(m, size) {
+    const w = document.createElement('div');
+    w.className = 'meld';
+    m.tiles.forEach((t, i) => {
+      const hide = m.concealed && (i === 0 || i === 3);
+      w.appendChild(tileEl(hide ? null : t, size));
+    });
+    return w;
+  }
+  function chipHTML(k, left) {
+    return `<span class="chip">${tileEl(k, 'xs').outerHTML}${T.name(k)}${left != null ? `<small>（剩${left}）</small>` : ''}</span>`;
+  }
+
+  let toastTimer = null;
+  function toast(text) {
+    const t = $('toast');
+    t.textContent = text; t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 1100);
+  }
+
+  // ---------- 狀態 ----------
+  const ui = {
+    mode: 'idle',       // idle | myTurn | claim
+    turnSeat: null,
+    lastDiscard: null,  // {seat,k}
+    drawn: null,
+    turnOpts: null,
+    selected: null,     // 顯示序的 index
+    suggestK: null,
+    resolveTurn: null,
+    resolveClaim: null,
+    sessionStart: Date.now(),
+    tingSaid: {}, speechWait: null, autoPlay: false, match: null, speakingSeat: null,
+    lastRest: Date.now(),
+    roundsToday: store.get('rounds-' + new Date().toDateString(), 0),
+  };
+
+  const io = {
+    event(type, d) { onEvent(type, d); },
+    async pause(kind) {
+      await sleep(pace(kind));
+      // 牌友在說話：等他說完再繼續（吃、碰、槓、聽牌）
+      if (ui.speechWait) { const w = ui.speechWait; ui.speechWait = null; await w; }
+    },
+    humanTurn(opts) {
+      ui.mode = 'myTurn'; ui.turnSeat = 0; ui.drawn = opts.drawn; ui.turnOpts = opts; ui.selected = null; ui.suggestK = null;
+      if (settings.aiAssist && !opts.canWin) { ui.suggestK = game.suggestDiscard(); game.stats.hintsUsed++; }
+      if (ui.autoPlay) { setTimeout(() => autoTurn(), pace('discard')); render(); return new Promise(res => { ui.resolveTurn = res; }); }
+      // 一般模式：時間到自動出牌（能胡就胡，否則打 AI 建議的牌）
+      startTimer(M().turnSec, () => {
+        if (ui.mode !== 'myTurn') return;
+        toast('時間到，自動出牌');
+        finishTurn(opts.canWin ? { type: 'win' } : { type: 'discard', k: game.suggestDiscard() });
+      });
+      render();
+      if (opts.canWin) { say('可以自摸胡牌了！', true); }
+      else if (settings.aiAssist) say('輪到你，建議打' + T.sayName(ui.suggestK));
+      else say('輪到你了');
+      return new Promise(res => { ui.resolveTurn = res; });
+    },
+    humanClaim(c) {
+      if (ui.autoPlay) {
+        const choice = game.recommendClaim(c.k, c.from, c.opts);
+        if (choice.type !== 'pass') toast(`代打：${{ win: '胡牌', kong: '槓', pong: '碰', chow: '吃' }[choice.type]}`);
+        return sleep(pace('action')).then(() => choice);
+      }
+      ui.mode = 'claim';
+      render();
+      showClaim(c);
+      startTimer(M().claimSec, () => {
+        const btns = document.querySelectorAll('#claim-btns button');
+        const choice = c.opts.win ? btns[0] : btns[btns.length - 1];   // 能胡自動胡，否則「過」
+        if (choice) choice.click();
+      });
+      return new Promise(res => { ui.resolveClaim = res; });
+    },
+  };
+
+  const game = new Game(io, { difficulty: settings.difficulty });
+  game.players.forEach((p, i) => { p.name = NAMES[i]; });
+  const Acc = window.YJAccount;
+  let profile = null;
+  game.players[0].coins = 0;
+  const KIND_TXT = { match: '一圈賽名次獎勵', badge: '勳章獎勵', redpack: '福氣紅包', academy: '學堂獎勵', daily: '每日基本銀幣', aid: '加碼補助', win: '胡牌', self: '自摸', deal: '放槍', paid: '被自摸', other: '別家胡', draw: '流局' };
+
+  // ---------- 事件 ----------
+  function onEvent(type, d) {
+    const p = d && d.seat != null ? game.players[d.seat] : null;
+    switch (type) {
+      case 'dealt':
+        ui.tingSaid = {}; ui.speechWait = null;
+        ui.lastDiscard = null; setMsg(`${game.players[game.dealer].name}當莊，開始囉！`);
+        say(`開始囉，${game.players[game.dealer].name}當莊`);
+        break;
+      case 'draw':
+        ui.turnSeat = d.seat;
+        if (!p.human) setMsg(`${p.name}摸牌中…`);
+        break;
+      case 'flower':
+        if (p.human) { toast('補花 ' + T.name(d.k)); say('補花'); }
+        break;
+      case 'discard':
+        ui.lastDiscard = { seat: d.seat, k: d.k };
+        tick();
+        if (settings.sayTiles) say((p.human ? '' : '') + T.sayName(d.k), true);
+        setMsg(p.human ? '' : `${p.name}打出 ${T.name(d.k)}`);
+        if (!p.human && !ui.tingSaid[d.seat] && window.MJ.waits(p.hand, p.melds.length).length) {
+          ui.tingSaid[d.seat] = true;
+          if (settings.npcVoice) {
+            const id = SEAT_NPC[d.seat], line = AU.pick(AU.NPC[id].ting);
+            AU.speakAs(id, line, settings.voice, false);   // 排在唸牌之後
+            bubbles[d.seat] = line; clearTimeout(bubbles['t' + d.seat]);
+            bubbles['t' + d.seat] = setTimeout(() => { delete bubbles[d.seat]; render(); }, 3500);
+            ui.speechWait = AU.waitSpeech();
+            markSpeaking(d.seat, ui.speechWait);
+          }
+        }
+        break;
+      case 'pong': case 'chow': case 'kong': {
+        const w = { pong: '碰', chow: '吃', kong: '槓' }[type];
+        toast(`${p.name} ${w}！`); tick(380, .12);
+        if (!p.human) npcTalk(d.seat, type); else say(w, true);
+        ui.turnSeat = d.seat; ui.lastDiscard = null;
+        setMsg(`${p.name}${w}了 ${T.name(d.k)}`);
+        break;
+      }
+      case 'roundEnd':
+        ui.mode = 'idle';
+        if (d.type === 'win') celebrate(d);
+        setTimeout(() => maybeRedpack(d).then(() => showResult(d)), d.type === 'win' ? M().celebrateMs + 100 : 700);
+        break;
+    }
+    render();
+  }
+
+  function setMsg(t) { $('msg').textContent = t; }
+
+  // 胡牌表演：自摸／胡牌大字＋金幣灑落；5 台以上加「大牌」
+  function celebrate(r) {
+    if (!settings.anim) return;
+    const el = $('celebrate');
+    const tai = r.tai + (r.seat === r.dealerSeat ? r.dealerTai : 0);
+    const word = r.selfDraw ? '自摸' : '胡牌';
+    el.innerHTML = `<div class="cel-card">${avImg(r.seat, 'avatar lg')}<div class="cel-word">${word}！</div>
+      <div class="cel-sub"></div>${tai >= 5 ? `<div class="cel-big">🎊 ${tai} 台大牌</div>` : ''}</div>` +
+      Array.from({ length: 18 }, (_, i) => `<i class="coin cel-coin" style="left:${5 + i * 5.2}%;animation-delay:${(i % 6) * 0.12}s;font-size:${18 + (i % 3) * 8}px"></i>`).join('');
+    el.querySelector('.cel-sub').textContent = game.players[r.seat].name;
+    el.classList.add('show');
+    tick(660, .12); setTimeout(() => tick(880, .18), 140);
+    setTimeout(() => el.classList.remove('show'), M().celebrateMs);
+  }
+
+  let speakToken = 0;
+  function markSpeaking(seat, done) {
+    const tok = ++speakToken;
+    ui.speakingSeat = seat; render();
+    Promise.resolve(done).then(() => { if (tok === speakToken) { ui.speakingSeat = null; render(); } });
+  }
+
+  // 牌友說話：語音＋頭像旁的對話泡泡（聽不清楚也看得到）
+  const bubbles = {};
+  function npcTalk(seat, event) {
+    if (!settings.npcVoice) return;
+    const text = AU.npcLine(SEAT_NPC[seat], event, settings.voice);
+    if (!text) return;
+    ui.speechWait = AU.waitSpeech();
+    markSpeaking(seat, ui.speechWait);
+    AU.bgm.duck(3);
+    bubbles[seat] = text;
+    clearTimeout(bubbles['t' + seat]);
+    bubbles['t' + seat] = setTimeout(() => { delete bubbles[seat]; render(); }, 3200);
+    render();
+  }
+
+  // ---------- 畫面 ----------
+  function seatBadges(seat) {
+    const w = game.seatWind(seat);
+    return `<span class="badge wind">${WIND_CH[w]}</span>${seat === game.dealer ? `<span class="badge dealer">莊${game.streak ? '連' + game.streak : ''}</span>` : ''}`;
+  }
+
+  function render() {
+    const P = game.players;
+    $('round-no').textContent = `${Acc.roundsToday(profile)}/${dailyLimit()}`;
+    $('wall-left').textContent = game.wall.length ? game.wallLeft() : '—';
+    $('my-coins').textContent = P[0].coins;
+
+    // 對手（上家、對家、下家）
+    const opps = $('opps'); opps.innerHTML = '';
+    for (const s of [3, 2, 1]) {
+      const p = P[s];
+      const card = document.createElement('div');
+      card.className = 'opp' + (ui.turnSeat === s && game.wall.length ? ' turn' : '') + (ui.speakingSeat === s ? ' speaking' : '');
+      card.innerHTML = (bubbles[s] ? `<div class="bubble">${bubbles[s]}</div>` : '') + `<div class="opp-head">${avImg(s)}
+        <div style="min-width:0"><div class="opp-name">${seatBadges(s)}${p.name}</div>
+        <div class="opp-sub">${REL[s]}｜手牌 ${p.hand.length} 張｜<i class="coin"></i>${p.coins}${p.flowers.length ? '｜花' + p.flowers.length : ''}</div></div></div>`;
+      const ml = document.createElement('div'); ml.className = 'opp-melds';
+      p.melds.forEach(m => ml.appendChild(meldEl(m, 'xs')));
+      card.appendChild(ml);
+      const rv = document.createElement('div'); rv.className = 'river';
+      p.river.forEach((r, i) => {
+        const t = tileEl(r.k, 'sm');
+        if (r.claimed) t.classList.add('claimed');
+        if (ui.lastDiscard && ui.lastDiscard.seat === s && i === p.river.length - 1) t.classList.add('latest');
+        rv.appendChild(t);
+      });
+      card.appendChild(rv);
+      opps.appendChild(card);
+    }
+
+    // 中央：最新打出的牌
+    const ld = $('last-discard');
+    if (ui.lastDiscard) {
+      const lp = P[ui.lastDiscard.seat];
+      ld.innerHTML = `<div class="who"><b>${lp.name}</b>打出</div>`;
+      ld.appendChild(tileEl(ui.lastDiscard.k, 'big'));
+    } else if (!game.wall.length) {
+      ld.innerHTML = `<img class="body-img" src="assets/body${AVATARS[0]}.webp" alt=""><div class="who"><b>歡迎入座</b>三位牌友都到齊了<br>按下「快速入桌」開打</div>`;
+    } else if (game.wall.length) {
+      const tp = ui.turnSeat != null ? P[ui.turnSeat] : null;
+      ld.innerHTML = `<div class="who"><b>${tp ? (tp.human ? '輪到你' : tp.name) : ''}</b>${tp && tp.human ? '請打一張牌' : '思考中…'}</div>`;
+    }
+    const mr = $('my-river'); mr.innerHTML = '';
+    P[0].river.forEach((r, i) => {
+      const t = tileEl(r.k, 'sm'); if (r.claimed) t.classList.add('claimed');
+      if (ui.lastDiscard && ui.lastDiscard.seat === 0 && i === P[0].river.length - 1) t.classList.add('latest');
+      mr.appendChild(t);
+    });
+
+    // 我方
+    $('me-bar').classList.toggle('turn', ui.mode === 'myTurn');
+    $('me-bar').classList.toggle('speaking', ui.speakingSeat === 0);
+    $('me-avatar').src = `assets/av${AVATARS[0]}.webp`;
+    const au = $('btn-auto');
+    au.classList.toggle('on', !!ui.autoPlay);
+    au.innerHTML = `🙋 代打<b>${ui.autoPlay ? '開' : '關'}</b>`;
+    au.setAttribute('aria-pressed', ui.autoPlay ? 'true' : 'false');
+    const ai = $('btn-ai');
+    ai.classList.toggle('on', !!settings.aiAssist);
+    ai.innerHTML = `🤖 AI輔助<b>${settings.aiAssist ? '開' : '關'}</b>`;
+    ai.setAttribute('aria-pressed', settings.aiAssist ? 'true' : 'false');
+    $('me-sub').innerHTML = `${seatBadges(0)}<i class="coin"></i>${P[0].coins}`;
+    $('me-name').textContent = NAMES[0];
+    const fl = $('me-flowers'); fl.innerHTML = '';
+    P[0].flowers.forEach(f => fl.appendChild(tileEl(f, 'xs')));
+    const mm = $('me-melds'); mm.innerHTML = '';
+    P[0].melds.forEach(m => mm.appendChild(meldEl(m, 'sm')));
+
+    renderHand();
+    renderHint();
+    renderActions();
+  }
+
+  function displayHand() {
+    const h = game.players[0].hand.slice();
+    let newK = null;
+    if (ui.mode === 'myTurn' && ui.drawn != null && h.includes(ui.drawn)) {
+      h.splice(h.lastIndexOf(ui.drawn), 1);
+      h.sort((a, b) => a - b);
+      h.push(ui.drawn); newK = ui.drawn;
+    } else h.sort((a, b) => a - b);
+    return { h, newK };
+  }
+
+  function sizeTiles(n) {
+    const hand = $('hand');
+    const W = hand.clientWidth || window.innerWidth - 16;
+    const minW = settings.font === 'xbig' ? 58 : settings.font === 'big' ? 52 : settings.mode === 'general' ? 38 : 46;
+    const maxW = 76;
+    const gap = 4;
+    let rows = 1;
+    while (rows < 4 && Math.ceil(n / rows) * (minW + gap) + minW * .3 > W) rows++;
+    const per = Math.ceil(n / rows);
+    const tw = Math.max(36, Math.min(maxW, Math.floor((W - minW * .3) / per) - gap));
+    document.documentElement.style.setProperty('--tw', tw + 'px');
+    const rw = window.innerWidth < 640 ? 26 : window.innerWidth < 900 ? 30 : 34;
+    document.documentElement.style.setProperty('--rw', rw + 'px');
+  }
+
+  function renderHand() {
+    const el = $('hand'); el.innerHTML = '';
+    const { h, newK } = displayHand();
+    sizeTiles(h.length);
+    el.classList.toggle('locked', ui.mode !== 'myTurn');
+    h.forEach((k, i) => {
+      const t = tileEl(k);
+      if (newK != null && i === h.length - 1) t.classList.add('new');
+      if (ui.selected === i) t.classList.add('sel');
+      if (settings.aiAssist && ui.suggestK === k && h.indexOf(k) === i) t.classList.add('suggest');
+      t.addEventListener('click', () => onTileTap(i, k));
+      el.appendChild(t);
+    });
+  }
+
+  function renderHint() {
+    const el = $('hint');
+    el.className = 'hint'; el.innerHTML = '';
+    if (!game.wall.length) return;
+    if (!settings.hints) { if (ui.mode === 'myTurn' && timer.id) { el.innerHTML = cdHTML() + '輪到你出牌'; el.classList.add('show'); } return; }
+    if (ui.mode === 'myTurn') {
+      if (ui.selected != null) {
+        const k = displayHand().h[ui.selected];
+        const w = game.previewDiscard(k);
+        el.innerHTML = w.length
+          ? `打出 ${T.name(k)} 後就聽牌，等：${w.map(x => chipHTML(x.k, x.left)).join('')}`
+          : `打出 ${T.name(k)} 後還沒聽牌。再點一次同一張、或按「打出」確認。`;
+        if (w.length) el.classList.add('good');
+      } else if (ui.turnOpts && ui.turnOpts.canWin) {
+        el.innerHTML = '🎉 你的牌已經可以胡了！按紅色「胡牌」按鈕。';
+        el.classList.add('good');
+      } else if (settings.aiAssist && ui.suggestK != null) {
+        const w = game.previewDiscard(ui.suggestK);
+        el.innerHTML = `🤖 AI 建議打 ${chipHTML(ui.suggestK)}（金框那張）` +
+          (w.length ? `，打完就聽：${w.map(x => chipHTML(x.k, x.left)).join('')}` : '');
+        el.classList.add('ai');
+      } else {
+        el.innerHTML = settings.mode === 'general' ? '點兩下出牌，時間到會自動打出一張。' : '請點一張要打出的牌（點兩下或按「打出」才會真的打出去）。想要幫忙？打開「AI輔助」。';
+      }
+      if (timer.id) el.insertAdjacentHTML('afterbegin', cdHTML());
+      el.classList.add('show');
+      return;
+    }
+    const w = game.currentWaits();
+    if (w.length) {
+      el.innerHTML = `✅ 聽牌中，等：${w.map(x => chipHTML(x.k, x.left)).join('')}`;
+      el.classList.add('show', 'good');
+    }
+  }
+
+  function renderActions() {
+    const el = $('actions'); el.innerHTML = '';
+    const btn = (txt, cls, fn, dis) => {
+      const b = document.createElement('button'); b.className = cls; b.innerHTML = txt; b.disabled = !!dis;
+      b.addEventListener('click', fn); el.appendChild(b); return b;
+    };
+    if (!game.wall.length || (ui.mode === 'idle' && !game.roundNo)) {
+      const mw = document.createElement('div'); mw.className = 'mode-wrap';
+      mw.innerHTML = modeHTML(); el.appendChild(mw); bindMode(mw, () => render());
+      const mt = document.createElement('div'); mt.className = 'mode-wrap';
+      mt.innerHTML = `<div class="stake-label">賽制</div><div class="mode-seg">${[['single', '單局', '打一局算一局'], ['circle', '一圈 4 局', '每局換莊，4 局後排名，第 1 名 +30']].map(([v, n, d]) =>
+        `<button data-mt="${v}" class="${settings.matchType === v ? 'on' : ''}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>`;
+      el.appendChild(mt);
+      mt.querySelectorAll('[data-mt]').forEach(b => b.addEventListener('click', () => { settings.matchType = b.dataset.mt; store.set('settings', settings); tick(640, .05); render(); }));
+      const wrap = document.createElement('div'); wrap.className = 'stake-wrap';
+      wrap.innerHTML = stakeHTML(); el.appendChild(wrap); bindStake(wrap);
+      const full = Acc.roundsToday(profile) >= dailyLimit();
+      btn(full ? `今天 ${dailyLimit()} 局打完了，明天見` : (settings.matchType === 'circle' ? '開始一圈 4 局 ▶' : '快速入桌 ▶'), 'btn-primary btn-big', startRound, full || (settings.matchType === 'circle' && dailyLimit() - Acc.roundsToday(profile) < 4));
+      btn('📖 麻將學堂', 'btn-ghost', openAcademy);
+      return;
+    }
+    if (ui.mode !== 'myTurn') return;
+    const o = ui.turnOpts;
+
+    if (o.canWin) btn('胡牌！', 'btn-win', () => finishTurn({ type: 'win' }));
+    for (const kg of o.kongs) btn(`槓 ${T.name(kg.k)}`, 'btn-kong', () => finishTurn({ type: 'kong', k: kg.k, kind: kg.kind }));
+    const selK = ui.selected != null ? displayHand().h[ui.selected] : null;
+    btn(selK != null ? `打出【${T.name(selK)}】` : '打出', 'btn-primary', () => { if (selK != null) finishTurn({ type: 'discard', k: selK }); }, selK == null);
+  }
+
+  function onTileTap(i, k) {
+    if (ui.mode !== 'myTurn') return;
+    if (ui.selected === i) { finishTurn({ type: 'discard', k }); return; }
+    ui.selected = i; tick(700, .04);
+    say(T.sayName(k), true);
+    render();
+  }
+
+  function finishTurn(act) {
+    if (!ui.resolveTurn) return;
+    const r = ui.resolveTurn; ui.resolveTurn = null; stopTimer();
+    ui.mode = 'idle'; ui.selected = null; ui.suggestK = null; ui.drawn = null;
+    if (act.type === 'win') { say('胡了！', true); }
+    r(act);
+  }
+
+  // ---------- 吃碰槓胡 ----------
+  function showClaim({ k, from, opts }) {
+    const sh = $('claim-sheet');
+    const fp = game.players[from];
+    sh.innerHTML = `<h2>要不要這張牌？</h2>
+      <div class="claim-tile"><span>${fp.name}打出</span>${tileEl(k, 'big').outerHTML}</div>
+      <div class="claim-btns" id="claim-btns"></div>
+      <p class="label-sm claim-time" style="color:#666;text-align:center;margin-top:10px">${M().claimSec ? `<span class="countdown"><span class="cd-num">${M().claimSec}</span>秒</span> 時間到自動${opts.win ? '胡牌' : '過'}` : '不限時，慢慢想沒關係'}</p>`;
+    const box = sh.querySelector('#claim-btns');
+    const rec = settings.aiAssist ? game.recommendClaim(k, from, opts) : null;
+    const isRec = c => rec && rec.type === c.type && (c.type !== 'chow' || (rec.pair && rec.pair[0] === c.pair[0] && rec.pair[1] === c.pair[1]));
+    const add = (html, cls, choice) => {
+      const b = document.createElement('button'); b.className = cls + (isRec(choice) ? ' rec' : ''); b.innerHTML = html;
+      b.addEventListener('click', () => { stopTimer(); $('ov-claim').classList.remove('show'); const r = ui.resolveClaim; ui.resolveClaim = null; ui.mode = 'idle'; r(choice); });
+      box.appendChild(b);
+    };
+    const words = [];
+    if (opts.win) { add('胡牌！', 'btn-win', { type: 'win' }); words.push('胡'); }
+    if (opts.kong) { add('槓', 'btn-kong', { type: 'kong' }); words.push('槓'); }
+    if (opts.pong) { add('碰', 'btn-primary', { type: 'pong' }); words.push('碰'); }
+    for (const pair of opts.chows) {
+      const tiles = [pair[0], k, pair[1]].sort((a, b) => a - b).map(x => tileEl(x, 'xs').outerHTML).join('');
+      add(`<span class="lbl">吃</span>${tiles}`, 'chow-opt', { type: 'chow', pair });
+      if (!words.includes('吃')) words.push('吃');
+    }
+    add('不要，過', 'btn-pass', { type: 'pass' });
+    if (rec) {
+      const recTxt = { win: '胡牌', kong: '槓', pong: '碰', chow: '吃', pass: '不要，過' }[rec.type];
+      sh.querySelector('h2').insertAdjacentHTML('afterend', `<p class="ai-note">🤖 AI 建議：<b>${recTxt}</b>（亮框的按鈕）</p>`);
+    }
+    $('ov-claim').classList.add('show');
+    say(`可以${words.join('、')}，要不要？` + (rec ? `建議${{ win: '胡', kong: '槓', pong: '碰', chow: '吃', pass: '過' }[rec.type]}` : ''));
+  }
+
+  // ---------- 結算 ----------
+  function showResult(r) {
+    const P = game.players;
+    const sh = $('result-sheet');
+    let html = '';
+    const before = P.map(p => p.coins);
+    const delta = [0, 0, 0, 0];
+    if (r.type === 'win') {
+      const w = P[r.seat];
+      r.pays.forEach(x => { delta[x.seat] -= x.amt; delta[r.seat] += x.amt; });
+      const title = r.seat === 0 ? (r.selfDraw ? '🎉 你自摸了！' : '🎉 你胡牌了！') : `${w.name}${r.selfDraw ? '自摸' : '胡牌'}`;
+      html += `<div class="win-av">${avImg(r.seat, 'avatar lg')}</div><h2>${title}</h2>`;
+      if (!r.selfDraw) html += `<p style="text-align:center">${P[r.from].name}打出 ${T.name(r.winTile)}${r.from === 0 ? '（下次小心這張就好）' : ''}</p>`;
+      const hand = document.createElement('div'); hand.className = 'win-hand';
+      w.melds.forEach(m => hand.appendChild(meldEl(m, 'sm')));
+      let marked = false;
+      w.hand.forEach(k => { const t = tileEl(k, 'sm'); if (k === r.winTile && !marked) { t.classList.add('latest'); marked = true; } hand.appendChild(t); });
+      html += hand.outerHTML;
+      const items = r.items.slice();
+      const dealerWin = r.seat === r.dealerSeat;
+      const dealerPaid = !r.selfDraw && r.from === r.dealerSeat;
+      const dl = `莊家${r.streak ? '（連' + r.streak + '拉' + r.streak + '）' : ''}`;
+      let rows = items.map(x => `<div><span>${x.label}</span><span>${x.n} 台</span></div>`).join('');
+      let total = r.tai, note = '';
+      if (dealerWin || dealerPaid) { rows += `<div><span>${dl}</span><span>${r.dealerTai} 台</span></div>`; total += r.dealerTai; }
+      else if (r.selfDraw) note = `<p class="label-sm" style="color:#555">${P[r.dealerSeat].name}是莊家，要多付 ${r.dealerTai} 台。</p>`;
+      if (!items.length && !(dealerWin || dealerPaid)) rows += `<div><span>無台（只算底）</span><span>0 台</span></div>`;
+      html += `<div class="result-tai">${rows}<div><span>合計</span><span>${total} 台</span></div></div>${note}`;
+      html += `<p class="label-sm" style="color:#555">這桌 ${game.stake.base} 銀幣桌：底 ${game.stake.base} ＋ 每台 ${game.stake.perTai}，每家最多付 ${game.stake.cap}（有上限，安心玩）</p>`;
+    } else {
+      html += `<h2>😌 流局</h2><p style="text-align:center">牌摸完了，沒有人胡牌。${P[r.dealerSeat].name}繼續當莊。</p>`;
+    }
+    delta[0] += RULES.JOIN_BONUS;
+    html += `<table class="coins-table">${P.map((p, i) => `<tr><td>${avImg(i, 'avatar sm')} ${p.name}</td>
+      <td style="text-align:right" class="${delta[i] > 0 ? 'plus' : delta[i] < 0 ? 'minus' : ''}">${delta[i] > 0 ? '+' : ''}${delta[i]}</td>
+      <td style="text-align:right"><i class="coin"></i> ${p.coins}</td></tr>`).join('')}</table>`;
+    html += `<p class="label-sm" style="color:#1b7a3e;text-align:center">含陪玩獎勵 +${RULES.JOIN_BONUS} 銀幣：一起玩，就是贏家！</p>`;
+
+    ui.roundsToday = profile ? Acc.roundsToday(profile) + 1 : ui.roundsToday + 1;
+    const s = r.stats || {};
+    html += `<div class="coach">🧠 <b>動腦小教練</b><br>今天已經打了 <b>${ui.roundsToday}</b> 局。這局你做了 <b>${s.discards || 0}</b> 次出牌判斷${s.claims ? `、<b>${s.claims}</b> 次吃碰槓` : ''}${s.hintsUsed ? `，有 ${s.hintsUsed} 次參考 AI 輔助` : ''}。手腦並用，很棒！</div>`;
+
+    const minutes = Math.floor((Date.now() - ui.lastRest) / 60000);
+    if (minutes >= 30) {
+      html += `<div class="coach" style="background:#fff3d6;color:#5a3d00">☕ 已經連續玩了 ${minutes} 分鐘，起來喝口水、動動肩膀，再回來繼續吧！</div>`;
+      ui.lastRest = Date.now();
+      say('玩了一段時間了，起來喝口水，動一動吧');
+    }
+
+    // 銀幣保護：電腦不足自動補；真人低於 100 給一次補助
+    P.forEach((p, i) => { if (i > 0 && p.coins < 200) p.coins = RULES.START_COINS; });
+    if (profile) {
+      let kind = 'draw';
+      if (r.type === 'win') kind = r.seat === 0 ? (r.selfDraw ? 'self' : 'win') : (r.selfDraw ? 'paid' : (r.from === 0 ? 'deal' : 'other'));
+      const myTai = r.type === 'win' && r.seat === 0 ? r.tai + (r.seat === r.dealerSeat ? r.dealerTai : 0) : 0;
+      Acc.recordRound(profile, { kind, delta: delta[0], tai: myTai, coins: P[0].coins });
+      const nb = roundBadges(r, myTai).concat(ui.pendingBadges || []); ui.pendingBadges = [];
+      if (ui.lastRedpack) { html += `<p style="text-align:center;color:#c62828;font-weight:800">🧧 這局還拿到福氣紅包 +${ui.lastRedpack} 銀幣</p>`; ui.lastRedpack = 0; }
+      if (nb.length) html += badgeGainHTML(nb);
+      const aid = Acc.grantAid(profile);
+      if (aid) html += `<p style="text-align:center;color:#1b7a3e;font-weight:700">🎁 銀幣快用完了，今天加碼送你 ${aid} 銀幣！</p>`;
+      P[0].coins = profile.coins;
+      Acc.save(profile);
+    }
+
+    const done = Acc.roundsToday(profile), full = done >= dailyLimit();
+    let matchMid = false;
+    if (ui.match) {
+      const m = ui.match; m.n++;
+      for (let i = 0; i < 4; i++) m.total[i] += delta[i];
+      const order = [0, 1, 2, 3].sort((a, b) => m.total[b] - m.total[a]);
+      const medal = ['🥇', '🥈', '🥉', '4'];
+      const rows = order.map((sIdx, rank) => `<tr class="${sIdx === 0 ? 'me-row' : ''}"><td>${m.n === 4 ? medal[rank] : rank + 1}</td><td>${avImg(sIdx, 'avatar sm')} ${P[sIdx].name}</td>
+        <td style="text-align:right" class="${m.total[sIdx] > 0 ? 'plus' : m.total[sIdx] < 0 ? 'minus' : ''}">${m.total[sIdx] > 0 ? '+' : ''}${m.total[sIdx]}</td></tr>`).join('');
+      if (m.n < 4) {
+        matchMid = true;
+        html += `<div class="match-box"><div class="mb-title">🀄 一圈 4 局｜第 ${m.n}/4 局戰況</div><table class="coins-table">${rows}</table></div>`;
+      } else {
+        const myRank = order.indexOf(0) + 1;
+        const bonus = myRank === 1 ? 30 : myRank === 2 ? 15 : 0;
+        if (profile && bonus) { Acc.grantMatch(profile, bonus); P0sync(); Acc.save(profile); }
+        html += `<div class="match-box final"><div class="mb-title">🏆 一圈 4 局結束！你是第 ${myRank} 名</div><table class="coins-table">${rows}</table>
+          <p class="label-sm" style="text-align:center;color:#5a3d00">${bonus ? `名次獎勵 +${bonus} 銀幣` : '一起玩，就是贏家！下一圈再拚'}</p></div>`;
+        ui.match = null;
+        setTimeout(() => say(myRank === 1 ? '恭喜你拿下這一圈第一名！' : `這一圈你是第${myRank}名`), 2800);
+      }
+    }
+    if (matchMid) {
+      html += `<div class="row-btns end-btns"><button class="btn-pass" id="btn-leave">放棄這圈</button><button class="btn-primary" id="btn-next">下一局（第 ${ui.match.n + 1}/4 局）</button></div>`;
+    } else
+    html += full
+      ? `<div class="coach" style="background:#fff3d6;color:#5a3d00">🌙 今天已經打滿 ${dailyLimit()} 局囉！休息一下，明天再來陪牌友打牌。</div>`
+      : `<p class="label-sm" style="text-align:center;color:#555">今天第 ${done} 局，還可以玩 ${dailyLimit() - done} 局</p><div class="stake-wrap in-sheet">${stakeHTML()}</div>`;
+    if (!matchMid) html += `<div class="row-btns end-btns"><button class="btn-pass" id="btn-leave">離開牌桌</button>${full ? '' : '<button class="btn-primary" id="btn-next">再來一局</button>'}</div>`;
+    sh.innerHTML = html;
+    $('ov-result').classList.add('show');
+    const sw = sh.querySelector('.stake-wrap'); if (sw) bindStake(sw);
+    const nb = sh.querySelector('#btn-next'); if (nb) nb.addEventListener('click', () => { $('ov-result').classList.remove('show'); startRound(); });
+    sh.querySelector('#btn-leave').addEventListener('click', () => { ui.match = null; $('ov-result').classList.remove('show'); showExit(); });
+    // 牌友的反應
+    if (settings.npcVoice && r.type === 'win' && r.seat !== 0) npcTalk(r.seat, r.selfDraw ? 'self' : 'win');
+    else if (settings.npcVoice && r.type === 'win') npcTalk(1 + Math.floor(Math.random() * 3), 'cheer');
+    else if (settings.npcVoice) npcTalk(1 + Math.floor(Math.random() * 3), 'draw');
+    else if (r.type === 'win') say(r.seat === 0 ? '恭喜你胡牌了！' : `${P[r.seat].name}${r.selfDraw ? '自摸' : '胡牌'}`);
+    else say('流局');
+    if (r.type === 'win' && r.seat === 0) setTimeout(() => say('恭喜你胡牌了！'), 2600);
+    if (full) setTimeout(() => say('今天的局數打完了，休息一下，明天見'), 3500);
+    render();
+  }
+
+  // ---------- 設定 ----------
+  function showSettings() {
+    const sh = $('settings-sheet');
+    const seg = (key, opts) => `<div class="seg" data-key="${key}">${opts.map(([v, l]) => `<button data-v='${JSON.stringify(v)}' class="${settings[key] === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    sh.innerHTML = `<h2>設定</h2>
+      <div class="set-row col"><span>我的帳號</span>
+        <div class="acct-row"><img class="avatar" src="assets/av${AVATARS[0]}.webp" alt=""><div><b id="acct-nick"></b><br><small>玩家編號 ${profile ? profile.playerId : ''}｜${profile ? PROVIDER_TXT[profile.provider] || '' : ''} 登入${profile && profile.phoneMasked ? '（' + profile.phoneMasked + '）' : ''}</small></div></div>
+        <div class="nick-edit"><input id="nick-input" maxlength="8" aria-label="修改暱稱"><button class="btn-pass" id="btn-nick">改暱稱</button></div>
+        <p class="field-err" id="nick-err"></p>
+        <div class="row-btns" style="margin-top:4px"><button class="btn-pass" id="btn-records">📒 我的紀錄</button><button class="btn-pass" id="btn-logout"${running ? ' disabled' : ''}>登出</button></div>
+        ${running ? '<p class="label-sm" style="color:#777">打完這局才能登出</p>' : ''}
+      </div>
+      <div class="set-row col"><span>我的開場語（開局時自動說）</span>
+        <div class="nick-edit"><input id="open-input" maxlength="20" aria-label="開場語"><button class="btn-pass" id="btn-open-try">試聽</button><button class="btn-pass" id="btn-open">儲存</button></div>
+        <div class="chips">${OPEN_PRESETS.map(t => `<button class="chip-btn" data-open="${t}">${t}</button>`).join('')}</div>
+        <p class="field-err" id="open-err"></p>
+      </div>
+      <div class="set-row col"><span>我的造型</span><div class="av-pick">${Object.entries(CHARS).map(([id, label]) =>
+        `<button class="${settings.avatar === id ? 'on' : ''}" data-av="${id}" aria-label="${label}"><img src="assets/av${id}.webp" alt=""><small>${label}</small></button>`).join('')}</div></div>
+      <div class="set-row"><span>AI 輔助（整局建議出牌、吃碰）</span>${seg('aiAssist', [[true, '開'], [false, '關']])}</div>
+      <div class="set-row col"><span>遊戲模式</span>${modeHTML()}</div>
+      <div class="set-row"><span>字和牌的大小</span>${seg('font', [['normal', '標準'], ['big', '大'], ['xbig', '特大']])}</div>
+      <div class="set-row"><span>電腦出牌速度</span>${seg('speed', [['slow', '慢慢來'], ['normal', '一般']])}</div>
+      <div class="set-row"><span>電腦對手</span>${seg('difficulty', [['easy', '輕鬆（練習）'], ['normal', '標準']])}</div>
+      <div class="set-row"><span>聽牌與出牌提示</span>${seg('hints', [[true, '開'], [false, '關']])}</div>
+      <div class="set-row"><span>牌友趣味語音</span>${seg('npcVoice', [[true, '開'], [false, '關']])}</div>
+      <div class="set-row"><span>背景音樂</span>${seg('bgm', [[true, '開'], [false, '關']])}</div>
+      <div class="set-row"><span>語音與音效</span>${seg('voice', [[true, '開'], [false, '關']])}</div>
+      <div class="set-row"><span>唸出每張打出的牌</span>${seg('sayTiles', [[true, '開'], [false, '關']])}</div>
+      <div class="set-row"><span>畫面動畫</span>${seg('anim', [[true, '開'], [false, '關']])}</div>
+      <p class="label-sm" style="color:#555">「輕鬆」模式：電腦不吃牌、只碰字牌，也不會胡你打出的牌，適合剛開始熟悉。</p>
+      <div class="row-btns"><button class="btn-ghost" style="color:#333;border-color:#ccc" id="btn-tut">看教學</button><button class="btn-ghost" style="color:#333;border-color:#ccc" id="btn-acad"${running ? ' disabled' : ''}>麻將學堂</button><button class="btn-primary" id="btn-close-set">好了</button></div>
+      <p class="credit">原型改寫自開源專案 chiisen/mahjang-game（MIT 授權）</p>`;
+    sh.querySelectorAll('.seg').forEach(g => g.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      settings[g.dataset.key] = JSON.parse(b.dataset.v);
+      store.set('settings', settings); applySettings(); showSettings();
+      if (g.dataset.key === 'bgm') { if (settings.bgm) AU.bgm.start(); else AU.bgm.stop(); }
+    }));
+    bindMode(sh, () => showSettings());
+    sh.querySelectorAll('[data-av]').forEach(b => b.addEventListener('click', () => {
+      settings.avatar = b.dataset.av; store.set('settings', settings); assignAvatars();
+      if (profile) { profile.avatar = settings.avatar; Acc.save(profile); }
+      applySettings(); showSettings();
+    }));
+    if (profile) { sh.querySelector('#acct-nick').textContent = profile.nickname; sh.querySelector('#nick-input').value = profile.nickname; }
+    sh.querySelector('#btn-nick').addEventListener('click', () => {
+      const v = sh.querySelector('#nick-input').value, err = checkNick(v);
+      sh.querySelector('#nick-err').textContent = err;
+      if (err || !profile) return;
+      profile.nickname = Acc.clean(v); NAMES[0] = profile.nickname; game.players[0].name = profile.nickname;
+      Acc.save(profile); toast('暱稱已更新'); showSettings();
+    });
+    sh.querySelector('#nick-input').addEventListener('input', () => { sh.querySelector('#nick-err').textContent = ''; });
+    const oi = sh.querySelector('#open-input');
+    oi.value = (profile && profile.openLine) || DEFAULT_OPEN;
+    const saveOpen = v => {
+      const t = String(v || '').replace(/[<>&"'`\\]/g, '').trim().slice(0, 20);
+      if (t.length < 2) { sh.querySelector('#open-err').textContent = '開場語至少 2 個字'; return false; }
+      if (profile) { profile.openLine = t; Acc.save(profile); }
+      oi.value = t; sh.querySelector('#open-err').textContent = ''; toast('開場語已儲存'); return t;
+    };
+    sh.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { const t = saveOpen(b.dataset.open); if (t) { setMyVoice(); AU.speakAs('me', t, settings.voice); } }));
+    sh.querySelector('#btn-open').addEventListener('click', () => saveOpen(oi.value));
+    sh.querySelector('#btn-open-try').addEventListener('click', () => { setMyVoice(); AU.speakAs('me', oi.value || DEFAULT_OPEN, settings.voice); });
+    sh.querySelector('#btn-records').addEventListener('click', () => { $('ov-settings').classList.remove('show'); showRecords(); });
+    sh.querySelector('#btn-logout').addEventListener('click', () => {
+      if (running) return;
+      Acc.session.set(false); profile = null; $('ov-settings').classList.remove('show'); showLogin();
+    });
+    sh.querySelector('#btn-close-set').addEventListener('click', () => $('ov-settings').classList.remove('show'));
+    sh.querySelector('#btn-tut').addEventListener('click', () => { $('ov-settings').classList.remove('show'); showTutorial(0); });
+    sh.querySelector('#btn-acad').addEventListener('click', () => { if (running) return; $('ov-settings').classList.remove('show'); openAcademy(); });
+    $('ov-settings').classList.add('show');
+  }
+
+  function applySettings() {
+    document.body.classList.toggle('big', settings.font === 'big');
+    document.body.classList.toggle('xbig', settings.font === 'xbig');
+    document.body.classList.toggle('no-anim', !settings.anim);
+    game.opts.difficulty = settings.difficulty;
+    render();
+  }
+
+  // ---------- 新手教學 ----------
+  const TUT = [
+    { t: '歡迎來到銀家麻將', b: '這是台灣 16 張麻將。牌面特別放大，數字用國字寫，萬是紅字、筒是藍字、條是綠字。', ill: [2, 13, 24, 31] },
+    { t: '出牌要點兩下', b: '點一下牌會「浮起來」，再點一次（或按金色「打出」）才會打出去。點錯了，換點別張就好，不會誤打。', ill: [4] },
+    { t: '不會打？打開「AI輔助」', b: '按下「AI輔助」後，整局每次輪到你，AI 都會用金框標出建議打的牌；有人打出能吃碰的牌，也會建議要不要。再按一次就關掉，等你想要時再打開。', ill: [6, 6, 6] },
+    { t: '一起玩，才是贏家', b: '每天登入送 500 基本遊戲銀幣，每打完一局還有陪玩獎勵；輸贏有小額上限，安心玩。玩久了也會提醒你起來動一動。', ill: [33, 32, 31] },
+  ];
+  function showTutorial(i) {
+    const s = TUT[i];
+    const sh = $('tut-sheet');
+    sh.innerHTML = `<div class="tut-step">${i === 0 ? '<img class="logo-full" src="assets/logo-full.webp" alt="銀家 EnJoy">' : ''}<h2>${s.t}</h2><div class="ill">${s.ill.map(k => tileEl(k, 'big').outerHTML).join('')}</div><p>${s.b}</p></div>
+      <div class="row-btns">${i > 0 ? '<button class="btn-pass" id="tut-prev">上一步</button>' : ''}<button class="btn-primary" id="tut-next">${i < TUT.length - 1 ? `下一步（${i + 1}/${TUT.length}）` : '開始玩！'}</button></div>`;
+    $('ov-tut').classList.add('show');
+    say(s.t + '。' + s.b, true);
+    sh.querySelector('#tut-next').addEventListener('click', () => {
+      if (i < TUT.length - 1) showTutorial(i + 1);
+      else { $('ov-tut').classList.remove('show'); store.set('tut', true); if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+    });
+    const prev = sh.querySelector('#tut-prev'); if (prev) prev.addEventListener('click', () => showTutorial(i - 1));
+  }
+
+
+  // ---------- 帳號：登入、建角色、紀錄 ----------
+  const SAMPLE_NAME = { line: '阿明', google: '美玲', phone: '阿彰' };
+  const DEFAULT_OPEN = '大家好，請多多指教！';
+  const OPEN_PRESETS = ['大家好，請多多指教！', '今天手氣一定旺旺來！', '輕鬆打，開心最重要～', '我準備好了，開打吧！', '輸贏都好，一起玩最開心！'];
+  const NICK_SUGGEST = ['快樂阿明', '幸運美玲', '自摸達人', '東風阿伯', '開心阿嬤', '牌桌好手'];
+  function checkNick(v) {
+    const t = String(v || '').trim();
+    if (t.length < 2) return '暱稱至少要 2 個字';
+    if (t.length > 8) return '暱稱最多 8 個字';
+    if (/[<>&"'`\\]/.test(t)) return '暱稱不能有 < > & " \' 這些符號';
+    return '';
+  }
+  function P0sync() { game.players[0].coins = profile.coins; render(); }
+  function storageNote() {
+    const st = Acc.status();
+    return st === 'on' ? '紀錄會存到雲端（換手機也找得回來）' : st === 'readonly' ? '目前沒有雲端寫入權限，紀錄先存在這台裝置' : '紀錄存在這台裝置的瀏覽器';
+  }
+
+  function showLogin() {
+    $('scr-create').classList.remove('show');
+    $('scr-exit').classList.remove('show');
+    const s = $('scr-login');
+    showLoginPane('main');
+    s.querySelector('.login-status').textContent = '';
+    s.querySelectorAll('button').forEach(b => b.disabled = false);
+    s.classList.add('show');
+  }
+
+  async function doLogin(provider) {
+    const s = $('scr-login');
+    s.querySelectorAll('button').forEach(b => b.disabled = true);
+    const st = s.querySelector('.login-status');
+    st.textContent = provider === 'phone' ? '驗證中…' : `正在連線 ${PROVIDER_TXT[provider]}…`;
+    say(provider === 'phone' ? '驗證中' : `正在用${PROVIDER_TXT[provider]}登入`, true);
+    if (settings.bgm) AU.bgm.start();
+    const [found] = await Promise.all([Promise.race([Acc.find(), sleep(6000).then(() => null)]), sleep(1200)]);
+    st.textContent = provider === 'phone' ? '✅ 驗證成功' : '✅ 授權成功';
+    await sleep(500);
+    Acc.session.set(true);
+    if (found) { profile = found; profile.provider = provider; if (phoneDraft.masked) profile.phoneMasked = phoneDraft.masked; s.classList.remove('show'); enterGame(true); }
+    else { s.classList.remove('show'); startCreate(provider); }
+  }
+
+  const draft = { provider: 'line', avatar: '02m', nickname: '', step: 1 };
+  function startCreate(provider) {
+    Object.assign(draft, { provider, avatar: '02m', nickname: SAMPLE_NAME[provider], step: 1 });
+    $('scr-create').classList.add('show');
+    renderCreate();
+    say('歡迎！先選一個喜歡的造型');
+  }
+
+  function renderCreate() {
+    const box = $('create-card');
+    const dots = [1, 2, 3].map(n => `<span class="${n === draft.step ? 'on' : n < draft.step ? 'done' : ''}">${n}</span>`).join('');
+    let html = `<div class="steps">${dots}</div>`;
+    if (draft.step === 1) {
+      html += `<h2>① 選一個喜歡的造型</h2>
+        <div class="create-preview"><img src="assets/body${draft.avatar}.webp" alt=""><p>${CHARS[draft.avatar]}</p></div>
+        <div class="av-pick big">${Object.keys(CHARS).map(id => `<button class="${draft.avatar === id ? 'on' : ''}" data-av="${id}" aria-label="${CHARS[id]}"><img src="assets/av${id}.webp" alt=""></button>`).join('')}</div>
+        <div class="row-btns"><button class="btn-primary btn-big" id="c-next">下一步 ▶</button></div>`;
+    } else if (draft.step === 2) {
+      html += `<h2>② 幫自己取個暱稱</h2>
+        <div class="nick-wrap"><img class="avatar lg" src="assets/av${draft.avatar}.webp" alt="">
+        <label class="nick-label" for="c-nick">牌友會這樣叫你（2～8 個字）</label>
+        <input id="c-nick" class="nick-input" maxlength="8" autocomplete="off">
+        <p class="field-err" id="c-err"></p>
+        <div class="chips">${NICK_SUGGEST.map(n => `<button class="chip-btn" data-n="${n}">${n}</button>`).join('')}</div></div>
+        <div class="row-btns"><button class="btn-pass" id="c-prev">◀ 上一步</button><button class="btn-primary" id="c-next">下一步 ▶</button></div>`;
+    } else {
+      html += `<h2>③ 這就是你！</h2>
+        <div class="create-preview"><img src="assets/body${draft.avatar}.webp" alt=""><p class="nick-big" id="c-show"></p>
+        <p class="gift"><i class="coin"></i> 每日基本遊戲銀幣 <b>${Acc.DAILY}</b> 已經準備好</p></div>
+        <div class="row-btns"><button class="btn-pass" id="c-prev">◀ 修改</button><button class="btn-primary btn-big" id="c-done">就是我了！</button></div>`;
+    }
+    box.innerHTML = html;
+    box.querySelectorAll('[data-av]').forEach(b => b.addEventListener('click', () => { draft.avatar = b.dataset.av; tick(700, .04); renderCreate(); }));
+    const nick = box.querySelector('#c-nick');
+    if (nick) {
+      nick.value = draft.nickname;
+      nick.addEventListener('input', () => { draft.nickname = nick.value; box.querySelector('#c-err').textContent = ''; });
+      box.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => { nick.value = draft.nickname = b.dataset.n; box.querySelector('#c-err').textContent = ''; }));
+    }
+    const show = box.querySelector('#c-show'); if (show) show.textContent = draft.nickname;
+    const next = box.querySelector('#c-next');
+    if (next) next.addEventListener('click', () => {
+      if (draft.step === 2) { const e = checkNick(draft.nickname); if (e) { box.querySelector('#c-err').textContent = e; say(e, true); return; } draft.nickname = Acc.clean(draft.nickname); }
+      draft.step++; renderCreate();
+      if (draft.step === 2) say('幫自己取個暱稱'); else say(`${draft.nickname}，這就是你`);
+    });
+    const prev = box.querySelector('#c-prev'); if (prev) prev.addEventListener('click', () => { draft.step--; renderCreate(); });
+    const done = box.querySelector('#c-done');
+    if (done) done.addEventListener('click', () => {
+      profile = Acc.newProfile({ provider: draft.provider, nickname: draft.nickname, avatar: draft.avatar, phoneMasked: phoneDraft.masked });
+      $('scr-create').classList.remove('show');
+      enterGame(false);
+    });
+  }
+
+  function enterGame(returning) {
+    NAMES[0] = profile.nickname; game.players[0].name = profile.nickname;
+    if (profile.mode && MODES[profile.mode] && profile.mode !== settings.mode) { settings.mode = profile.mode; store.set('settings', settings); }
+    AU.setRate && AU.setRate(M().npcRate);
+    if (CHARS[profile.avatar]) { settings.avatar = profile.avatar; store.set('settings', settings); }
+    assignAvatars();
+    const got = Acc.grantDaily(profile);
+    game.players[0].coins = profile.coins;
+    Acc.save(profile);
+    $('me-name').textContent = profile.nickname;
+    applySettings();
+    const msg = returning ? `歡迎回來，${profile.nickname}！` : `${profile.nickname}，歡迎入座！`;
+    setMsg(got ? `${msg}今日銀幣 +${got}` : msg);
+    say(msg + (got ? `送你今天的${got}銀幣` : ''));
+    if (got) toast(`今日基本銀幣 +${got}`);
+    if (!returning && !store.get('tut', false)) showTutorial(0);
+  }
+
+  function showRecords() {
+    if (!profile) return;
+    const s = profile.stats;
+    const fmt = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+    const rows = profile.history.slice(0, 15).map(h => `<tr><td>${fmt(h.t)}</td><td>${KIND_TXT[h.kind] || ''}${h.tai ? `（${h.tai}台）` : ''}</td>
+      <td class="${h.delta > 0 ? 'plus' : h.delta < 0 ? 'minus' : ''}" style="text-align:right">${h.delta > 0 ? '+' : ''}${h.delta}</td><td style="text-align:right"><i class="coin"></i>${h.coinsAfter}</td></tr>`).join('');
+    const sh = $('result-sheet');
+    sh.innerHTML = `<h2>📒 我的紀錄</h2>
+      <div class="rec-head"><img class="avatar lg" src="assets/av${AVATARS[0]}.webp" alt=""><div><b id="rec-nick"></b><br><small>玩家編號 ${profile.playerId}</small><br><i class="coin"></i> 目前銀幣 <b>${profile.coins}</b></div></div>
+      <div class="stat-grid">
+        <div><b>${s.rounds}</b>總局數</div><div><b>${s.wins}</b>胡牌</div><div><b>${s.selfDraws}</b>自摸</div>
+        <div><b>${s.deals}</b>放槍</div><div><b>${s.draws}</b>流局</div><div><b>${s.bestTai}</b>最高台數</div></div>
+      <h3 class="wall-title">🏅 我的勳章（${Object.keys(profile.badges).length}/${BADGES.length}）</h3>
+      <div class="badge-wall">${BADGES.map(b => medalHTML(b, !!profile.badges[b.id])).join('')}</div>
+      <p class="label-sm" style="color:#777">勳章之後會擺進你的銀家公寓，給來訪的牌友看。</p>
+      <p class="label-sm" style="color:#555">累計輸贏（不含每日銀幣）：<b class="${s.net >= 0 ? 'plus' : 'minus'}">${s.net >= 0 ? '+' : ''}${s.net}</b></p>
+      <table class="coins-table rec-table"><tr><th>時間</th><th>項目</th><th>銀幣</th><th>餘額</th></tr>${rows || '<tr><td colspan="4">還沒有紀錄，打一局吧！</td></tr>'}</table>
+      <p class="label-sm" style="color:#777">${storageNote()}，保留最近 40 筆。</p>
+      <div class="row-btns"><button class="btn-primary" id="rec-close">好了</button></div>`;
+    sh.querySelector('#rec-nick').textContent = profile.nickname;
+    sh.querySelector('#rec-close').addEventListener('click', () => $('ov-result').classList.remove('show'));
+    $('ov-result').classList.add('show');
+  }
+  const pad2 = n => String(n).padStart(2, '0');
+
+  async function bootAccount() {
+    $('scr-login').querySelector('#btn-line').addEventListener('click', () => doLogin('line'));
+    $('scr-login').querySelector('#btn-google').addEventListener('click', () => doLogin('google'));
+    $('btn-phone').addEventListener('click', () => { showLoginPane('phone'); setTimeout(() => $('ph-input').focus(), 50); say('請輸入手機號碼'); });
+    $('ph-send').addEventListener('click', sendCode);
+    $('ph-input').addEventListener('input', () => phoneErr(''));
+    $('ph-back').addEventListener('click', () => showLoginPane('main'));
+    $('otp-ok').addEventListener('click', verifyCode);
+    $('otp-resend').addEventListener('click', sendCode);
+    $('otp-back').addEventListener('click', () => showLoginPane('phone'));
+    if (Acc.session.get()) {
+      const found = await Promise.race([Acc.find(), sleep(6000).then(() => null)]);
+      if (found) { profile = found; enterGame(true); return; }
+    }
+    showLogin();
+  }
+
+
+  // ---------- 遊戲模式 ----------
+  function modeHTML() {
+    return `<div class="mode-seg">${Object.entries(MODES).map(([id, m]) => `<button data-mode="${id}" class="${settings.mode === id ? 'on' : ''}">
+      <b>${m.name}</b><small>${m.age}｜${m.desc}</small></button>`).join('')}</div>`;
+  }
+  function setMode(id) {
+    if (!MODES[id] || settings.mode === id) return;
+    settings.mode = id;
+    // 切換時套用建議設定（之後仍可在設定頁個別調整）
+    if (id === 'general') Object.assign(settings, { font: 'normal', difficulty: 'normal', sayTiles: false });
+    else Object.assign(settings, { font: 'big', difficulty: 'easy', sayTiles: true, speed: 'slow' });
+    store.set('settings', settings);
+    if (profile) { profile.mode = id; Acc.save(profile); }
+    AU.setRate && AU.setRate(M().npcRate);
+    applySettings();
+    toast(M().name); say(id === 'general' ? '一般模式，節奏比較快喔' : '高齡模式，我們慢慢打', true);
+  }
+  function bindMode(root, after) {
+    root.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { if (running) return; setMode(b.dataset.mode); after && after(); }));
+  }
+
+  // ---------- 籌碼檔次 ----------
+  function curStake() { return profile ? profile.stake : 10; }
+  function stakeHTML() {
+    const coins = profile ? profile.coins : game.players[0].coins;
+    return `<div class="stake-label">選擇這局的籌碼</div><div class="stake-seg">${[10, 20, 30].map(v => {
+      const c = STAKES[v], ok = coins >= c.cap;
+      return `<button data-stake="${v}" class="${curStake() === v ? 'on' : ''}" ${ok ? '' : 'disabled'}><b>${v}</b><small>${ok ? `每台${c.perTai}・最多輸${c.cap}` : `需${c.cap}銀幣`}</small></button>`;
+    }).join('')}</div>`;
+  }
+  function bindStake(wrap) {
+    wrap.querySelectorAll('[data-stake]').forEach(b => b.addEventListener('click', () => {
+      if (!profile) return;
+      profile.stake = Number(b.dataset.stake); Acc.save(profile); tick(640, .05);
+      say(`${profile.stake}銀幣桌`, true);
+      wrap.innerHTML = stakeHTML(); bindStake(wrap);
+    }));
+  }
+  function applyStake() {
+    game.opts.assistOn = !!settings.aiAssist;
+    if (!profile) { game.stake = STAKES[10]; return; }
+    // 銀幣不夠付上限時自動降一級
+    let v = profile.stake;
+    while (v !== 10 && profile.coins < STAKES[v].cap) v = v === 30 ? 20 : 10;
+    if (v !== profile.stake) { profile.stake = v; Acc.save(profile); toast(`銀幣不夠，改坐 ${v} 銀幣桌`); }
+    game.stake = STAKES[v];
+  }
+
+  // ---------- 離開牌桌 ----------
+  function showExit() {
+    AU.bgm.stop();
+    const sc = $('scr-exit');
+    const card = sc.querySelector('.login-card');
+    card.innerHTML = `<img class="login-logo" src="assets/logo-full.webp" alt="銀家 EnJoy" style="width:min(36%,140px)">
+      <img class="exit-body" src="assets/body${AVATARS[0]}.webp" alt="">
+      <h2 id="exit-title"></h2>
+      <p>今天打了 <b>${Acc.roundsToday(profile)}</b> 局，目前銀幣 <i class="coin"></i><b>${profile ? profile.coins : 0}</b></p>
+      <div class="coach" style="text-align:left">🏡 <b>銀家大廳即將開放</b><br>之後從這裡回到銀家平台，還能玩消消樂、逛銀家公寓。</div>
+      <div class="row-btns"><button class="btn-pass" id="ex-logout">登出</button><button class="btn-primary" id="ex-back">回到牌桌</button></div>`;
+    card.querySelector('#exit-title').textContent = `${profile ? profile.nickname : ''}，今天辛苦了！`;
+    card.querySelector('#ex-back').addEventListener('click', () => { sc.classList.remove('show'); if (settings.bgm) AU.bgm.start(); render(); });
+    card.querySelector('#ex-logout').addEventListener('click', () => { Acc.session.set(false); profile = null; showLogin(); });
+    sc.classList.add('show');
+    say('今天辛苦了，期待下次再一起玩');
+  }
+
+  // ---------- 手機號碼登入（原型：模擬簡訊驗證碼並自動填入） ----------
+  const phoneDraft = { phone: '', masked: '', code: '', expires: 0, resendAt: 0, timer: null };
+  function showLoginPane(name) {
+    const s = $('scr-login');
+    s.querySelectorAll('.login-pane').forEach(p => p.classList.toggle('show', p.dataset.pane === name));
+    if (name === 'main') { clearInterval(phoneDraft.timer); phoneDraft.masked = ''; }
+  }
+  function phoneErr(t) { $('ph-err').textContent = t; if (t) say(t, true); }
+  function sendCode() {
+    const v = $('ph-input').value.replace(/\D/g, '');
+    if (!/^09\d{8}$/.test(v)) return phoneErr('請輸入 09 開頭的 10 碼手機號碼');
+    phoneErr('');
+    phoneDraft.phone = v;
+    phoneDraft.masked = `${v.slice(0, 4)}-***-${v.slice(7)}`;
+    phoneDraft.code = String(Math.floor(100000 + Math.random() * 900000));
+    phoneDraft.expires = Date.now() + 5 * 60 * 1000;
+    phoneDraft.resendAt = Date.now() + 60 * 1000;
+    $('otp-to').textContent = phoneDraft.masked;
+    $('otp-input').value = ''; $('otp-err').textContent = ''; $('otp-auto').textContent = '';
+    showLoginPane('otp');
+    say('驗證碼已經傳到你的手機');
+    clearInterval(phoneDraft.timer);
+    const upd = () => {
+      const left = Math.max(0, phoneDraft.expires - Date.now()), r = Math.max(0, phoneDraft.resendAt - Date.now());
+      $('otp-left').textContent = left ? `驗證碼 ${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')} 內有效` : '驗證碼已過期，請重新傳送';
+      const rb = $('otp-resend'); rb.disabled = r > 0; rb.textContent = r > 0 ? `重新傳送（${Math.ceil(r / 1000)} 秒）` : '重新傳送驗證碼';
+    };
+    upd(); phoneDraft.timer = setInterval(upd, 1000);
+    // 模擬手機收到簡訊後自動填入
+    setTimeout(() => {
+      if (!$('scr-login').querySelector('[data-pane="otp"]').classList.contains('show')) return;
+      $('otp-input').value = phoneDraft.code;
+      $('otp-auto').textContent = `📩 已自動填入簡訊驗證碼（示範碼 ${phoneDraft.code}）`;
+      say('驗證碼已自動填好，請按確認登入');
+    }, 1800);
+  }
+  function verifyCode() {
+    const v = $('otp-input').value.replace(/\D/g, '');
+    if (Date.now() > phoneDraft.expires) { $('otp-err').textContent = '驗證碼已過期，請重新傳送'; return; }
+    if (v !== phoneDraft.code) { $('otp-err').textContent = '驗證碼不對，請再確認一次'; say('驗證碼不對，請再確認一次', true); return; }
+    clearInterval(phoneDraft.timer);
+    showLoginPane('main');
+    phoneDraft.masked = `${phoneDraft.phone.slice(0, 4)}-***-${phoneDraft.phone.slice(7)}`;
+    doLogin('phone');
+  }
+
+
+  // ---------- 勳章 ----------
+  const BADGES = [
+    { id: 'firstWin', ch: '胡', name: '初次胡牌', desc: '第一次胡牌' },
+    { id: 'firstSelf', ch: '摸', name: '自摸好手', desc: '第一次自摸' },
+    { id: 'streak2', ch: '連', name: '連胡兩局', desc: '連續兩局都胡牌' },
+    { id: 'bigHand', ch: '大', name: '大牌高手', desc: '胡 5 台以上' },
+    { id: 'pattern', ch: '型', name: '牌型達人', desc: '胡碰碰胡或一色牌' },
+    { id: 'rounds30', ch: '勤', name: '勤勞牌友', desc: '累計打滿 30 局' },
+    { id: 'days7', ch: '七', name: '七日牌友', desc: '累計 7 天上桌' },
+    { id: 'student', ch: '學', name: '好學生', desc: '學堂三課都過關' },
+    { id: 'perfect', ch: '霸', name: '滿分學霸', desc: '學堂任一課全對' },
+    { id: 'lucky', ch: '福', name: '福氣滿滿', desc: '拿到 5 個福氣紅包' },
+  ];
+  const BADGE_BY_ID = Object.fromEntries(BADGES.map(b => [b.id, b]));
+  function medalHTML(b, got) {
+    return `<div class="medal ${got ? 'got' : ''}"><span class="disc">${got ? b.ch : '？'}</span><b>${b.name}</b><small>${b.desc}</small></div>`;
+  }
+  function badgeGainHTML(list) {
+    return `<div class="badge-gain"><div class="bg-title">🏅 獲得新勳章！每個 +${Acc.BADGE_REWARD} 銀幣</div><div class="badge-wall">${list.map(b => medalHTML(b, true)).join('')}</div></div>`;
+  }
+  function tryAward(id, out) { if (profile && Acc.award(profile, id)) out.push(BADGE_BY_ID[id]); }
+  function roundBadges(r, myTai) {
+    const out = [];
+    if (!profile) return out;
+    const iWon = r.type === 'win' && r.seat === 0;
+    profile.winStreak = iWon ? profile.winStreak + 1 : 0;
+    if (iWon) {
+      tryAward('firstWin', out);
+      if (r.selfDraw) tryAward('firstSelf', out);
+      if (profile.winStreak >= 2) tryAward('streak2', out);
+      if (myTai >= 5) tryAward('bigHand', out);
+      if (r.items.some(x => /碰碰胡|混一色|清一色|字一色/.test(x.label))) tryAward('pattern', out);
+    }
+    if (profile.stats.rounds >= 30) tryAward('rounds30', out);
+    if (profile.loginDays >= 7) tryAward('days7', out);
+    if (out.length) { P0sync(); say(`恭喜，拿到新勳章：${out.map(b => b.name).join('、')}`); }
+    return out;
+  }
+
+  // ---------- 開局舞台：四位牌友全身亮相＋打招呼 ----------
+  let stageCount = 0;
+  function showStage() {
+    return new Promise(resolve => {
+      const el = $('stage');
+      const order = [0, 1, 2, 3].map(i => (game.dealer + i) % 4);
+      const lineOf = s => s === 0 ? (profile && profile.openLine) || DEFAULT_OPEN : AU.pick(AU.NPC[SEAT_NPC[s]].greet);
+      el.innerHTML = `<div class="stage-card"><h2>${ui.match ? `一圈 4 局｜第 ${ui.match.n + 1} 局` : '今天的牌友到齊了！'}</h2><div class="stage-row">${[0, 1, 2, 3].map(s => `
+        <div class="stage-p" id="sp${s}"><div class="stage-bub" id="sb${s}"></div><img src="assets/body${AVATARS[s]}.webp" alt="">
+        <div class="stage-name">${seatBadges(s)}<span id="sn${s}"></span></div><span class="spk-badge" aria-hidden="true">🔊</span></div>`).join('')}</div>
+        <button class="btn-primary" id="stage-go">開始打牌 ▶</button></div>`;
+      [0, 1, 2, 3].forEach(s => { el.querySelector('#sn' + s).textContent = NAMES[s]; });
+      el.classList.add('show');
+      let done = false;
+      const end = () => { if (done) return; done = true; if ('speechSynthesis' in window) try { speechSynthesis.cancel(); } catch (e) { } el.classList.remove('show'); resolve(); };
+      el.querySelector('#stage-go').addEventListener('click', end);
+      AU.bgm.duck(12);
+      (async () => {
+        for (const s of order) {
+          if (done) return;
+          const line = lineOf(s);
+          el.querySelectorAll('.stage-p').forEach(p => p.classList.remove('speaking'));
+          el.querySelector('#sp' + s).classList.add('speaking');
+          const bub = el.querySelector('#sb' + s); bub.textContent = line; bub.classList.add('show');
+          AU.speakAs(s === 0 ? 'me' : SEAT_NPC[s], line, settings.voice && (s === 0 || settings.npcVoice));
+          await AU.waitSpeech();
+        }
+        if (!done) { el.querySelectorAll('.stage-p').forEach(p => p.classList.remove('speaking')); await sleep(500); end(); }
+      })();
+    });
+  }
+
+  // ---------- 福氣紅包：胡 4 台以上，全桌一起沾福氣 ----------
+  const PACK_BIG = [30, 40, 50, 66, 88], PACK_SMALL = [10, 16, 20, 28, 36];
+  function maybeRedpack(r) {
+    if (!profile || r.type !== 'win') return Promise.resolve();
+    const tai = r.tai + (r.seat === r.dealerSeat ? r.dealerTai : 0);
+    if (tai < 4 || !Acc.canRedpack(profile)) return Promise.resolve();
+    return new Promise(resolve => {
+      const el = $('redpack');
+      const mine = r.seat === 0;
+      const list = mine ? PACK_BIG : PACK_SMALL;
+      const amt = list[Math.floor(Math.random() * list.length)];
+      const wname = game.players[r.seat].name;
+      el.innerHTML = `<div class="rp-card"><div class="rp-env" id="rp-env"><span class="rp-fu">福</span></div>
+        <h2>福氣紅包！</h2><p id="rp-msg"></p>
+        <button class="btn-primary btn-big" id="rp-open">打開紅包</button></div>`;
+      el.querySelector('#rp-msg').textContent = mine ? `你胡了 ${tai} 台大牌，全桌一起沾福氣！你拿大紅包。` : `${wname}胡了 ${tai} 台大牌，全桌一起沾福氣！`;
+      el.classList.add('show');
+      say('福氣紅包，全桌都有喔');
+      el.querySelector('#rp-open').addEventListener('click', () => {
+        Acc.grantRedpack(profile, amt);
+        ui.lastRedpack = amt;
+        if (profile.redpacks >= 5) { const o = []; tryAward('lucky', o); ui.pendingBadges = (ui.pendingBadges || []).concat(o); }
+        P0sync(); Acc.save(profile);
+        tick(780, .1); setTimeout(() => tick(1040, .16), 120);
+        const env = el.querySelector('#rp-env'); env.classList.add('open');
+        env.innerHTML = `<span class="rp-amt"><i class="coin"></i>+${amt}</span>`;
+        el.querySelector('#rp-msg').textContent = `恭喜發財！收到 ${amt} 銀幣`;
+        const btn = el.querySelector('#rp-open'); btn.textContent = '收下';
+        if (settings.npcVoice) npcTalk(mine ? 1 + Math.floor(Math.random() * 3) : (r.seat === 0 ? 1 : r.seat), 'redpack');
+        btn.onclick = () => { el.classList.remove('show'); resolve(); };
+      }, { once: true });
+    });
+  }
+
+  // ---------- 麻將學堂 ----------
+  const AC = window.MJAcademy;
+  const LESSONS = [
+    { id: 'tiles', name: '看圖認牌', icon: '一', host: 'dong', desc: '大東哥帶你認識萬、筒、條、字牌和花牌', n: 5, pass: 3, gen: () => AC.tileQuestion() },
+    { id: 'tenpai', name: '聽牌小測驗', icon: '聽', host: 'ru', desc: '小如姐教你找出哪一張牌來了就能胡', n: 5, pass: 3, gen: () => AC.tenpaiQuestion() },
+    { id: 'score', name: '算台練習', icon: '台', host: 'dong', desc: '大東哥陪你看胡牌牌型，算算幾台', n: 3, pass: 2, gen: () => AC.scoreQuestion() },
+  ];
+  const quiz = { lesson: null, i: 0, correct: 0, q: null, answered: false };
+  const HOST_TXT = {
+    dong: { ok: ['答對了！你好棒！', '漂亮！完全正確！', '讚喔，就是這張！'], no: ['沒關係，我們一起看一下～', '差一點點，再看一次就記住了！'] },
+    ru: { ok: ['答對了，很好。', '沒錯，就是這樣。', '很棒，你抓到訣竅了。'], no: ['不要緊，我們再看一次。', '沒關係，慢慢來，看看為什麼。'] },
+  };
+  const hostSay = (id, text, interrupt = true) => AU.speakAs(id, text, settings.voice, interrupt);
+  const hostImg = (id, cls = 'avatar') => `<img class="${cls}" src="assets/av${id}.webp" alt="${AU.NPC[id].name}">`;
+  function hostBubble(id, text) {
+    return `<div class="host-row">${hostImg(id)}<div class="host-bub"><b>${AU.NPC[id].name}</b><span>${text}</span></div></div>`;
+  }
+  function openAcademy() {
+    if (running) return;
+    const sc = $('scr-academy');
+    const card = sc.querySelector('.acad-card');
+    const today = profile && profile.academy.date === Acc.today() ? profile.academy.rewarded : {};
+    card.innerHTML = `<div class="acad-head"><h2>📖 麻將學堂</h2><button class="btn-pass" id="ac-close">回牌桌</button></div>
+      <div class="host-duo">
+        <div class="hd-p"><div class="hd-bub">嗨！我是大東，認牌、算台交給我！</div><img src="assets/bodydong.webp" alt="大東哥"><b>大東哥</b></div>
+        <div class="hd-p"><div class="hd-bub">我是小如，聽牌的訣竅我來教你。</div><img src="assets/bodyru.webp" alt="小如姐"><b>小如姐</b></div>
+      </div>
+      <p class="label-sm" style="color:#7a6550">每課每天第一次過關送 ${Acc.ACADEMY_REWARD} 銀幣，答錯也會告訴你為什麼。</p>
+      <div class="lesson-list">${LESSONS.map(l => `<button class="lesson" data-l="${l.id}">
+        <img class="avatar ls-host" src="assets/av${l.host}.webp" alt=""><span class="ls-txt"><b>${l.name}</b><small>${l.desc}（${l.n} 題，答對 ${l.pass} 題過關）</small></span>
+        <span class="ls-st">${today[l.id] ? '✅ 今天已過關' : profile && profile.academy.passed[l.id] ? '已學過' : ''}</span></button>`).join('')}</div>`;
+    card.querySelector('#ac-close').addEventListener('click', closeAcademy);
+    card.querySelectorAll('[data-l]').forEach(b => b.addEventListener('click', () => startLesson(b.dataset.l)));
+    sc.classList.add('show');
+    hostSay('dong', '歡迎來到麻將學堂！我是大東。');
+    hostSay('ru', '我是小如，選一課，我們開始吧。', false);
+  }
+  function closeAcademy() { $('scr-academy').classList.remove('show'); render(); }
+  function startLesson(id) {
+    Object.assign(quiz, { lesson: LESSONS.find(l => l.id === id), i: 0, correct: 0 });
+    nextQuestion();
+  }
+  async function nextQuestion() {
+    const card = $('scr-academy').querySelector('.acad-card');
+    card.innerHTML = `<p style="text-align:center;padding:40px 0">出題中…</p>`;
+    quiz.q = await quiz.lesson.gen(); quiz.answered = false;
+    renderQuestion();
+  }
+  function handRow(tiles, size, hi) {
+    let marked = false;
+    return `<div class="q-hand">${tiles.map(k => { const t = tileEl(k, size); if (hi != null && k === hi && !marked) { t.classList.add('latest'); marked = true; } return t.outerHTML; }).join('')}</div>`;
+  }
+  function renderQuestion() {
+    const L = quiz.lesson, q = quiz.q;
+    const card = $('scr-academy').querySelector('.acad-card');
+    let body = '';
+    if (q.kind === 'tile') body = `<p class="q-prompt">這是什麼牌？</p><div class="q-big">${tileEl(q.k, 'xl').outerHTML}</div>`;
+    else if (q.kind === 'tenpai') body = `<p class="q-prompt">下面哪一張牌來了，就能胡牌？</p>
+      <p class="q-lbl">已經亮出的牌</p><div class="q-melds">${q.melds.map(m => meldEl(m, 'xs').outerHTML).join('')}</div>
+      <p class="q-lbl">手上的牌</p>${handRow(q.hand, 'md')}`;
+    else body = `<p class="q-prompt">這手牌${q.selfDraw ? '自摸' : '胡了別人打的牌'}，算幾台？</p>
+      ${q.melds.length ? `<p class="q-lbl">亮出的牌</p><div class="q-melds">${q.melds.map(m => meldEl(m, 'xs').outerHTML).join('')}</div>` : ''}
+      <p class="q-lbl">手牌（金框是胡的那張）</p>${handRow(q.hand, 'sm', q.winTile)}
+      <p class="label-sm" style="color:#7a6550">只算牌型，不算莊家、花牌和風牌</p>`;
+    card.innerHTML = `<div class="acad-head"><h3>${L.name}　第 ${quiz.i + 1}/${L.n} 題</h3><button class="btn-pass" id="ac-back">離開</button></div>
+      <div class="q-dots">${Array.from({ length: L.n }, (_, i) => `<span class="${i < quiz.i ? 'done' : i === quiz.i ? 'on' : ''}"></span>`).join('')}</div>
+      ${hostBubble(L.host, q.kind === 'tile' ? '看清楚牌上的字和顏色，這是什麼牌呢？' : q.kind === 'tenpai' ? '手牌差一張就完成了，哪一張來了可以胡？' : '看看有哪些牌型，加起來是幾台？')}
+      ${body}<div class="q-opts">${q.options.map((o, i) => `<button data-i="${i}">${o.k != null ? tileEl(o.k, 'xs').outerHTML : ''}<span>${o.label}</span></button>`).join('')}</div>
+      <div class="q-fb" id="q-fb"></div>`;
+    card.querySelector('#ac-back').addEventListener('click', openAcademy);
+    card.querySelectorAll('[data-i]').forEach(b => b.addEventListener('click', () => answer(Number(b.dataset.i))));
+    hostSay(L.host, q.kind === 'tile' ? '這是什麼牌呢？' : q.kind === 'tenpai' ? '哪一張牌來了就能胡？' : '這手牌算幾台？');
+  }
+  function answer(i) {
+    if (quiz.answered) return;
+    quiz.answered = true;
+    const q = quiz.q, opt = q.options[i], ok = opt.label === q.answer;
+    if (ok) quiz.correct++;
+    const card = $('scr-academy').querySelector('.acad-card');
+    card.querySelectorAll('[data-i]').forEach(b => {
+      const o = q.options[Number(b.dataset.i)];
+      if (o.label === q.answer) b.classList.add('right'); else if (b.dataset.i == i) b.classList.add('wrong');
+      b.disabled = true;
+    });
+    const last = quiz.i + 1 >= quiz.lesson.n;
+    const fb = card.querySelector('#q-fb');
+    fb.className = 'q-fb show ' + (ok ? 'ok' : 'no');
+    const host = quiz.lesson.host, line = AU.pick(HOST_TXT[host][ok ? 'ok' : 'no']);
+    fb.innerHTML = `${hostBubble(host, line)}<b>${ok ? '⭕ 答對了！' : `❌ 正確答案是「${q.answer}」`}</b><p>${q.tip}</p><button class="btn-primary" id="q-next">${last ? '看成績' : '下一題 ▶'}</button>`;
+    tick(ok ? 880 : 300, ok ? .12 : .2);
+    hostSay(host, line + (ok ? '' : `正確答案是${q.answer}。`) + q.tip.replace(/（.*?）/g, ''));
+    fb.querySelector('#q-next').addEventListener('click', () => { quiz.i++; if (last) finishLesson(); else nextQuestion(); });
+    fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  function finishLesson() {
+    const L = quiz.lesson, c = quiz.correct;
+    let reward = 0; const nb = [];
+    if (profile) {
+      reward = Acc.academyDone(profile, L.id, c, L.n, L.pass);
+      if (LESSONS.every(l => profile.academy.passed[l.id])) tryAward('student', nb);
+      if (c === L.n) tryAward('perfect', nb);
+      P0sync(); Acc.save(profile);
+    }
+    const pass = c >= L.pass;
+    const card = $('scr-academy').querySelector('.acad-card');
+    card.innerHTML = `<h2>${pass ? '🎉 過關了！' : '💪 再練一次就會了'}</h2>
+      <div class="host-duo bye">
+        <div class="hd-p"><img src="assets/bodydong.webp" alt="大東哥"><b>大東哥</b></div>
+        <div class="bye-bub">我們遊戲見！</div>
+        <div class="hd-p"><img src="assets/bodyru.webp" alt="小如姐"><b>小如姐</b></div>
+      </div>
+      <p class="score-big">${c} / ${L.n}</p>
+      ${reward ? `<p class="gift">學堂獎勵 <i class="coin"></i>+${reward} 銀幣</p>` : pass ? '<p class="label-sm">今天這課已經領過獎勵囉</p>' : `<p class="label-sm">答對 ${L.pass} 題就過關</p>`}
+      ${nb.length ? badgeGainHTML(nb) : ''}
+      <div class="row-btns"><button class="btn-pass" id="ac-menu">學堂目錄</button><button class="btn-pass" id="ac-again">再練一次</button><button class="btn-primary" id="ac-play">回牌桌</button></div>`;
+    card.querySelector('#ac-menu').addEventListener('click', openAcademy);
+    card.querySelector('#ac-again').addEventListener('click', () => startLesson(L.id));
+    card.querySelector('#ac-play').addEventListener('click', closeAcademy);
+    hostSay(L.host, pass ? `過關了！答對${c}題，太棒了！` : `答對${c}題，再練一次就會了。`);
+    // 兩位一起說「我們遊戲見！」
+    hostSay('dong', '我們遊戲見！', false);
+    hostSay('ru', '我們遊戲見！', false);
+  }
+  // ---------- 開局 ----------
+  let running = false;
+  async function startRound() {
+    if (running) return;
+    if (profile && Acc.roundsToday(profile) >= dailyLimit()) { toast(`今天 ${dailyLimit()} 局打完了`); say('今天的局數打完了，明天再來喔'); render(); return; }
+    if (!ui.match && settings.matchType === 'circle') {
+      if (profile && dailyLimit() - Acc.roundsToday(profile) < 4) { toast('今天剩下的局數不夠打一圈'); return; }
+      ui.match = { n: 0, total: [0, 0, 0, 0], startDealer: game.dealer };
+    }
+    if (settings.bgm) AU.bgm.start();
+    running = true;
+    if (profile) {
+      const got = Acc.grantDaily(profile);
+      if (got) { P0sync(); Acc.save(profile); toast(`今日基本銀幣 +${got}`); say(`新的一天，送你${got}銀幣`); }
+    }
+    if (!ui.match || ui.match.n === 0) applyStake();
+    if (ui.match) { game.dealer = (ui.match.startDealer + ui.match.n) % 4; game.streak = 0; }
+    if (!ui.match || ui.match.n === 0) pickElder();
+    render();
+    if (settings.anim) await showStage();
+    try { await game.playRound(); }
+    catch (e) { console.error(e); setMsg('出了點問題，請重新整理頁面再試一次'); }
+    finally { running = false; }
+  }
+
+  $('btn-settings').addEventListener('click', showSettings);
+  function autoTurn() {
+    if (ui.mode !== 'myTurn' || !ui.resolveTurn) return;
+    const act = game.aiTurn(game.players[0], ui.turnOpts);
+    ui.selected = null;
+    finishTurn(act);
+  }
+  $('btn-auto').addEventListener('click', () => {
+    ui.autoPlay = !ui.autoPlay;
+    say(ui.autoPlay ? '代打開啟，AI 幫你打' : '代打關閉，換你自己打', true); tick(ui.autoPlay ? 760 : 420, .08);
+    if (ui.autoPlay) {
+      stopTimer();
+      if (ui.mode === 'myTurn') setTimeout(autoTurn, 300);
+      if (ui.mode === 'claim' && ui.resolveClaim) {
+        const b = document.querySelectorAll('#claim-btns button');
+        const rec = document.querySelector('#claim-btns .rec');
+        (rec || b[b.length - 1]).click();
+      }
+    }
+    render();
+  });
+  $('btn-ai').addEventListener('click', () => {
+    settings.aiAssist = !settings.aiAssist; store.set('settings', settings); game.opts.assistOn = settings.aiAssist;
+    if (settings.aiAssist && ui.mode === 'myTurn' && !(ui.turnOpts && ui.turnOpts.canWin)) {
+      ui.suggestK = game.suggestDiscard(); game.stats.hintsUsed++;
+      say('AI輔助開啟，建議打' + T.sayName(ui.suggestK), true);
+    } else say(settings.aiAssist ? 'AI輔助開啟' : 'AI輔助關閉，下次需要再打開', true);
+    tick(settings.aiAssist ? 760 : 420, .08);
+    render();
+  });
+  window.addEventListener('resize', () => renderHand());
+  applySettings();
+  setMsg('');
+  bootAccount();
+
+  window.__yinjia = { game, ui, settings, npcTalk, celebrate, showStage, maybeRedpack, openAcademy, getProfile: () => profile };
+  window.__yinjiaSetRounds = n => { if (profile) { profile.daily = { date: Acc.today(), rounds: n }; render(); } };   // 方便測試
+})();
