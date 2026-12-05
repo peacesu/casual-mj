@@ -87,6 +87,12 @@
   // 用某位角色的聲音說話；回傳文字（給泡泡用）
   // 最近一句話說完的 Promise：讓遊戲等牌友說完再動作
   let lastDone = Promise.resolve();
+  // 點泡泡略過：中止語音，讓正在等待的流程立刻往下走
+  let skipRes = null, skipP = new Promise(r => { skipRes = r; });
+  function skip() {
+    try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) { }
+    const r = skipRes; skipP = new Promise(x => { skipRes = x; }); r();
+  }
   function speakAs(id, text, enabled = true, interrupt = true) {
     const n = NPC[id];
     if (!n || !text) return text || '';
@@ -105,7 +111,8 @@
         u.pitch = pv.real ? n.pitchReal : n.pitch;
       } catch (e) { u = null; }
     }
-    lastDone = prev.then(() => {
+    const sp = skipP;
+    lastDone = Promise.race([sp, prev.then(() => {
       const read = new Promise(r => setTimeout(r, minRead));
       if (!u) return read;
       const est = Math.min(6500, 700 + text.length * 280 / rate);
@@ -114,7 +121,7 @@
         u.onend = u.onerror = () => { clearTimeout(t); setTimeout(res, 150); };
       });
       return Promise.all([read, spoken]);
-    });
+    })]);
     if (u) { try { speechSynthesis.speak(u); } catch (e) { } }
     return text;
   }
@@ -252,5 +259,5 @@
     },
   };
 
-  window.YJAudio = { npcLine, speakAs, bgm, NPC, pick, setRate: m => { rateMul = m; }, waitSpeech: () => lastDone };
+  window.YJAudio = { npcLine, speakAs, bgm, NPC, pick, setRate: m => { rateMul = m; }, waitSpeech: () => lastDone, skip };
 })();

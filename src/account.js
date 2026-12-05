@@ -43,6 +43,9 @@
     p.redpacks = p.redpacks || 0;
     p.redpackDay = p.redpackDay && typeof p.redpackDay === 'object' ? p.redpackDay : { date: '', n: 0 };
     p.loginDays = p.loginDays || 0;
+    p.quiz = Object.assign({ date: '', ok: false, streak: 0, total: 0, right: 0 }, p.quiz || {});
+    p.mission = p.mission && typeof p.mission === 'object' ? p.mission : { date: '', idx: -1, n: 0, done: false, swapped: false };
+    p.arena = Object.assign({ stage: 0, clears: 0 }, p.arena || {});
     p.academy = Object.assign({ date: '', rewarded: {}, passed: {}, perfect: 0 }, p.academy || {});
     return p;
   }
@@ -146,10 +149,17 @@
     return reward;
   }
   function grantMatch(p, amt) { p.coins += amt; push(p, { kind: 'match', delta: amt }); }
+  function grant(p, amt, kind) { if (amt > 0) { p.coins += amt; push(p, { kind, delta: amt }); } return amt; }
+  // 每日一題：答對 streak+1；答錯留在同一級但重新累積
+  function quizDone(p, ok, prize, lv) {
+    p.quiz.date = today(); p.quiz.ok = ok; p.quiz.total++; if (ok) p.quiz.right++;
+    p.quiz.streak = ok ? p.quiz.streak + 1 : (lv - 1) * 3;
+    return ok ? grant(p, prize, 'quiz') : 0;
+  }
   function roundsToday(p) { return p && p.daily && p.daily.date === today() ? p.daily.rounds : 0; }
 
   window.YJAccount = {
-    roundsToday, DAILY_LIMIT, grantMatch, award, canRedpack, grantRedpack, academyDone, BADGE_REWARD, ACADEMY_REWARD,
+    roundsToday, DAILY_LIMIT, grant, quizDone, grantMatch, award, canRedpack, grantRedpack, academyDone, BADGE_REWARD, ACADEMY_REWARD,
     ready, find, save, newProfile, grantDaily, grantAid, recordRound, clean, today, DAILY, AID,
     status: () => cloud,
     session: { get: () => LS.get('session', false), set: v => LS.set('session', !!v) },

@@ -445,3 +445,31 @@ i.coin{display:inline-block;width:1em;height:1em;border-radius:50%;vertical-alig
 .stage-p:not(.speaking) .stage-bub.show{opacity:.55}
 #stage-go{margin-top:10px;min-width:12em}
 @media (prefers-reduced-motion:reduce){.speaking img.avatar,.spk-badge{animation:none}}
+/* ===== v12 ===== */
+.mode-seg:has(> [data-mt]:nth-child(3)){grid-template-columns:repeat(3,minmax(0,1fr));max-width:640px}
+.daily-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;max-width:640px;margin:0 auto 10px}
+.daily-card{display:flex;align-items:center;gap:10px;background:#fffaf0;color:var(--brown);border:3px solid var(--gold);border-radius:16px;padding:8px 10px;text-align:left;min-height:64px;position:relative}
+.daily-card b{display:block;font-size:1em}
+.daily-card small{display:block;font-size:.78em;color:#6b5434;line-height:1.35}
+.daily-card .dc-prog{color:#a35f00;font-weight:700}
+.daily-card.done{border-color:#3a9b5c;background:#eef8f0}
+.daily-card .chip-btn{margin-left:auto;flex:none;font-size:.75em}
+.dc-ic,.ls-ic{width:2.2em;height:2.2em;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--red);color:#fff;font-weight:900}
+.daily-card.mission .dc-ic{background:#24774f}
+.lesson.daily-q{border-color:var(--gold);background:#fffaf0}
+.btn-ting{background:#7b3fa0;color:#fff;box-shadow:0 4px 0 #4b2263;font-weight:800}
+.badge.ting{background:#7b3fa0;color:#fff;animation:tingpulse 1.6s ease-in-out infinite}
+@keyframes tingpulse{50%{opacity:.55}}
+.mission-note{text-align:center;color:#24774f;font-weight:700;margin:6px 0}
+.mission-note.done{color:#c62828;font-size:1.05em}
+.match-box.arena{background:linear-gradient(#fff4dc,#ffe3b3);border-color:#d84315}
+.arena-map{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px}
+.arena-map span{font-size:.78em;padding:3px 8px;border-radius:999px;background:#eee;color:#666}
+.arena-map span.clear{background:#24774f;color:#fff}
+.arena-map span.cur{background:#d84315;color:#fff}
+.bubble{cursor:pointer}
+.bubble .bskip{margin-left:6px;font-size:.75em;color:#a07a3a;font-weight:500;white-space:nowrap}
+.skip-tip{font-size:.8em;color:var(--gold-soft);margin:4px 0 8px;text-align:center}
+.stage-p.speaking{cursor:pointer}
+@media (max-width:560px){.daily-row{grid-template-columns:1fr}.mode-seg:has(> [data-mt]:nth-child(3)){grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.badge.ting{animation:none}}

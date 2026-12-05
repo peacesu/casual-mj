@@ -26,7 +26,7 @@
   const REL = ['', '下家', '對家', '上家'];
 
   // ---------- 設定（盡量記住，失敗也不影響遊戲） ----------
-  const DEFAULTS = { font: 'big', speed: 'slow', voice: true, sayTiles: true, difficulty: 'easy', hints: true, anim: true, aiAssist: false, avatar: '02m', npcVoice: true, bgm: true, mode: 'senior', matchType: 'single' };
+  const DEFAULTS = { font: 'big', speed: 'slow', voice: true, sayTiles: true, difficulty: 'easy', hints: true, anim: true, aiAssist: false, avatar: '02m', npcVoice: true, bgm: true, mode: 'senior', matchType: 'single', declare: true };
   const store = {
     get(k, d) { try { const v = localStorage.getItem('yinjia-mj-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('yinjia-mj-' + k, JSON.stringify(v)); } catch (e) { /* 預覽環境可能無法儲存 */ } },
@@ -152,7 +152,7 @@
     resolveTurn: null,
     resolveClaim: null,
     sessionStart: Date.now(),
-    tingSaid: {}, speechWait: null, autoPlay: false, match: null, speakingSeat: null,
+    tingSaid: {}, declared: false, speechWait: null, autoPlay: false, match: null, speakingSeat: null,
     lastRest: Date.now(),
     roundsToday: store.get('rounds-' + new Date().toDateString(), 0),
   };
@@ -166,6 +166,15 @@
     },
     humanTurn(opts) {
       ui.mode = 'myTurn'; ui.turnSeat = 0; ui.drawn = opts.drawn; ui.turnOpts = opts; ui.selected = null; ui.suggestK = null;
+      if (ui.declared) {   // 宣告聽牌後：自動摸打，能胡就胡
+        render();
+        setTimeout(() => {
+          if (ui.mode !== 'myTurn') return;
+          if (opts.canWin) { say('自摸！', true); finishTurn({ type: 'win' }); }
+          else { const hk = game.players[0].hand; finishTurn({ type: 'discard', k: opts.drawn != null && hk.includes(opts.drawn) ? opts.drawn : game.suggestDiscard() }); }
+        }, pace('discard'));
+        return new Promise(res => { ui.resolveTurn = res; });
+      }
       if (settings.aiAssist && !opts.canWin) { ui.suggestK = game.suggestDiscard(); game.stats.hintsUsed++; }
       if (ui.autoPlay) { setTimeout(() => autoTurn(), pace('discard')); render(); return new Promise(res => { ui.resolveTurn = res; }); }
       // 一般模式：時間到自動出牌（能胡就胡，否則打 AI 建議的牌）
@@ -181,6 +190,10 @@
       return new Promise(res => { ui.resolveTurn = res; });
     },
     humanClaim(c) {
+      if (ui.declared) {   // 宣告聽牌：別人打出胡的牌就自動胡，其他一律過
+        if (c.opts.win) toast('胡牌！');
+        return sleep(pace('action')).then(() => c.opts.win ? { type: 'win' } : { type: 'pass' });
+      }
       if (ui.autoPlay) {
         const choice = game.recommendClaim(c.k, c.from, c.opts);
         if (choice.type !== 'pass') toast(`代打：${{ win: '胡牌', kong: '槓', pong: '碰', chow: '吃' }[choice.type]}`);
@@ -203,14 +216,14 @@
   const Acc = window.YJAccount;
   let profile = null;
   game.players[0].coins = 0;
-  const KIND_TXT = { match: '一圈賽名次獎勵', badge: '勳章獎勵', redpack: '福氣紅包', academy: '學堂獎勵', daily: '每日基本銀幣', aid: '加碼補助', win: '胡牌', self: '自摸', deal: '放槍', paid: '被自摸', other: '別家胡', draw: '流局' };
+  const KIND_TXT = { quiz: '每日一題', mission: '牌型任務', arena: '節慶擂台過關', match: '一圈賽名次獎勵', badge: '勳章獎勵', redpack: '福氣紅包', academy: '學堂獎勵', daily: '每日基本銀幣', aid: '加碼補助', win: '胡牌', self: '自摸', deal: '放槍', paid: '被自摸', other: '別家胡', draw: '流局' };
 
   // ---------- 事件 ----------
   function onEvent(type, d) {
     const p = d && d.seat != null ? game.players[d.seat] : null;
     switch (type) {
       case 'dealt':
-        ui.tingSaid = {}; ui.speechWait = null;
+        ui.tingSaid = {}; ui.speechWait = null; ui.declared = false;
         ui.lastDiscard = null; setMsg(`${game.players[game.dealer].name}當莊，開始囉！`);
         say(`開始囉，${game.players[game.dealer].name}當莊`);
         break;
@@ -297,7 +310,7 @@
   // ---------- 畫面 ----------
   function seatBadges(seat) {
     const w = game.seatWind(seat);
-    return `<span class="badge wind">${WIND_CH[w]}</span>${seat === game.dealer ? `<span class="badge dealer">莊${game.streak ? '連' + game.streak : ''}</span>` : ''}`;
+    return `<span class="badge wind">${WIND_CH[w]}</span>${seat === 0 && ui.declared ? '<span class="badge ting">聽</span>' : ''}${seat === game.dealer ? `<span class="badge dealer">莊${game.streak ? '連' + game.streak : ''}</span>` : ''}`;
   }
 
   function render() {
@@ -312,7 +325,7 @@
       const p = P[s];
       const card = document.createElement('div');
       card.className = 'opp' + (ui.turnSeat === s && game.wall.length ? ' turn' : '') + (ui.speakingSeat === s ? ' speaking' : '');
-      card.innerHTML = (bubbles[s] ? `<div class="bubble">${bubbles[s]}</div>` : '') + `<div class="opp-head">${avImg(s)}
+      card.innerHTML = (bubbles[s] ? `<div class="bubble" title="點一下略過">${bubbles[s]}<span class="bskip">⏭略過</span></div>` : '') + `<div class="opp-head">${avImg(s)}
         <div style="min-width:0"><div class="opp-name">${seatBadges(s)}${p.name}</div>
         <div class="opp-sub">${REL[s]}｜手牌 ${p.hand.length} 張｜<i class="coin"></i>${p.coins}${p.flowers.length ? '｜花' + p.flowers.length : ''}</div></div></div>`;
       const ml = document.createElement('div'); ml.className = 'opp-melds';
@@ -418,6 +431,11 @@
     el.className = 'hint'; el.innerHTML = '';
     if (!game.wall.length) return;
     if (!settings.hints) { if (ui.mode === 'myTurn' && timer.id) { el.innerHTML = cdHTML() + '輪到你出牌'; el.classList.add('show'); } return; }
+    if (ui.declared) {
+      const w = game.currentWaits();
+      el.innerHTML = `🀄 已宣告聽牌，系統自動幫你摸牌、打牌${w.length ? '，等：' + w.map(x => chipHTML(x.k, x.left)).join('') : ''}`;
+      el.classList.add('show', 'good'); return;
+    }
     if (ui.mode === 'myTurn') {
       if (ui.selected != null) {
         const k = displayHand().h[ui.selected];
@@ -455,17 +473,18 @@
       b.addEventListener('click', fn); el.appendChild(b); return b;
     };
     if (!game.wall.length || (ui.mode === 'idle' && !game.roundNo)) {
+      if (profile) { const dr = document.createElement('div'); dr.className = 'daily-row'; dr.innerHTML = dailyRowHTML(); el.appendChild(dr); bindDailyRow(dr); }
       const mw = document.createElement('div'); mw.className = 'mode-wrap';
       mw.innerHTML = modeHTML(); el.appendChild(mw); bindMode(mw, () => render());
       const mt = document.createElement('div'); mt.className = 'mode-wrap';
-      mt.innerHTML = `<div class="stake-label">賽制</div><div class="mode-seg">${[['single', '單局', '打一局算一局'], ['circle', '一圈 4 局', '每局換莊，4 局後排名，第 1 名 +30']].map(([v, n, d]) =>
+      mt.innerHTML = `<div class="stake-label">賽制</div><div class="mode-seg">${[['single', '單局', '打一局算一局'], ['circle', '一圈 4 局', '每局換莊，4 局後排名，第 1 名 +30'], ['arena', '🏮 節慶擂台', arenaDesc()]].map(([v, n, d]) =>
         `<button data-mt="${v}" class="${settings.matchType === v ? 'on' : ''}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>`;
       el.appendChild(mt);
       mt.querySelectorAll('[data-mt]').forEach(b => b.addEventListener('click', () => { settings.matchType = b.dataset.mt; store.set('settings', settings); tick(640, .05); render(); }));
       const wrap = document.createElement('div'); wrap.className = 'stake-wrap';
       wrap.innerHTML = stakeHTML(); el.appendChild(wrap); bindStake(wrap);
       const full = Acc.roundsToday(profile) >= dailyLimit();
-      btn(full ? `今天 ${dailyLimit()} 局打完了，明天見` : (settings.matchType === 'circle' ? '開始一圈 4 局 ▶' : '快速入桌 ▶'), 'btn-primary btn-big', startRound, full || (settings.matchType === 'circle' && dailyLimit() - Acc.roundsToday(profile) < 4));
+      btn(full ? `今天 ${dailyLimit()} 局打完了，明天見` : (settings.matchType === 'circle' ? '開始一圈 4 局 ▶' : settings.matchType === 'arena' ? `挑戰第 ${arenaStage() + 1} 關：${ARENA[arenaStage()].name} ▶` : '快速入桌 ▶'), 'btn-primary btn-big', startRound, full || (settings.matchType !== 'single' && dailyLimit() - Acc.roundsToday(profile) < 4));
       btn('📖 麻將學堂', 'btn-ghost', openAcademy);
       return;
     }
@@ -476,6 +495,10 @@
     for (const kg of o.kongs) btn(`槓 ${T.name(kg.k)}`, 'btn-kong', () => finishTurn({ type: 'kong', k: kg.k, kind: kg.kind }));
     const selK = ui.selected != null ? displayHand().h[ui.selected] : null;
     btn(selK != null ? `打出【${T.name(selK)}】` : '打出', 'btn-primary', () => { if (selK != null) finishTurn({ type: 'discard', k: selK }); }, selK == null);
+    if (settings.declare && !ui.declared && !o.canWin && !ui.autoPlay) {
+      const dk = selK != null ? selK : (settings.aiAssist ? ui.suggestK : null);
+      if (dk != null && game.previewDiscard(dk).length) btn(`📣 宣告聽牌・打【${T.name(dk)}】`, 'btn-ting', () => declareTing(dk));
+    }
   }
 
   function onTileTap(i, k) {
@@ -585,6 +608,8 @@
       const myTai = r.type === 'win' && r.seat === 0 ? r.tai + (r.seat === r.dealerSeat ? r.dealerTai : 0) : 0;
       Acc.recordRound(profile, { kind, delta: delta[0], tai: myTai, coins: P[0].coins });
       const nb = roundBadges(r, myTai).concat(ui.pendingBadges || []); ui.pendingBadges = [];
+      const ms = missionProgress(r, { kind, myTai, iWon: r.type === 'win' && r.seat === 0 });
+      if (ms) html += ms;
       if (ui.lastRedpack) { html += `<p style="text-align:center;color:#c62828;font-weight:800">🧧 這局還拿到福氣紅包 +${ui.lastRedpack} 銀幣</p>`; ui.lastRedpack = 0; }
       if (nb.length) html += badgeGainHTML(nb);
       const aid = Acc.grantAid(profile);
@@ -604,15 +629,19 @@
         <td style="text-align:right" class="${m.total[sIdx] > 0 ? 'plus' : m.total[sIdx] < 0 ? 'minus' : ''}">${m.total[sIdx] > 0 ? '+' : ''}${m.total[sIdx]}</td></tr>`).join('');
       if (m.n < 4) {
         matchMid = true;
-        html += `<div class="match-box"><div class="mb-title">🀄 一圈 4 局｜第 ${m.n}/4 局戰況</div><table class="coins-table">${rows}</table></div>`;
+        html += `<div class="match-box"><div class="mb-title">${m.arena != null ? `🏮 第 ${m.arena + 1} 關 ${ARENA[m.arena].name}` : '🀄 一圈 4 局'}｜第 ${m.n}/4 局戰況</div><table class="coins-table">${rows}</table></div>`;
       } else {
         const myRank = order.indexOf(0) + 1;
+        if (m.arena != null) {
+          html += arenaFinal(m.arena, myRank, rows);
+        } else {
         const bonus = myRank === 1 ? 30 : myRank === 2 ? 15 : 0;
         if (profile && bonus) { Acc.grantMatch(profile, bonus); P0sync(); Acc.save(profile); }
         html += `<div class="match-box final"><div class="mb-title">🏆 一圈 4 局結束！你是第 ${myRank} 名</div><table class="coins-table">${rows}</table>
           <p class="label-sm" style="text-align:center;color:#5a3d00">${bonus ? `名次獎勵 +${bonus} 銀幣` : '一起玩，就是贏家！下一圈再拚'}</p></div>`;
-        ui.match = null;
         setTimeout(() => say(myRank === 1 ? '恭喜你拿下這一圈第一名！' : `這一圈你是第${myRank}名`), 2800);
+        }
+        ui.match = null; game.opts.difficulty = settings.difficulty;
       }
     }
     if (matchMid) {
@@ -626,7 +655,7 @@
     $('ov-result').classList.add('show');
     const sw = sh.querySelector('.stake-wrap'); if (sw) bindStake(sw);
     const nb = sh.querySelector('#btn-next'); if (nb) nb.addEventListener('click', () => { $('ov-result').classList.remove('show'); startRound(); });
-    sh.querySelector('#btn-leave').addEventListener('click', () => { ui.match = null; $('ov-result').classList.remove('show'); showExit(); });
+    sh.querySelector('#btn-leave').addEventListener('click', () => { ui.match = null; game.opts.difficulty = settings.difficulty; $('ov-result').classList.remove('show'); showExit(); });
     // 牌友的反應
     if (settings.npcVoice && r.type === 'win' && r.seat !== 0) npcTalk(r.seat, r.selfDraw ? 'self' : 'win');
     else if (settings.npcVoice && r.type === 'win') npcTalk(1 + Math.floor(Math.random() * 3), 'cheer');
@@ -662,6 +691,7 @@
       <div class="set-row"><span>字和牌的大小</span>${seg('font', [['normal', '標準'], ['big', '大'], ['xbig', '特大']])}</div>
       <div class="set-row"><span>電腦出牌速度</span>${seg('speed', [['slow', '慢慢來'], ['normal', '一般']])}</div>
       <div class="set-row"><span>電腦對手</span>${seg('difficulty', [['easy', '輕鬆（練習）'], ['normal', '標準']])}</div>
+      <div class="set-row"><span>宣告聽牌（聽牌後自動摸打）</span>${seg('declare', [[true, '開'], [false, '關']])}</div>
       <div class="set-row"><span>聽牌與出牌提示</span>${seg('hints', [[true, '開'], [false, '關']])}</div>
       <div class="set-row"><span>牌友趣味語音</span>${seg('npcVoice', [[true, '開'], [false, '關']])}</div>
       <div class="set-row"><span>背景音樂</span>${seg('bgm', [[true, '開'], [false, '關']])}</div>
@@ -912,8 +942,8 @@
     if (!MODES[id] || settings.mode === id) return;
     settings.mode = id;
     // 切換時套用建議設定（之後仍可在設定頁個別調整）
-    if (id === 'general') Object.assign(settings, { font: 'normal', difficulty: 'normal', sayTiles: false });
-    else Object.assign(settings, { font: 'big', difficulty: 'easy', sayTiles: true, speed: 'slow' });
+    if (id === 'general') Object.assign(settings, { font: 'normal', difficulty: 'normal', sayTiles: false, declare: false });
+    else Object.assign(settings, { font: 'big', difficulty: 'easy', sayTiles: true, speed: 'slow', declare: true });
     store.set('settings', settings);
     if (profile) { profile.mode = id; Acc.save(profile); }
     AU.setRate && AU.setRate(M().npcRate);
@@ -1028,6 +1058,8 @@
     { id: 'student', ch: '學', name: '好學生', desc: '學堂三課都過關' },
     { id: 'perfect', ch: '霸', name: '滿分學霸', desc: '學堂任一課全對' },
     { id: 'lucky', ch: '福', name: '福氣滿滿', desc: '拿到 5 個福氣紅包' },
+    { id: 'arena', ch: '擂', name: '擂台王', desc: '節慶擂台四關全破' },
+    { id: 'quiz7', ch: '題', name: '天天動腦', desc: '每日一題累計答對 7 題' },
   ];
   const BADGE_BY_ID = Object.fromEntries(BADGES.map(b => [b.id, b]));
   function medalHTML(b, got) {
@@ -1062,10 +1094,10 @@
       const el = $('stage');
       const order = [0, 1, 2, 3].map(i => (game.dealer + i) % 4);
       const lineOf = s => s === 0 ? (profile && profile.openLine) || DEFAULT_OPEN : AU.pick(AU.NPC[SEAT_NPC[s]].greet);
-      el.innerHTML = `<div class="stage-card"><h2>${ui.match ? `一圈 4 局｜第 ${ui.match.n + 1} 局` : '今天的牌友到齊了！'}</h2><div class="stage-row">${[0, 1, 2, 3].map(s => `
+      el.innerHTML = `<div class="stage-card"><h2>${ui.match ? (ui.match.arena != null ? `🏮 節慶擂台第 ${ui.match.arena + 1} 關・${ARENA[ui.match.arena].name}｜第 ${ui.match.n + 1}/4 局` : `一圈 4 局｜第 ${ui.match.n + 1} 局`) : '今天的牌友到齊了！'}</h2><div class="stage-row">${[0, 1, 2, 3].map(s => `
         <div class="stage-p" id="sp${s}"><div class="stage-bub" id="sb${s}"></div><img src="assets/body${AVATARS[s]}.webp" alt="">
         <div class="stage-name">${seatBadges(s)}<span id="sn${s}"></span></div><span class="spk-badge" aria-hidden="true">🔊</span></div>`).join('')}</div>
-        <button class="btn-primary" id="stage-go">開始打牌 ▶</button></div>`;
+        <p class="skip-tip">點說話的人可以略過這一句</p><button class="btn-primary" id="stage-go">開始打牌 ▶</button></div>`;
       [0, 1, 2, 3].forEach(s => { el.querySelector('#sn' + s).textContent = NAMES[s]; });
       el.classList.add('show');
       let done = false;
@@ -1148,11 +1180,13 @@
         <div class="hd-p"><div class="hd-bub">嗨！我是大東，認牌、算台交給我！</div><img src="assets/bodydong.webp" alt="大東哥"><b>大東哥</b></div>
         <div class="hd-p"><div class="hd-bub">我是小如，聽牌的訣竅我來教你。</div><img src="assets/bodyru.webp" alt="小如姐"><b>小如姐</b></div>
       </div>
+      ${profile ? `<button class="lesson daily-q" id="ac-daily"><span class="ls-ic">題</span><span class="ls-txt"><b>📝 每日一題｜${QUIZ_LV[quizLevel()].name}</b><small>每天一題，答對 +${QUIZ_LV[quizLevel()].prize} 銀幣；連續答對會升級</small></span><span class="ls-st">${quizDoneToday() ? (profile.quiz.ok ? '✅ 今天答對了' : '明天再來') : '今天還沒答'}</span></button>` : ''}
       <p class="label-sm" style="color:#7a6550">每課每天第一次過關送 ${Acc.ACADEMY_REWARD} 銀幣，答錯也會告訴你為什麼。</p>
       <div class="lesson-list">${LESSONS.map(l => `<button class="lesson" data-l="${l.id}">
         <img class="avatar ls-host" src="assets/av${l.host}.webp" alt=""><span class="ls-txt"><b>${l.name}</b><small>${l.desc}（${l.n} 題，答對 ${l.pass} 題過關）</small></span>
         <span class="ls-st">${today[l.id] ? '✅ 今天已過關' : profile && profile.academy.passed[l.id] ? '已學過' : ''}</span></button>`).join('')}</div>`;
     card.querySelector('#ac-close').addEventListener('click', closeAcademy);
+    const dq = card.querySelector('#ac-daily'); if (dq) dq.addEventListener('click', openDaily);
     card.querySelectorAll('[data-l]').forEach(b => b.addEventListener('click', () => startLesson(b.dataset.l)));
     sc.classList.add('show');
     hostSay('dong', '歡迎來到麻將學堂！我是大東。');
@@ -1190,7 +1224,7 @@
       ${hostBubble(L.host, q.kind === 'tile' ? '看清楚牌上的字和顏色，這是什麼牌呢？' : q.kind === 'tenpai' ? '手牌差一張就完成了，哪一張來了可以胡？' : '看看有哪些牌型，加起來是幾台？')}
       ${body}<div class="q-opts">${q.options.map((o, i) => `<button data-i="${i}">${o.k != null ? tileEl(o.k, 'xs').outerHTML : ''}<span>${o.label}</span></button>`).join('')}</div>
       <div class="q-fb" id="q-fb"></div>`;
-    card.querySelector('#ac-back').addEventListener('click', openAcademy);
+    card.querySelector('#ac-back').addEventListener('click', L.daily ? closeAcademy : openAcademy);
     card.querySelectorAll('[data-i]').forEach(b => b.addEventListener('click', () => answer(Number(b.dataset.i))));
     hostSay(L.host, q.kind === 'tile' ? '這是什麼牌呢？' : q.kind === 'tenpai' ? '哪一張牌來了就能胡？' : '這手牌算幾台？');
   }
@@ -1217,6 +1251,7 @@
   }
   function finishLesson() {
     const L = quiz.lesson, c = quiz.correct;
+    if (L.daily) return finishDaily();
     let reward = 0; const nb = [];
     if (profile) {
       reward = Acc.academyDone(profile, L.id, c, L.n, L.pass);
@@ -1244,15 +1279,160 @@
     hostSay('dong', '我們遊戲見！', false);
     hostSay('ru', '我們遊戲見！', false);
   }
+
+  // ================= v12：每日一題、牌型任務、節慶擂台、宣告聽牌、略過語音 =================
+  // ---------- 每日一題（分三級，連續答對 3 天升一級）----------
+  const QUIZ_LV = {
+    1: { name: '入門・認牌', host: 'dong', prize: 10, gen: () => AC.tileQuestion() },
+    2: { name: '進階・聽牌', host: 'ru', prize: 15, gen: () => AC.tenpaiQuestion() },
+    3: { name: '高手・算台', host: 'dong', prize: 20, gen: () => AC.scoreQuestion() },
+  };
+  const quizLevel = () => Math.min(3, 1 + Math.floor((profile ? profile.quiz.streak : 0) / 3));
+  const quizDoneToday = () => !!profile && profile.quiz.date === Acc.today();
+  function openDaily() {
+    if (running || !profile) return;
+    if (quizDoneToday()) { toast('今天的題目答過囉，明天再來'); say('今天的題目答過了，明天再來喔'); return; }
+    const lv = quizLevel(), Q = QUIZ_LV[lv];
+    Object.assign(quiz, { lesson: { id: 'daily', name: `📝 每日一題｜${Q.name}`, host: Q.host, n: 1, pass: 1, gen: Q.gen, daily: lv }, i: 0, correct: 0 });
+    $('scr-academy').classList.add('show');
+    nextQuestion();
+  }
+  function finishDaily() {
+    const lv = quiz.lesson.daily, Q = QUIZ_LV[lv], ok = quiz.correct > 0;
+    const nb = [];
+    const got = Acc.quizDone(profile, ok, Q.prize, lv);
+    if (ok && profile.quiz.right >= 7) tryAward('quiz7', nb);
+    const up = ok && profile.quiz.streak % 3 === 0 && lv < 3;
+    P0sync(); Acc.save(profile);
+    const card = $('scr-academy').querySelector('.acad-card');
+    card.innerHTML = `<h2>${ok ? '🎉 今天答對了！' : '💪 明天再挑戰'}</h2>
+      ${hostBubble(Q.host, ok ? (up ? `太厲害了，明天升級到「${QUIZ_LV[lv + 1].name}」！` : '答對了，明天同一時間再來動動腦！') : '沒關係，明天再來一題，慢慢就會了。')}
+      ${got ? `<p class="gift">每日一題 <i class="coin"></i>+${got} 銀幣</p>` : ''}
+      <p class="label-sm" style="text-align:center;color:#7a6550">目前等級：${QUIZ_LV[quizLevel()].name}｜連續答對 ${profile.quiz.streak} 題</p>
+      ${nb.length ? badgeGainHTML(nb) : ''}
+      <div class="row-btns"><button class="btn-pass" id="dq-acad">去學堂練習</button><button class="btn-primary" id="dq-play">回牌桌</button></div>`;
+    card.querySelector('#dq-acad').addEventListener('click', openAcademy);
+    card.querySelector('#dq-play').addEventListener('click', closeAcademy);
+    hostSay(Q.host, ok ? (up ? '太厲害了，明天升級囉！' : '答對了，明天再來動動腦！') : '沒關係，明天再來一題。');
+  }
+
+  // ---------- 牌型任務（每天一個，可換一次）----------
+  const has = (r, re) => r.items && r.items.some(x => re.test(x.label));
+  const MISSIONS = [
+    { text: '今天打完 3 局', need: 3, hit: () => true },
+    { text: '胡牌 1 次', need: 1, hit: (r, c) => c.iWon },
+    { text: '自摸 1 次', need: 1, hit: (r, c) => c.iWon && r.selfDraw },
+    { text: '門清胡牌 1 次（沒有吃碰）', need: 1, hit: (r, c) => c.iWon && has(r, /門清/) },
+    { text: '胡一次碰碰胡', need: 1, hit: (r, c) => c.iWon && has(r, /碰碰胡/) },
+    { text: '胡一次混一色或清一色', need: 1, hit: (r, c) => c.iWon && has(r, /混一色|清一色|字一色/) },
+    { text: '胡牌時有中、發、白的刻子', need: 1, hit: (r, c) => c.iWon && has(r, /中刻|發刻|白刻|三元/) },
+    { text: '胡一把 3 台以上', need: 1, hit: (r, c) => c.iWon && c.myTai >= 3 },
+    { text: '連續 3 局都不放槍', need: 3, hit: (r, c) => c.kind !== 'deal', reset: (r, c) => c.kind === 'deal' },
+  ];
+  const MISSION_PRIZE = 30;
+  function curMission() {
+    if (!profile) return null;
+    const m = profile.mission, d = Acc.today();
+    if (m.date !== d) {
+      let h = 0; for (const ch of d + profile.playerId) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      Object.assign(m, { date: d, idx: h % MISSIONS.length, n: 0, done: false, swapped: false });
+      Acc.save(profile);
+    }
+    return m;
+  }
+  function missionProgress(r, c) {
+    const m = curMission(); if (!m || m.done) return '';
+    const M0 = MISSIONS[m.idx];
+    if (M0.reset && M0.reset(r, c)) { m.n = 0; return `<p class="mission-note">🎯 今日任務「${M0.text}」重新計算（0/${M0.need}）</p>`; }
+    if (!M0.hit(r, c)) return '';
+    m.n++;
+    if (m.n >= M0.need) {
+      m.done = true; Acc.grant(profile, MISSION_PRIZE, 'mission');
+      setTimeout(() => say('恭喜完成今日任務！'), 1800);
+      return `<p class="mission-note done">🎯 完成今日任務「${M0.text}」 <i class="coin"></i>+${MISSION_PRIZE} 銀幣</p>`;
+    }
+    return `<p class="mission-note">🎯 今日任務「${M0.text}」進度 ${m.n}/${M0.need}</p>`;
+  }
+  function dailyRowHTML() {
+    const m = curMission(), M0 = MISSIONS[m.idx];
+    const qd = quizDoneToday();
+    return `<button class="daily-card" id="dc-quiz"><span class="dc-ic">題</span><span><b>每日一題</b><small>${qd ? (profile.quiz.ok ? '✅ 今天答對了' : '明天再來') : `${QUIZ_LV[quizLevel()].name}｜答對 +${QUIZ_LV[quizLevel()].prize}`}</small></span></button>
+      <div class="daily-card mission ${m.done ? 'done' : ''}"><span class="dc-ic">任</span><span><b>今日任務</b><small>${M0.text}</small>
+        <small class="dc-prog">${m.done ? `✅ 已完成 +${MISSION_PRIZE}` : `進度 ${m.n}/${M0.need}｜完成 +${MISSION_PRIZE}`}</small></span>
+        ${!m.done && !m.swapped && m.n === 0 ? '<button class="chip-btn" id="dc-swap">換一個</button>' : ''}</div>`;
+  }
+  function bindDailyRow(dr) {
+    dr.querySelector('#dc-quiz').addEventListener('click', openDaily);
+    const sw = dr.querySelector('#dc-swap');
+    if (sw) sw.addEventListener('click', () => {
+      const m = curMission(); m.idx = (m.idx + 1 + Math.floor(Math.random() * (MISSIONS.length - 1))) % MISSIONS.length; m.swapped = true;
+      Acc.save(profile); tick(640, .05); say('新任務：' + MISSIONS[m.idx].text, true); render();
+    });
+  }
+
+  // ---------- 節慶擂台（每關一圈 4 局，前兩名晉級）----------
+  const ARENA = [
+    { name: '鹿港龍山寺', fest: '元宵燈會', diff: 'easy', prize: 30 },
+    { name: '九份老街', fest: '端午香包', diff: 'easy', prize: 40 },
+    { name: '台南府城', fest: '中秋賞月', diff: 'normal', prize: 50 },
+    { name: '台北 101', fest: '跨年煙火', diff: 'normal', prize: 100 },
+  ];
+  const arenaStage = () => profile ? profile.arena.stage % ARENA.length : 0;
+  const arenaDesc = () => `第 ${arenaStage() + 1}/4 關 ${ARENA[arenaStage()].name}，前兩名晉級`;
+  function arenaFinal(i, rank, rows) {
+    const A = ARENA[i], pass = rank <= 2;
+    let extra = '';
+    if (profile && pass) {
+      Acc.grant(profile, A.prize, 'arena');
+      profile.arena.stage = i + 1 >= ARENA.length ? 0 : i + 1;
+      if (i + 1 >= ARENA.length) { profile.arena.clears++; const nb = []; tryAward('arena', nb); if (nb.length) extra = badgeGainHTML(nb); }
+      P0sync(); Acc.save(profile);
+    }
+    const last = i + 1 >= ARENA.length;
+    setTimeout(() => say(pass ? (last ? '恭喜四關全破，你是擂台王！' : `晉級了！下一關是${ARENA[i + 1].name}`) : '前兩名才能晉級，再挑戰一次吧'), 2800);
+    return `<div class="match-box final arena"><div class="mb-title">🏮 第 ${i + 1} 關 ${A.name}・${A.fest}｜你是第 ${rank} 名</div><table class="coins-table">${rows}</table>
+      <p class="label-sm" style="text-align:center;color:#5a3d00;font-weight:700">${pass ? (last ? `🎆 四關全破！過關獎勵 +${A.prize} 銀幣` : `🎉 晉級！過關獎勵 +${A.prize} 銀幣，下一關：${ARENA[i + 1].name}（${ARENA[i + 1].fest}）`) : '前兩名才能晉級，下次再挑戰這一關'}</p>
+      <div class="arena-map">${ARENA.map((a, k) => `<span class="${k < (pass ? i + 1 : i) || (pass && last) ? 'clear' : k === i ? 'cur' : ''}">${k + 1}. ${a.name}</span>`).join('')}</div>${extra}</div>`;
+  }
+
+  // ---------- 宣告聽牌 ----------
+  const TING_REACT = ['哇，要小心出牌了！', '聽牌啦？我得打安全一點。', '好喔，大家注意囉！'];
+  function npcSay(seat, text) {
+    if (!settings.npcVoice) return;
+    AU.speakAs(SEAT_NPC[seat], text, settings.voice, false);
+    bubbles[seat] = text; clearTimeout(bubbles['t' + seat]);
+    bubbles['t' + seat] = setTimeout(() => { delete bubbles[seat]; render(); }, 3200);
+    markSpeaking(seat, AU.waitSpeech());
+  }
+  function declareTing(k) {
+    ui.declared = true;
+    toast('📣 宣告聽牌！'); tick(760, .1);
+    setMyVoice(); AU.speakAs('me', '我聽牌了！', settings.voice, true); markSpeaking(0, AU.waitSpeech());
+    finishTurn({ type: 'discard', k });
+    npcSay(1 + Math.floor(Math.random() * 3), AU.pick(TING_REACT));
+    ui.speechWait = AU.waitSpeech();
+  }
+
+  // ---------- 點泡泡／說話的人：略過這一句 ----------
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.bubble, .stage-p.speaking, .opp.speaking .avatar, #me-bar.speaking .avatar');
+    if (!b) return;
+    AU.skip();
+    Object.keys(bubbles).forEach(k => { if (!k.startsWith('t')) delete bubbles[k]; });
+    ui.speakingSeat = null; render();
+  });
+
   // ---------- 開局 ----------
   let running = false;
   async function startRound() {
     if (running) return;
     if (profile && Acc.roundsToday(profile) >= dailyLimit()) { toast(`今天 ${dailyLimit()} 局打完了`); say('今天的局數打完了，明天再來喔'); render(); return; }
-    if (!ui.match && settings.matchType === 'circle') {
+    if (!ui.match && settings.matchType !== 'single') {
       if (profile && dailyLimit() - Acc.roundsToday(profile) < 4) { toast('今天剩下的局數不夠打一圈'); return; }
-      ui.match = { n: 0, total: [0, 0, 0, 0], startDealer: game.dealer };
+      ui.match = { n: 0, total: [0, 0, 0, 0], startDealer: game.dealer, arena: settings.matchType === 'arena' ? arenaStage() : null };
+      if (ui.match.arena != null) { const A = ARENA[ui.match.arena]; toast(`🏮 第 ${ui.match.arena + 1} 關：${A.name}`); say(`節慶擂台第${ui.match.arena + 1}關，${A.name}，${A.fest}。前兩名晉級！`); }
     }
+    game.opts.difficulty = ui.match && ui.match.arena != null ? ARENA[ui.match.arena].diff : settings.difficulty;
     if (settings.bgm) AU.bgm.start();
     running = true;
     if (profile) {
@@ -1304,6 +1484,6 @@
   setMsg('');
   bootAccount();
 
-  window.__yinjia = { game, ui, settings, npcTalk, celebrate, showStage, maybeRedpack, openAcademy, getProfile: () => profile };
+  window.__yinjia = { game, ui, settings, openDaily, declareTing, MISSIONS, ARENA, AU, npcTalk, celebrate, showStage, maybeRedpack, openAcademy, getProfile: () => profile };
   window.__yinjiaSetRounds = n => { if (profile) { profile.daily = { date: Acc.today(), rounds: n }; render(); } };   // 方便測試
 })();
