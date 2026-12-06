@@ -565,3 +565,31 @@ body.compact.playing .actions{flex-wrap:nowrap;gap:6px}
 body.compact.playing .actions button{flex:1 1 0;min-width:0;font-size:.82em;padding-left:6px;padding-right:6px;line-height:1.15;white-space:normal}
 body.compact.playing .actions .btn-big{flex:2 1 0}
 body.compact.playing .me-bar > div:nth-child(2){min-width:max-content}
+/* ===== v14：AI 輔助吃碰直接在牌面上；牌背；更多語音 ===== */
+.hand .tile.claim-hl{box-shadow:0 0 0 4px #fff,0 0 0 8px #3aa0d8;transform:translateY(-8px)}
+.hand .tile.incoming{margin-left:calc(var(--tw)*.35);opacity:.9;outline:3px dashed #ffd23f;outline-offset:2px;cursor:default;animation:incoming 1.2s ease-in-out infinite}
+.hand .tile.incoming::after{content:attr(data-lbl);position:absolute;top:-1.25em;left:50%;transform:translateX(-50%);font-size:12px;white-space:nowrap;background:#3aa0d8;color:#fff;border-radius:6px;padding:0 5px}
+.hand .tile.incoming.rt-pass{opacity:.5;outline-color:#bbb}
+.hand .tile.incoming.rt-pass::after{background:#888}
+@keyframes incoming{50%{transform:translateY(-4px)}}
+.actions .alt{min-height:46px;font-size:.85em;opacity:.95}
+.actions .rec.main{outline:4px solid #3aa0d8;outline-offset:2px}
+.actions .chow-opt{display:inline-flex;align-items:center;gap:4px}
+.actions .chow-opt .tile{--w:20px}
+.backs{display:none}
+body.compact.playing .backs{display:flex;flex-wrap:wrap;gap:1px;justify-content:center;max-width:100%}
+body.compact.playing .backs i{width:6px;height:10px;border-radius:2px;background:linear-gradient(#3aa66f,#1e7a4c);box-shadow:inset 0 -2px 0 #145c38,0 0 0 1px #f3e2b8;transition:transform .2s}
+body.compact.playing .opp.seat2 .backs i{width:8px;height:12px}
+body.compact.playing .backs i.drawn{background:linear-gradient(#ffe27a,#e0b021);transform:translateY(-3px)}
+body.compact.playing .opp.seat2 .backs{max-width:150px}
+body.compact.playing.gmode .opp-head img.avatar{width:2em;height:2em}
+body.compact.playing .rv .tile.latest,body.compact.playing #my-river .tile.latest,body.compact.playing .last-discard .tile{animation:dropin .35s ease-out}
+@keyframes dropin{from{transform:scale(1.5) translateY(-8px);opacity:.3}to{transform:none;opacity:1}}
+.me-bar{position:relative}
+.me-bub{right:auto;left:3.2em;top:-2.4em;z-index:9}
+.me-bub[hidden]{display:none}
+body.compact.playing .actions .alt{flex:1 1 0}
+body.compact.playing .actions .rec.main{flex:1.6 1 0}
+@media (prefers-reduced-motion:reduce){.hand .tile.incoming,.rv .tile.latest,.last-discard .tile{animation:none!important}}
+.ai-toggle{white-space:nowrap}
+body.compact.playing .last-discard{gap:8px}

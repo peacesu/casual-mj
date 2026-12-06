@@ -41,7 +41,7 @@
   }
   function setMyVoice() {
     const male = /m$/.test(settings.avatar);
-    AU.NPC.me = { name: NAMES[0], gender: male ? 'm' : 'f', pitch: male ? 0.85 : 1.15, pitchReal: 1, rate: 1 };
+    Object.assign(AU.NPC.me, { name: NAMES[0], gender: male ? 'm' : 'f', pitch: male ? 0.85 : 1.15, pitchReal: 1, rate: 1 });
   }
   function pickElder() {
     const pool = ELDERS.filter(e => NPC_AV[e] !== settings.avatar);
@@ -200,13 +200,13 @@
         return sleep(pace('action')).then(() => choice);
       }
       ui.mode = 'claim';
-      render();
-      showClaim(c);
-      startTimer(M().claimSec, () => {
-        const btns = document.querySelectorAll('#claim-btns button');
-        const choice = c.opts.win ? btns[0] : btns[btns.length - 1];   // 能胡自動胡，否則「過」
-        if (choice) choice.click();
-      });
+      ui.claimC = Object.assign({}, c, { rec: game.recommendClaim(c.k, c.from, c.opts) });
+      startTimer(M().claimSec, () => pickClaim(c.opts.win ? { type: 'win' } : { type: 'pass' }));   // 能胡自動胡，否則「過」
+      if (settings.aiAssist) {   // AI 輔助：直接在自己的牌面上亮框建議，不跳視窗
+        render();
+        const r = ui.claimC.rec, fp = game.players[c.from];
+        say(`${fp.name}打出${T.sayName(c.k)}，建議${{ win: '胡', kong: '槓', pong: '碰', chow: '吃', pass: '過' }[r.type]}`);
+      } else { render(); showClaim(c); }
       return new Promise(res => { ui.resolveClaim = res; });
     },
   };
@@ -232,13 +232,15 @@
         if (!p.human) setMsg(`${p.name}摸牌中…`);
         break;
       case 'flower':
-        if (p.human) { toast('補花 ' + T.name(d.k)); say('補花'); }
+        if (p.human) { toast('補花 ' + T.name(d.k)); meTalk('flower') || say('補花'); }
+        else if (game.wall.length && Math.random() < .4) npcTalk(d.seat, 'flower');
         break;
       case 'discard':
         ui.lastDiscard = { seat: d.seat, k: d.k };
         tick();
         if (settings.sayTiles) say((p.human ? '' : '') + T.sayName(d.k), true);
         setMsg(p.human ? '' : `${p.name}打出 ${T.name(d.k)}`);
+        if (!p.human && ui.speakingSeat == null && !ui.speechWait && Math.random() < (settings.mode === 'general' ? .08 : .12)) npcTalk(d.seat, 'think');   // 偶爾閒聊
         if (!p.human && !ui.tingSaid[d.seat] && window.MJ.waits(p.hand, p.melds.length).length) {
           ui.tingSaid[d.seat] = true;
           if (settings.npcVoice) {
@@ -254,7 +256,7 @@
       case 'pong': case 'chow': case 'kong': {
         const w = { pong: '碰', chow: '吃', kong: '槓' }[type];
         toast(`${p.name} ${w}！`); tick(380, .12);
-        if (!p.human) npcTalk(d.seat, type); else say(w, true);
+        if (!p.human) npcTalk(d.seat, type); else if (!meTalk(type)) say(w, true);
         ui.turnSeat = d.seat; ui.lastDiscard = null;
         setMsg(`${p.name}${w}了 ${T.name(d.k)}`);
         break;
@@ -307,6 +309,18 @@
     render();
   }
 
+  // 玩家自己的趣味語音＋泡泡（聲音依頭像男女）
+  function meTalk(event) {
+    if (!settings.npcVoice || !AU.NPC.me[event]) return '';
+    setMyVoice();
+    const text = AU.npcLine('me', event, settings.voice);
+    if (!text) return '';
+    markSpeaking(0, AU.waitSpeech());
+    const b = $('me-bubble'); b.innerHTML = `${text}<span class="bskip">⏭略過</span>`; b.hidden = false;
+    clearTimeout(meTalk.t); meTalk.t = setTimeout(() => { b.hidden = true; }, 2600);
+    return text;
+  }
+
   // ---------- 畫面 ----------
   function seatBadges(seat) {
     const w = game.seatWind(seat);
@@ -323,6 +337,7 @@
     const compact = isCompact();
     document.body.classList.toggle('compact', compact);
     document.body.classList.toggle('playing', !!game.wall.length);
+    document.body.classList.toggle('gmode', settings.mode === 'general');
     const opps = $('opps'); opps.innerHTML = '';
     for (const s of [3, 2, 1]) {
       const p = P[s];
@@ -331,6 +346,11 @@
       card.innerHTML = (bubbles[s] ? `<div class="bubble" title="點一下略過">${bubbles[s]}<span class="bskip">⏭略過</span></div>` : '') + `<div class="opp-head">${avImg(s)}
         <div style="min-width:0"><div class="opp-name">${seatBadges(s)}${p.name}</div>
         <div class="opp-sub">${compact ? `${REL[s]}・${p.hand.length}張<br><i class="coin"></i>${p.coins}${p.flowers.length ? '・花' + p.flowers.length : ''}` : `${REL[s]}｜手牌 ${p.hand.length} 張｜<i class="coin"></i>${p.coins}${p.flowers.length ? '｜花' + p.flowers.length : ''}`}</div></div></div>`;
+      if (compact) {   // 牌背：看得到每家手牌張數變化，輪到誰摸牌就亮起最後一張
+        const bk = document.createElement('div'); bk.className = 'backs';
+        bk.innerHTML = Array.from({ length: p.hand.length }, (_, j) => `<i${ui.turnSeat === s && j === p.hand.length - 1 && game.wall.length ? ' class="drawn"' : ''}></i>`).join('');
+        card.appendChild(bk);
+      }
       const ml = document.createElement('div'); ml.className = 'opp-melds';
       p.melds.forEach(m => ml.appendChild(meldEl(m, 'xs')));
       card.appendChild(ml);
@@ -415,14 +435,14 @@
     const hand = $('hand');
     const W = hand.clientWidth || window.innerWidth - 16;
     const cp = isCompact() && game.wall.length;
-    const minW = settings.font === 'xbig' ? 58 : settings.font === 'big' ? (cp ? 48 : 52) : settings.mode === 'general' ? (cp ? (window.innerHeight >= 720 ? 40 : 33) : 38) : (cp ? 42 : 46);
+    const minW = settings.font === 'xbig' ? 58 : settings.font === 'big' ? (cp ? 48 : 52) : settings.mode === 'general' ? (cp ? 30 : 38) : (cp ? 42 : 46);
     const maxW = 76;
     const gap = cp ? 3 : 4;
     let rows = 1;
     while (rows < 4 && Math.ceil(n / rows) * (minW + gap) + minW * .3 > W) rows++;
     const per = Math.ceil(n / rows);
     let tw = Math.max(36, Math.min(maxW, Math.floor((W - minW * .3) / per) - gap));
-    if (cp) tw = Math.max(32, Math.min(tw, Math.floor((window.innerHeight * .33 / rows - 8) / 1.36)));   // 手機：手牌最多佔螢幕約 3 成高
+    if (cp) tw = Math.max(30, Math.min(tw, settings.mode === 'general' ? 40 : 99, Math.floor((window.innerHeight * .33 / rows - 8) / 1.36)));   // 手機：手牌最多佔螢幕約 3 成高
     document.documentElement.style.setProperty('--tw', tw + 'px');
     const rw = isCompact() && game.wall.length ? Math.max(15, Math.min(20, Math.floor((window.innerWidth - 160) / 13))) : window.innerWidth < 640 ? 26 : window.innerWidth < 900 ? 30 : 34;
     document.documentElement.style.setProperty('--rw', rw + 'px');
@@ -441,6 +461,15 @@
       t.addEventListener('click', () => onTileTap(i, k));
       el.appendChild(t);
     });
+    if (ui.mode === 'claim' && ui.claimC && settings.aiAssist && !$('ov-claim').classList.contains('show')) {
+      const { k, rec } = ui.claimC, tiles = [...el.children];
+      const need = rec.type === 'pong' ? [k, k] : rec.type === 'kong' ? [k, k, k] : rec.type === 'chow' ? [rec.pair[0], rec.pair[1]] : [];
+      const used = new Set();
+      need.forEach(x => { const idx = h.findIndex((y, j) => y === x && !used.has(j)); if (idx >= 0) { used.add(idx); tiles[idx].classList.add('claim-hl'); } });
+      const inc = tileEl(k); inc.classList.add('incoming', 'rt-' + rec.type);
+      inc.dataset.lbl = rec.type === 'pass' ? '不要' : CLAIM_TXT[rec.type] + '這張';
+      el.appendChild(inc);
+    }
   }
 
   function renderHint() {
@@ -452,6 +481,11 @@
       const w = game.currentWaits();
       el.innerHTML = `🀄 已宣告聽牌，系統自動幫你摸牌、打牌${w.length ? '，等：' + w.map(x => chipHTML(x.k, x.left)).join('') : ''}`;
       el.classList.add('show', 'good'); return;
+    }
+    if (ui.mode === 'claim' && ui.claimC && settings.aiAssist && !$('ov-claim').classList.contains('show')) {
+      const { k, from, rec } = ui.claimC;
+      el.innerHTML = `${cdHTML()}🤖 <span class="hint-extra">${game.players[from].name}打出 </span>${chipHTML(k)} 建議：<b>${rec.type === 'pass' ? '不要，過' : CLAIM_TXT[rec.type]}</b>${rec.type === 'pass' || rec.type === 'win' ? '' : '<span class="hint-extra">（亮框的牌）</span>'}`;
+      el.classList.add('show', 'ai'); return;
     }
     if (ui.mode === 'myTurn') {
       if (ui.selected != null) {
@@ -483,6 +517,26 @@
     }
   }
 
+  function pickClaim(choice) {
+    stopTimer(); $('ov-claim').classList.remove('show');
+    const r = ui.resolveClaim; ui.resolveClaim = null; ui.claimC = null; ui.mode = 'idle';
+    if (r) r(choice);
+    render();
+  }
+  const CLAIM_TXT = { win: '胡', kong: '槓', pong: '碰', chow: '吃', pass: '過' };
+  function claimActions(btn) {
+    const { k, opts, rec } = ui.claimC;
+    const list = [];
+    if (opts.win) list.push([{ type: 'win' }, '胡牌！', 'btn-win']);
+    if (opts.kong) list.push([{ type: 'kong' }, `槓【${T.name(k)}】`, 'btn-kong']);
+    if (opts.pong) list.push([{ type: 'pong' }, `碰【${T.name(k)}】`, 'btn-primary']);
+    for (const pair of opts.chows) list.push([{ type: 'chow', pair }, `吃 ${[pair[0], k, pair[1]].sort((a, b) => a - b).map(x => tileEl(x, 'xs').outerHTML).join('')}`, 'chow-opt']);
+    list.push([{ type: 'pass' }, '過（不要）', 'btn-pass']);
+    const same = c => c.type === rec.type && (c.type !== 'chow' || (rec.pair && rec.pair[0] === c.pair[0] && rec.pair[1] === c.pair[1]));
+    list.sort((a, b) => (same(b[0]) ? 1 : 0) - (same(a[0]) ? 1 : 0));
+    list.forEach(([c, txt, cls], i) => btn(txt, cls + (i === 0 ? ' rec main' : ' alt'), () => pickClaim(c)));
+  }
+
   function renderActions() {
     const el = $('actions'); el.innerHTML = '';
     const btn = (txt, cls, fn, dis) => {
@@ -505,6 +559,7 @@
       btn('📖 麻將學堂', 'btn-ghost', openAcademy);
       return;
     }
+    if (ui.mode === 'claim' && ui.claimC && settings.aiAssist && !$('ov-claim').classList.contains('show')) { claimActions(btn); return; }
     if (ui.mode !== 'myTurn') return;
     const o = ui.turnOpts;
 
@@ -547,7 +602,7 @@
     const isRec = c => rec && rec.type === c.type && (c.type !== 'chow' || (rec.pair && rec.pair[0] === c.pair[0] && rec.pair[1] === c.pair[1]));
     const add = (html, cls, choice) => {
       const b = document.createElement('button'); b.className = cls + (isRec(choice) ? ' rec' : ''); b.innerHTML = html;
-      b.addEventListener('click', () => { stopTimer(); $('ov-claim').classList.remove('show'); const r = ui.resolveClaim; ui.resolveClaim = null; ui.mode = 'idle'; r(choice); });
+      b.addEventListener('click', () => pickClaim(choice));
       box.appendChild(b);
     };
     const words = [];
@@ -674,8 +729,14 @@
     const nb = sh.querySelector('#btn-next'); if (nb) nb.addEventListener('click', () => { $('ov-result').classList.remove('show'); startRound(); });
     sh.querySelector('#btn-leave').addEventListener('click', () => { ui.match = null; game.opts.difficulty = settings.difficulty; $('ov-result').classList.remove('show'); showExit(); });
     // 牌友的反應
-    if (settings.npcVoice && r.type === 'win' && r.seat !== 0) npcTalk(r.seat, r.selfDraw ? 'self' : 'win');
-    else if (settings.npcVoice && r.type === 'win') npcTalk(1 + Math.floor(Math.random() * 3), 'cheer');
+    if (settings.npcVoice && r.type === 'win' && r.seat !== 0) {
+      npcTalk(r.seat, r.selfDraw ? 'self' : 'win');
+      const others = [1, 2, 3].filter(x => x !== r.seat);
+      if (r.from === 0) setTimeout(() => { meTalk('dealIn'); setTimeout(() => npcTalk(others[Math.floor(Math.random() * others.length)], 'comfort'), 1800); }, 1600);
+      else if (r.from != null) setTimeout(() => npcTalk(r.from, 'dealIn'), 1600);
+      else setTimeout(() => npcTalk(others[Math.floor(Math.random() * others.length)], 'lose'), 1600);
+    }
+    else if (settings.npcVoice && r.type === 'win') { meTalk(r.selfDraw ? 'self' : 'win'); setTimeout(() => npcTalk(r.from && r.from !== 0 ? r.from : 1 + Math.floor(Math.random() * 3), r.from && r.from !== 0 ? 'dealIn' : 'cheer'), 1500); }
     else if (settings.npcVoice) npcTalk(1 + Math.floor(Math.random() * 3), 'draw');
     else if (r.type === 'win') say(r.seat === 0 ? '恭喜你胡牌了！' : `${P[r.seat].name}${r.selfDraw ? '自摸' : '胡牌'}`);
     else say('流局');
@@ -1424,7 +1485,7 @@
   function declareTing(k) {
     ui.declared = true;
     toast('📣 宣告聽牌！'); tick(760, .1);
-    setMyVoice(); AU.speakAs('me', '我聽牌了！', settings.voice, true); markSpeaking(0, AU.waitSpeech());
+    if (!meTalk('ting')) { setMyVoice(); AU.speakAs('me', '我聽牌了！', settings.voice, true); markSpeaking(0, AU.waitSpeech()); }
     finishTurn({ type: 'discard', k });
     npcSay(1 + Math.floor(Math.random() * 3), AU.pick(TING_REACT));
     ui.speechWait = AU.waitSpeech();
@@ -1479,11 +1540,7 @@
     if (ui.autoPlay) {
       stopTimer();
       if (ui.mode === 'myTurn') setTimeout(autoTurn, 300);
-      if (ui.mode === 'claim' && ui.resolveClaim) {
-        const b = document.querySelectorAll('#claim-btns button');
-        const rec = document.querySelector('#claim-btns .rec');
-        (rec || b[b.length - 1]).click();
-      }
+      if (ui.mode === 'claim' && ui.resolveClaim && ui.claimC) pickClaim(ui.claimC.rec);
     }
     render();
   });
