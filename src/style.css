@@ -683,3 +683,81 @@ body.compact.playing .last-discard{gap:8px}
 .actions .quick-say.in-game button{flex:0 0 auto!important;white-space:nowrap!important;min-height:38px;font-size:.8em}
 body.compact.playing .actions:has(.quick-say){flex-wrap:wrap}
 body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
+/* ===== v18 銀家小鎮（平台首頁）===== */
+.plaza-screen,.mjhome-screen{position:fixed;inset:0;z-index:39;display:none}
+.plaza-screen.show{display:flex;flex-direction:column;background:#f6e7c8}
+.pz-top{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#fffaf0;border-bottom:3px solid #e9d6a8;z-index:2}
+.pz-brand{flex:1;font-size:1.15em;color:#5a3d00}
+.pz-chip{display:flex;align-items:center;gap:6px;background:#fff;border:2px solid #e9d6a8;border-radius:999px;padding:2px 10px 2px 2px;max-width:40vw}
+.pz-chip img{width:34px;height:34px;border-radius:50%}
+.pz-nm{font-weight:800;color:#3d2a00;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9em}
+.pz-coins{background:#fff3c4;border-radius:999px;padding:4px 10px;font-weight:800;color:#5a3d00;white-space:nowrap}
+.pz-btn{width:40px;height:40px;border-radius:50%;background:#fff;border:2px solid #e9d6a8;font-size:1.1em}
+.pz-scroll{flex:1;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.pz-stage{position:relative;height:100%;aspect-ratio:2576/1114;min-width:100%}
+.pz-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-drag:none}
+.pz-hot{position:absolute;background:transparent;border:0;padding:0;cursor:pointer}
+.hot-mj{left:14%;top:0;width:44%;height:60%}
+.hot-match{left:64%;top:25%;width:34%;height:50%}
+.hot-daily{left:3%;top:47%;width:27%;height:53%}
+.hot-map{left:79%;top:62%;width:18%;height:38%}
+.pz-tag{position:absolute;left:50%;top:6%;transform:translateX(-50%);white-space:nowrap;background:rgba(255,250,240,.95);color:#5a3d00;border:2px solid var(--gold);border-radius:999px;padding:4px 12px;font-weight:800;font-size:clamp(12px,2.1vh,18px);box-shadow:0 3px 8px rgba(0,0,0,.2)}
+.hot-mj .pz-tag{top:auto;bottom:4%;background:#c62828;color:#fff;border-color:#ffe08a;animation:pzpulse 1.8s ease-in-out infinite}
+.pz-tag.gray{background:rgba(240,240,240,.92);color:#777;border-color:#bbb}
+@keyframes pzpulse{50%{transform:translateX(-50%) scale(1.06)}}
+.pz-fig{position:absolute;left:53%;bottom:3%;height:52%;transform:translateX(-50%);background:none;border:0;padding:0;cursor:pointer}
+.pz-fig img{height:100%;width:auto;display:block;filter:drop-shadow(0 6px 6px rgba(0,0,0,.25))}
+.pz-snow{position:absolute;left:64%;bottom:2%;height:50%;transform:translateX(-50%);pointer-events:none}
+.pz-bar{display:grid;grid-template-columns:repeat(5,1fr);background:#fffaf0;border-top:3px solid #e9d6a8;padding:4px 2px calc(4px + env(safe-area-inset-bottom))}
+.pz-bar button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:800;color:#3d2a00;font-size:.78em;min-height:56px;justify-content:center}
+.pz-bar button span{font-size:1.6em}
+.pz-bar button.off{opacity:.45}
+@media (prefers-reduced-motion:reduce){.hot-mj .pz-tag{animation:none}}
+/* ===== 麻將首頁 ===== */
+.mjhome-screen.show{display:block;overflow-y:auto;background:linear-gradient(rgba(20,60,42,.88),rgba(20,60,42,.94)),url(assets/lobby.webp) center/cover;padding:10px 10px 30px;color:#fff}
+.mh-top{display:flex;align-items:center;gap:8px;max-width:680px;margin:0 auto 8px}
+.mh-top h2{flex:1;margin:0;text-align:center;color:#ffe08a}
+.mh-card{max-width:680px;margin:0 auto 10px;background:#fffaf0;color:#3d2a00;border-radius:18px;padding:12px;border:3px solid #e9d6a8;display:block;width:100%;text-align:left}
+.mh-me{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center}
+.mh-me .avatar.lg{width:72px;height:72px}
+.mh-id{display:flex;flex-direction:column}
+.mh-id b{font-size:1.25em}.mh-id small{color:#7a6550}
+.mh-coin{font-weight:800;color:#a35f00;margin-top:2px}
+.mh-stats{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.mh-stats div{background:#f6efe0;border-radius:12px;text-align:center;padding:6px 2px;font-size:.78em;color:#6b5434}
+.mh-stats b{display:block;font-size:1.35em;color:#3d2a00}
+.mh-links{grid-column:1/-1;display:flex;gap:8px}
+.mh-links button{flex:1;min-height:44px;border-radius:12px;background:#f1e6cf;border:2px solid #e2cf9f;font-weight:800;color:#5a3d00}
+.mh-play{max-width:680px;margin:0 auto 10px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mh-big{min-height:110px;border-radius:20px;border:3px solid;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#fff;padding:8px}
+.mh-big b{font-size:1.7em}.mh-big small{font-size:.78em;opacity:.95}
+.mh-big.together{background:linear-gradient(#e53935,#b71c1c);border-color:#ffcdd2;box-shadow:0 5px 0 #7f1010}
+.mh-big.solo{background:linear-gradient(#2e9b62,#1f6b4b);border-color:#c8e6c9;box-shadow:0 5px 0 #145c38}
+.mh-h{font-weight:900;font-size:1.05em;margin-bottom:6px}.mh-h small{font-weight:500;color:#7a6550;font-size:.75em;margin-left:6px}
+.wk-row{display:grid;grid-template-columns:auto 1fr 70px auto auto;gap:6px;align-items:center;padding:6px 0;border-bottom:1px dashed #eadbb8;font-size:.92em}
+.wk-row.done .wk-txt{color:#2e7d32}
+.wk-lv{font-size:.75em;font-weight:900;border-radius:6px;padding:1px 6px;color:#fff}
+.wk-lv.lv1{background:#43a047}.wk-lv.lv2{background:#fb8c00}.wk-lv.lv3{background:#c62828}
+.wk-bar{height:8px;background:#efe4cc;border-radius:99px;overflow:hidden}.wk-bar i{display:block;height:100%;background:linear-gradient(90deg,#f0c64a,#c9971c)}
+.wk-n{font-weight:800;font-size:.85em;white-space:nowrap}.wk-pz{color:#a35f00;font-weight:800;font-size:.8em}
+.mh-row2{max-width:680px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mh-row2 .mh-card{display:flex;gap:10px;align-items:center;margin:0}
+.mh-row2 small{display:block;font-size:.78em;color:#6b5434}
+.dc-ic.g{background:#24774f}
+.solo-title{width:100%;max-width:640px;margin:0 auto 8px;text-align:center;color:#ffe08a}
+.solo-title b{display:block;font-size:1.2em}.solo-title small{color:#e8f3ec}
+.hall-toggles{display:flex;gap:8px;justify-content:center;margin:4px auto 6px}
+.hall-toggles button{min-height:40px;padding:0 12px;border-radius:999px;background:#fffaf0;color:#3d2a00;border:2px solid #e9d6a8;font-weight:800}
+.hall-toggles button.on{background:#e3f2fd;border-color:#3aa0d8}
+/* 跑馬燈 */
+.ticker{display:none;overflow:hidden;white-space:nowrap;background:rgba(0,0,0,.55);color:#ffe08a;font-size:.8em;font-weight:700;padding:3px 0;margin:2px 6px 0;border-radius:999px}
+.ticker.show{display:block}
+.ticker.run{animation:tick 9s linear}
+@keyframes tick{from{text-indent:100%}to{text-indent:-100%}}
+@media (prefers-reduced-motion:reduce){.ticker.run{animation:none;text-indent:8px}}
+@media (max-width:420px){.wk-row{grid-template-columns:auto 1fr 46px auto}.wk-pz{display:none}}
+.pz-tag.low{top:auto;bottom:6%}
+.pz-brand{white-space:nowrap;font-size:1em}
+.mh-top h2{font-size:1.25em;white-space:nowrap}
+@media (max-width:440px){.pz-top{gap:5px;padding:6px}.pz-brand{font-size:.85em}.pz-chip{max-width:30vw}.pz-chip img{width:28px;height:28px}.pz-btn{width:34px;height:34px;font-size:.95em}.pz-coins{padding:3px 7px;font-size:.9em}.mh-top .icon-btn{font-size:.85em;padding:0 10px}}
+.pz-btn,.pz-coins{flex:none}.pz-chip{min-width:0;flex:0 1 auto}.pz-brand{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}

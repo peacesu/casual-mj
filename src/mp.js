@@ -137,7 +137,7 @@
   function closeHall() {
     if (S.seatTable && !S.inGame) leaveSeat();
     hallScreen().classList.remove('show');
-    H.render();
+    H.render(); H.home();
   }
 
   function tableState(t) {
@@ -163,13 +163,17 @@
       if (S.filter === 'open' && !(st === 'waiting' || st === 'empty')) continue;
       list.push(tableCard(i, t, st));
     }
-    s.innerHTML = `<div class="hall-top"><button class="icon-btn" id="hall-back">← 大廳</button><h2>🀄 麻將館</h2><span class="hall-coins"><i class="coin"></i>${p.coins}</span></div>
+    const fl = H.flags();
+    s.innerHTML = `<div class="hall-top"><button class="icon-btn" id="hall-back">← 麻將首頁</button><h2>🀄 麻將館</h2><span class="hall-coins"><i class="coin"></i>${p.coins}</span></div>
+      <div class="hall-toggles"><button id="hf-ai" class="${fl.assist ? 'on' : ''}">🤖 AI 輔助 <b>${fl.assist ? '開' : '關'}</b></button><button id="hf-auto" class="${fl.auto ? 'on' : ''}">🙋 代打 <b>${fl.auto ? '開' : '關'}</b></button></div>
       <p class="hall-sub">在線 ${online} 人｜開桌當桌長，或坐到別人的桌；空位開局時由電腦補上</p>
       ${myT ? myTableBox(myT) : `<div class="hall-actions"><button class="btn-primary btn-big" id="hall-open">＋ 開桌</button><button class="btn-pass" id="hall-quick">⚡ 快速入座</button></div>`}
       <div class="hall-filter">${[['all', '全部'], ['senior', '高齡桌'], ['general', '一般桌'], ['open', '有空位']].map(([k, n]) => `<button data-f="${k}" class="${S.filter === k ? 'on' : ''}">${n}</button>`).join('')}</div>
       <div class="hall-grid">${list.join('') || '<p class="label-sm">沒有符合的牌桌</p>'}</div>
       <p class="label-sm hall-note">高齡桌出牌 45 秒、一般桌 15 秒，時間到自動打出 AI 建議的牌。中途離開由電腦代打完這一局，輸贏照算。</p>`;
     s.querySelector('#hall-back').addEventListener('click', closeHall);
+    s.querySelector('#hf-ai').addEventListener('click', () => { H.toggleAssist(); renderHall(); });
+    s.querySelector('#hf-auto').addEventListener('click', () => { H.toggleAuto(); renderHall(); });
     s.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { S.filter = b.dataset.f; renderHall(); }));
     const ob = s.querySelector('#hall-open'); if (ob) ob.addEventListener('click', () => openTableDialog());
     const qb = s.querySelector('#hall-quick'); if (qb) qb.addEventListener('click', quickSeat);
