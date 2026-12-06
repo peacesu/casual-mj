@@ -1683,8 +1683,8 @@
         ${isStandalone() ? '' : '<button class="pz-btn" id="pz-inst" aria-label="加到桌面">📲</button>'}<button class="pz-btn" id="pz-set" aria-label="設定">⚙</button></div>
       <div class="pz-scroll" id="pz-scroll"><div class="pz-stage" id="pz-stage">
         <img class="pz-bg" src="assets/plaza.webp" alt="銀家小鎮">
-        <button class="pz-hot hot-mj" data-go="mj" aria-label="進入銀家麻將"><span class="pz-tag">🀄 點我進入銀家麻將</span></button>
-        <button class="pz-hot hot-match" data-go="match" aria-label="銀家消消樂"><span class="pz-tag gray low">即將開放</span></button>
+        <button class="pz-hot hot-mj" data-go="mj" aria-label="進入銀家麻將"></button>
+        <button class="pz-hot hot-match" data-go="match" aria-label="銀家消消樂"></button>
         <button class="pz-hot hot-daily" data-go="daily" aria-label="長照日報"></button>
         <button class="pz-hot hot-map" data-go="map" aria-label="長照地圖"></button>
         <img class="pz-snow" src="assets/snowman.webp" alt="">

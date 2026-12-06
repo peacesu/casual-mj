@@ -707,7 +707,7 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
 @keyframes pzpulse{50%{transform:translateX(-50%) scale(1.06)}}
 .pz-fig{position:absolute;left:53%;bottom:3%;height:52%;transform:translateX(-50%);background:none;border:0;padding:0;cursor:pointer}
 .pz-fig img{height:100%;width:auto;display:block;filter:drop-shadow(0 6px 6px rgba(0,0,0,.25))}
-.pz-snow{position:absolute;left:64%;bottom:2%;height:50%;transform:translateX(-50%);pointer-events:none}
+.pz-snow{position:absolute;left:63%;bottom:2.5%;height:37%;transform:translateX(-50%);pointer-events:none}
 .pz-bar{display:grid;grid-template-columns:repeat(5,1fr);background:#fffaf0;border-top:3px solid #e9d6a8;padding:4px 2px calc(4px + env(safe-area-inset-bottom))}
 .pz-bar button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:800;color:#3d2a00;font-size:.78em;min-height:56px;justify-content:center}
 .pz-bar button span{font-size:1.6em}
