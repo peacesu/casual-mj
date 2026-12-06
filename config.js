@@ -20,5 +20,5 @@ window.YJ_CONFIG = {
   //   appId: "1:1234567890:web:abcdef"
   // },
   lineProviderId: '',      // Firebase 後台建立的 LINE 供應商 ID，例如 'oidc.line'；留空則 LINE 按鈕維持模擬
-  forcePopup: false        // true：手機也用彈出視窗登入（預設手機用整頁跳轉，較穩定）
+  forcePopup: true         // 保留欄位：目前一律用彈出視窗登入
 };

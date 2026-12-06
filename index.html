@@ -1551,9 +1551,14 @@ body.compact.playing .last-discard{gap:8px}
     if (!fb) throw Object.assign(new Error('雲端連線失敗'), { code: '雲端連線失敗，請檢查網路' });
     const pv = provider === 'google' ? new fb.auth.GoogleAuthProvider() : new fb.auth.OAuthProvider(CFG.lineProviderId);
     if (provider === 'line') { pv.addScope('openid'); pv.addScope('profile'); }
-    const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent) && !CFG.forcePopup;
-    if (mobile) { LS.set('pendingLogin', provider); await fb.auth().signInWithRedirect(pv); return null; }   // 手機：整頁跳轉，回來後自動完成
-    const r = await fb.auth().signInWithPopup(pv);
+    // 一律用彈出視窗：網站在 github.io、登入頁在 firebaseapp.com，整頁跳轉回來時會被瀏覽器的
+    // 「第三方儲存空間隔離」擋掉登入結果（Firebase 官方建議改用 popup）。只有彈窗被擋才退回整頁跳轉。
+    let r;
+    try { r = await fb.auth().signInWithPopup(pv); }
+    catch (e) {
+      if (e && /popup-blocked|operation-not-supported/.test(e.code || '')) { LS.set('pendingLogin', provider); await fb.auth().signInWithRedirect(pv); return null; }
+      throw e;
+    }
     fbUser = r.user; uid = fbUser.uid; cloud = 'on';
     return { uid, name: fbUser.displayName || '', photo: fbUser.photoURL || '' };
   }
@@ -2926,6 +2931,7 @@ body.compact.playing .last-discard{gap:8px}
   }
 
   function showLogin() {
+    if (Acc.firebaseOn()) { const n = $('scr-login').querySelector('.login-note'); if (n) n.textContent = 'Google 為真實登入（紀錄存到雲端，換手機也找得回來）；LINE 與手機簡訊目前為模擬，資料只存在這台裝置。'; }
     $('scr-create').classList.remove('show');
     $('scr-exit').classList.remove('show');
     const s = $('scr-login');

@@ -880,6 +880,7 @@
   }
 
   function showLogin() {
+    if (Acc.firebaseOn()) { const n = $('scr-login').querySelector('.login-note'); if (n) n.textContent = 'Google 為真實登入（紀錄存到雲端，換手機也找得回來）；LINE 與手機簡訊目前為模擬，資料只存在這台裝置。'; }
     $('scr-create').classList.remove('show');
     $('scr-exit').classList.remove('show');
     const s = $('scr-login');
