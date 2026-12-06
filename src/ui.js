@@ -320,14 +320,17 @@
     $('my-coins').textContent = P[0].coins;
 
     // 對手（上家、對家、下家）
+    const compact = isCompact();
+    document.body.classList.toggle('compact', compact);
+    document.body.classList.toggle('playing', !!game.wall.length);
     const opps = $('opps'); opps.innerHTML = '';
     for (const s of [3, 2, 1]) {
       const p = P[s];
       const card = document.createElement('div');
-      card.className = 'opp' + (ui.turnSeat === s && game.wall.length ? ' turn' : '') + (ui.speakingSeat === s ? ' speaking' : '');
+      card.className = 'opp seat' + s + (ui.turnSeat === s && game.wall.length ? ' turn' : '') + (ui.speakingSeat === s ? ' speaking' : '');
       card.innerHTML = (bubbles[s] ? `<div class="bubble" title="點一下略過">${bubbles[s]}<span class="bskip">⏭略過</span></div>` : '') + `<div class="opp-head">${avImg(s)}
         <div style="min-width:0"><div class="opp-name">${seatBadges(s)}${p.name}</div>
-        <div class="opp-sub">${REL[s]}｜手牌 ${p.hand.length} 張｜<i class="coin"></i>${p.coins}${p.flowers.length ? '｜花' + p.flowers.length : ''}</div></div></div>`;
+        <div class="opp-sub">${compact ? `${REL[s]}・${p.hand.length}張<br><i class="coin"></i>${p.coins}${p.flowers.length ? '・花' + p.flowers.length : ''}` : `${REL[s]}｜手牌 ${p.hand.length} 張｜<i class="coin"></i>${p.coins}${p.flowers.length ? '｜花' + p.flowers.length : ''}`}</div></div></div>`;
       const ml = document.createElement('div'); ml.className = 'opp-melds';
       p.melds.forEach(m => ml.appendChild(meldEl(m, 'xs')));
       card.appendChild(ml);
@@ -340,6 +343,14 @@
       });
       card.appendChild(rv);
       opps.appendChild(card);
+      // 手機桌面：河牌畫在牌桌中央對應方位
+      const crv = $('rv-' + s); crv.innerHTML = '';
+      if (compact) p.river.forEach((r, i) => {
+        const t = tileEl(r.k, 'sm');
+        if (r.claimed) t.classList.add('claimed');
+        if (ui.lastDiscard && ui.lastDiscard.seat === s && i === p.river.length - 1) t.classList.add('latest');
+        crv.appendChild(t);
+      });
     }
 
     // 中央：最新打出的牌
@@ -367,11 +378,11 @@
     $('me-avatar').src = `assets/av${AVATARS[0]}.webp`;
     const au = $('btn-auto');
     au.classList.toggle('on', !!ui.autoPlay);
-    au.innerHTML = `🙋 代打<b>${ui.autoPlay ? '開' : '關'}</b>`;
+    au.innerHTML = `<span class="tg-ic">🙋</span>代打<b>${ui.autoPlay ? '開' : '關'}</b>`;
     au.setAttribute('aria-pressed', ui.autoPlay ? 'true' : 'false');
     const ai = $('btn-ai');
     ai.classList.toggle('on', !!settings.aiAssist);
-    ai.innerHTML = `🤖 AI輔助<b>${settings.aiAssist ? '開' : '關'}</b>`;
+    ai.innerHTML = `<span class="tg-ic">🤖</span>AI輔助<b>${settings.aiAssist ? '開' : '關'}</b>`;
     ai.setAttribute('aria-pressed', settings.aiAssist ? 'true' : 'false');
     $('me-sub').innerHTML = `${seatBadges(0)}<i class="coin"></i>${P[0].coins}`;
     $('me-name').textContent = NAMES[0];
@@ -396,18 +407,24 @@
     return { h, newK };
   }
 
+  // 手機直式（寬 ≤ 640 且直立）用總覽牌桌版面
+  function isCompact() { return window.innerWidth <= 640 && window.innerHeight > window.innerWidth; }
+  window.addEventListener('resize', () => { if (isCompact() !== document.body.classList.contains('compact')) render(); });
+
   function sizeTiles(n) {
     const hand = $('hand');
     const W = hand.clientWidth || window.innerWidth - 16;
-    const minW = settings.font === 'xbig' ? 58 : settings.font === 'big' ? 52 : settings.mode === 'general' ? 38 : 46;
+    const cp = isCompact() && game.wall.length;
+    const minW = settings.font === 'xbig' ? 58 : settings.font === 'big' ? (cp ? 48 : 52) : settings.mode === 'general' ? (cp ? (window.innerHeight >= 720 ? 40 : 33) : 38) : (cp ? 42 : 46);
     const maxW = 76;
-    const gap = 4;
+    const gap = cp ? 3 : 4;
     let rows = 1;
     while (rows < 4 && Math.ceil(n / rows) * (minW + gap) + minW * .3 > W) rows++;
     const per = Math.ceil(n / rows);
-    const tw = Math.max(36, Math.min(maxW, Math.floor((W - minW * .3) / per) - gap));
+    let tw = Math.max(36, Math.min(maxW, Math.floor((W - minW * .3) / per) - gap));
+    if (cp) tw = Math.max(32, Math.min(tw, Math.floor((window.innerHeight * .33 / rows - 8) / 1.36)));   // 手機：手牌最多佔螢幕約 3 成高
     document.documentElement.style.setProperty('--tw', tw + 'px');
-    const rw = window.innerWidth < 640 ? 26 : window.innerWidth < 900 ? 30 : 34;
+    const rw = isCompact() && game.wall.length ? Math.max(15, Math.min(20, Math.floor((window.innerWidth - 160) / 13))) : window.innerWidth < 640 ? 26 : window.innerWidth < 900 ? 30 : 34;
     document.documentElement.style.setProperty('--rw', rw + 'px');
   }
 
@@ -449,7 +466,7 @@
         el.classList.add('good');
       } else if (settings.aiAssist && ui.suggestK != null) {
         const w = game.previewDiscard(ui.suggestK);
-        el.innerHTML = `🤖 AI 建議打 ${chipHTML(ui.suggestK)}（金框那張）` +
+        el.innerHTML = `🤖 AI 建議打 ${chipHTML(ui.suggestK)}<span class="hint-extra">（金框那張）</span>` +
           (w.length ? `，打完就聽：${w.map(x => chipHTML(x.k, x.left)).join('')}` : '');
         el.classList.add('ai');
       } else {
