@@ -8,7 +8,7 @@
   // id → 角色設定；gender 用來挑裝置上的男／女聲；找不到對應性別時用音高模擬
   const NPC = {
     // 大東哥：30 歲上下，活潑、愛耍寶、對長輩很有禮貌
-    dong: { name: '大東哥', gender: 'm', pitch: 0.82, pitchReal: 1.05, rate: 1.05,
+    dong: { name: '大東哥', gender: 'm', pitch: 0.72, pitchReal: 1.15, rate: 1.12, prefer: ['Yunxi', 'YunJhe', 'Zhiwei', 'Yunze', 'Yunjian', 'Kangkang', 'Yunyang'],
       pong: ['碰！這張我收啦，謝啦～', '碰碰碰！手感來了！', '碰！剛好等這張', '碰！這叫天時地利人和！', '碰～謝謝贊助！', '碰！我就知道它會來找我'],
       chow: ['吃一個，順順的！', '吃～謝謝前輩！', '吃！今天胃口特別好', '吃一口，補充能量！', '吃！上家照顧我，感恩'],
       kong: ['槓！今天手氣超旺！', '槓上去，衝啊！', '槓！看我的槓上開花！', '四張到齊，槓起來！'],
@@ -25,7 +25,7 @@
       dealIn: ['啊，我放槍了，大家當作沒看到！', '這張我送的，算我請客！', '嗚，打錯了，下一把扳回來！'],
       comfort: ['沒關係啦，下一把我們一起贏回來！', '放槍是正常的，連高手都會！'] },
     // 小如姐：40 歲上下，溫柔但堅定，像姊姊一樣會提醒、鼓勵
-    ru: { name: '小如姐', gender: 'f', pitch: 1.0, pitchReal: 0.95, rate: 0.88,
+    ru: { name: '小如姐', gender: 'f', pitch: 1.02, pitchReal: 0.98, rate: 0.9, prefer: ['HsiaoChen', 'Meijia', 'Mei-Jia', 'HsiaoYu', 'Xiaoxiao', 'Yating', 'Tingting'],
       pong: ['碰。這張我需要，謝謝。', '碰，慢慢來，不急喔。', '碰，這張剛好。', '碰，謝謝你的好牌。', '碰，我們繼續。'],
       chow: ['吃一張，謝謝你。', '吃，我們繼續。', '吃，這樣牌型比較順。', '吃，謝謝上家。'],
       kong: ['槓，這張我先收下。', '槓，大家注意喔。', '槓，我補一張牌。'],
@@ -116,9 +116,10 @@
   }
   if ('speechSynthesis' in window) { loadVoices(); try { speechSynthesis.onvoiceschanged = loadVoices; } catch (e) { } }
 
-  const MALE = /Zhiwei|Kangkang|Yunyang|Yunxi|Yunjian|Yunze|Li-mu|Liang|male|男/i;
+  const MALE = /YunJhe|Zhiwei|Kangkang|Yunyang|Yunxi|Yunjian|Yunze|Li-mu|Liang|male|男/i;
   const FEMALE = /Yating|Hanhan|HsiaoChen|HsiaoYu|Mei-Jia|Meijia|Sin-ji|Tingting|Xiaoxiao|Huihui|female|女/i;
   function pickVoice(n) {
+    for (const nm of n.prefer || []) { const v = zhVoices.find(x => x.name.indexOf(nm) >= 0); if (v) return { voice: v, real: true }; }
     const want = n.gender === 'm' ? MALE : FEMALE, avoid = n.gender === 'm' ? FEMALE : MALE;
     const match = zhVoices.filter(v => want.test(v.name) && !avoid.test(v.name.replace(want, '')));
     if (match.length) return { voice: match[0], real: true };
@@ -127,13 +128,16 @@
   // 用某位角色的聲音說話；回傳文字（給泡泡用）
   // 最近一句話說完的 Promise：讓遊戲等牌友說完再動作
   let lastDone = Promise.resolve();
+  let pending = 0;   // 還沒說完的角色語音數
+  const busy = () => pending > 0;
+  const whenQuiet = () => (pending > 0 ? lastDone : Promise.resolve());
   // 點泡泡略過：中止語音，讓正在等待的流程立刻往下走
   let skipRes = null, skipP = new Promise(r => { skipRes = r; });
   function skip() {
     try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) { }
     const r = skipRes; skipP = new Promise(x => { skipRes = x; }); r();
   }
-  function speakAs(id, text, enabled = true, interrupt = true) {
+  function speakAs(id, text, enabled = true, interrupt = true, opts) {
     const n = NPC[id];
     if (!n || !text) return text || '';
     const rate = Math.min(2, n.rate * rateMul);
@@ -163,12 +167,22 @@
       return Promise.all([read, spoken]);
     })]);
     if (u) { try { speechSynthesis.speak(u); } catch (e) { } }
+    if (!opts || !opts.narr) { pending++; lastDone.then(() => { pending = Math.max(0, pending - 1); }); }
     return text;
   }
+  // 牌友／玩家的趣味語音：排隊一句一句說完，不互相打斷
   function npcLine(id, event, enabled) {
     const n = NPC[id];
     if (!n || !n[event]) return '';
-    return speakAs(id, pick(n[event]), enabled);
+    return speakAs(id, pick(n[event]), enabled, false);
+  }
+  // 旁白：角色在說話時不插嘴；重要的話排在角色說完之後
+  NPC.narr = { name: '旁白', gender: 'f', pitch: 1, pitchReal: 1, rate: 1 };
+  function narrate(text, { important = false, rate = 1 } = {}) {
+    if (!text || !('speechSynthesis' in window)) return;
+    if (busy() && !important) return;
+    NPC.narr.rate = rate / Math.max(.5, rateMul);
+    speakAs('narr', text, true, false, { narr: true });
   }
 
   // ---------- 背景音樂：五聲音階、慢板（約 66 BPM），揚琴般的撥弦＋柔和和聲 ----------
@@ -299,5 +313,5 @@
     },
   };
 
-  window.YJAudio = { npcLine, speakAs, bgm, NPC, pick, setRate: m => { rateMul = m; }, waitSpeech: () => lastDone, skip };
+  window.YJAudio = { npcLine, speakAs, bgm, NPC, pick, setRate: m => { rateMul = m; }, waitSpeech: () => lastDone, skip, narrate, busy, whenQuiet };
 })();

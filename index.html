@@ -1817,7 +1817,7 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
   // id → 角色設定；gender 用來挑裝置上的男／女聲；找不到對應性別時用音高模擬
   const NPC = {
     // 大東哥：30 歲上下，活潑、愛耍寶、對長輩很有禮貌
-    dong: { name: '大東哥', gender: 'm', pitch: 0.82, pitchReal: 1.05, rate: 1.05,
+    dong: { name: '大東哥', gender: 'm', pitch: 0.72, pitchReal: 1.15, rate: 1.12, prefer: ['Yunxi', 'YunJhe', 'Zhiwei', 'Yunze', 'Yunjian', 'Kangkang', 'Yunyang'],
       pong: ['碰！這張我收啦，謝啦～', '碰碰碰！手感來了！', '碰！剛好等這張', '碰！這叫天時地利人和！', '碰～謝謝贊助！', '碰！我就知道它會來找我'],
       chow: ['吃一個，順順的！', '吃～謝謝前輩！', '吃！今天胃口特別好', '吃一口，補充能量！', '吃！上家照顧我，感恩'],
       kong: ['槓！今天手氣超旺！', '槓上去，衝啊！', '槓！看我的槓上開花！', '四張到齊，槓起來！'],
@@ -1834,7 +1834,7 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
       dealIn: ['啊，我放槍了，大家當作沒看到！', '這張我送的，算我請客！', '嗚，打錯了，下一把扳回來！'],
       comfort: ['沒關係啦，下一把我們一起贏回來！', '放槍是正常的，連高手都會！'] },
     // 小如姐：40 歲上下，溫柔但堅定，像姊姊一樣會提醒、鼓勵
-    ru: { name: '小如姐', gender: 'f', pitch: 1.0, pitchReal: 0.95, rate: 0.88,
+    ru: { name: '小如姐', gender: 'f', pitch: 1.02, pitchReal: 0.98, rate: 0.9, prefer: ['HsiaoChen', 'Meijia', 'Mei-Jia', 'HsiaoYu', 'Xiaoxiao', 'Yating', 'Tingting'],
       pong: ['碰。這張我需要，謝謝。', '碰，慢慢來，不急喔。', '碰，這張剛好。', '碰，謝謝你的好牌。', '碰，我們繼續。'],
       chow: ['吃一張，謝謝你。', '吃，我們繼續。', '吃，這樣牌型比較順。', '吃，謝謝上家。'],
       kong: ['槓，這張我先收下。', '槓，大家注意喔。', '槓，我補一張牌。'],
@@ -1925,9 +1925,10 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
   }
   if ('speechSynthesis' in window) { loadVoices(); try { speechSynthesis.onvoiceschanged = loadVoices; } catch (e) { } }
 
-  const MALE = /Zhiwei|Kangkang|Yunyang|Yunxi|Yunjian|Yunze|Li-mu|Liang|male|男/i;
+  const MALE = /YunJhe|Zhiwei|Kangkang|Yunyang|Yunxi|Yunjian|Yunze|Li-mu|Liang|male|男/i;
   const FEMALE = /Yating|Hanhan|HsiaoChen|HsiaoYu|Mei-Jia|Meijia|Sin-ji|Tingting|Xiaoxiao|Huihui|female|女/i;
   function pickVoice(n) {
+    for (const nm of n.prefer || []) { const v = zhVoices.find(x => x.name.indexOf(nm) >= 0); if (v) return { voice: v, real: true }; }
     const want = n.gender === 'm' ? MALE : FEMALE, avoid = n.gender === 'm' ? FEMALE : MALE;
     const match = zhVoices.filter(v => want.test(v.name) && !avoid.test(v.name.replace(want, '')));
     if (match.length) return { voice: match[0], real: true };
@@ -1936,13 +1937,16 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
   // 用某位角色的聲音說話；回傳文字（給泡泡用）
   // 最近一句話說完的 Promise：讓遊戲等牌友說完再動作
   let lastDone = Promise.resolve();
+  let pending = 0;   // 還沒說完的角色語音數
+  const busy = () => pending > 0;
+  const whenQuiet = () => (pending > 0 ? lastDone : Promise.resolve());
   // 點泡泡略過：中止語音，讓正在等待的流程立刻往下走
   let skipRes = null, skipP = new Promise(r => { skipRes = r; });
   function skip() {
     try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) { }
     const r = skipRes; skipP = new Promise(x => { skipRes = x; }); r();
   }
-  function speakAs(id, text, enabled = true, interrupt = true) {
+  function speakAs(id, text, enabled = true, interrupt = true, opts) {
     const n = NPC[id];
     if (!n || !text) return text || '';
     const rate = Math.min(2, n.rate * rateMul);
@@ -1972,12 +1976,22 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
       return Promise.all([read, spoken]);
     })]);
     if (u) { try { speechSynthesis.speak(u); } catch (e) { } }
+    if (!opts || !opts.narr) { pending++; lastDone.then(() => { pending = Math.max(0, pending - 1); }); }
     return text;
   }
+  // 牌友／玩家的趣味語音：排隊一句一句說完，不互相打斷
   function npcLine(id, event, enabled) {
     const n = NPC[id];
     if (!n || !n[event]) return '';
-    return speakAs(id, pick(n[event]), enabled);
+    return speakAs(id, pick(n[event]), enabled, false);
+  }
+  // 旁白：角色在說話時不插嘴；重要的話排在角色說完之後
+  NPC.narr = { name: '旁白', gender: 'f', pitch: 1, pitchReal: 1, rate: 1 };
+  function narrate(text, { important = false, rate = 1 } = {}) {
+    if (!text || !('speechSynthesis' in window)) return;
+    if (busy() && !important) return;
+    NPC.narr.rate = rate / Math.max(.5, rateMul);
+    speakAs('narr', text, true, false, { narr: true });
   }
 
   // ---------- 背景音樂：五聲音階、慢板（約 66 BPM），揚琴般的撥弦＋柔和和聲 ----------
@@ -2108,7 +2122,7 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
     },
   };
 
-  window.YJAudio = { npcLine, speakAs, bgm, NPC, pick, setRate: m => { rateMul = m; }, waitSpeech: () => lastDone, skip };
+  window.YJAudio = { npcLine, speakAs, bgm, NPC, pick, setRate: m => { rateMul = m; }, waitSpeech: () => lastDone, skip, narrate, busy, whenQuiet };
 })();
 </script>
 <script>/* 銀家麻將 — 多人連線「麻將館」（開桌／入座／桌長手機當主機）
@@ -2128,7 +2142,7 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
   const NPC_FILL = ['dong', 'ru'];
   const ELDERS = ['wang', 'li', 'chen'];
   const QUICK = ['你好，請多指教！', '打得好！', '等我一下喔', '謝謝你的牌', '好險好險', '再來一局吧！'];
-  const LIMIT = { senior: { turn: 30, claim: 12, discard: 900, action: 900 }, general: { turn: 15, claim: 8, discard: 500, action: 500 } };
+  const LIMIT = { senior: { turn: 45, claim: 15, discard: 900, action: 900 }, general: { turn: 15, claim: 8, discard: 500, action: 500 } };
   const now = () => Date.now();
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const clone = o => JSON.parse(JSON.stringify(o));
@@ -2281,7 +2295,7 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
       ${myT ? myTableBox(myT) : `<div class="hall-actions"><button class="btn-primary btn-big" id="hall-open">＋ 開桌</button><button class="btn-pass" id="hall-quick">⚡ 快速入座</button></div>`}
       <div class="hall-filter">${[['all', '全部'], ['senior', '高齡桌'], ['general', '一般桌'], ['open', '有空位']].map(([k, n]) => `<button data-f="${k}" class="${S.filter === k ? 'on' : ''}">${n}</button>`).join('')}</div>
       <div class="hall-grid">${list.join('') || '<p class="label-sm">沒有符合的牌桌</p>'}</div>
-      <p class="label-sm hall-note">高齡桌出牌 30 秒、一般桌 15 秒，時間到自動打出 AI 建議的牌。中途離開由電腦代打完這一局，輸贏照算。</p>`;
+      <p class="label-sm hall-note">高齡桌出牌 45 秒、一般桌 15 秒，時間到自動打出 AI 建議的牌。中途離開由電腦代打完這一局，輸贏照算。</p>`;
     s.querySelector('#hall-back').addEventListener('click', closeHall);
     s.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { S.filter = b.dataset.f; renderHall(); }));
     const ob = s.querySelector('#hall-open'); if (ob) ob.addEventListener('click', () => openTableDialog());
@@ -2330,7 +2344,7 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
     const sh = document.getElementById('result-sheet');
     const seg = (key, opts) => `<div class="seg mp-seg" data-k="${key}">${opts.map(([v, n, d]) => `<button data-v="${v}" class="${String(cur[key]) === String(v) ? 'on' : ''}" ${d ? 'disabled' : ''}>${n}</button>`).join('')}</div>`;
     sh.innerHTML = `<h2>${edit ? '桌設定' : '開桌設定'}</h2>
-      <div class="set-row col"><span>模式</span>${seg('mode', [['senior', '高齡（出牌 30 秒）'], ['general', '一般（出牌 15 秒）']])}</div>
+      <div class="set-row col"><span>模式</span>${seg('mode', [['senior', '高齡（出牌 45 秒）'], ['general', '一般（出牌 15 秒）']])}</div>
       <div class="set-row col"><span>籌碼</span>${seg('stake', [10, 20, 30].map(v => [v, `${v}（上限 ${STAKES[v].cap}）`, p.coins < STAKES[v].cap]))}</div>
       <div class="set-row col"><span>賽制</span>${seg('matchType', [['single', '單局'], ['circle', '一圈 4 局']])}</div>
       <p class="label-sm">玩家銀幣要不少於單局上限才能入座。AI 輔助、代打、語音等由每位玩家在牌局裡自己設定。</p>
@@ -2597,7 +2611,7 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
           return;
         }
         h.waiters[seat] = { pid, resolve: act => { const v = validate(act); done(v || fallback()); } };
-        timer = setTimeout(() => { h.auto[seat] = true; schedule(); done(fallback()); }, (limitSec + 4) * 1000);
+        timer = setTimeout(() => { h.auto[seat] = true; schedule(); done(fallback()); }, (limitSec + 12) * 1000);   // 多留時間給牌友說話
         phase.pid = pid;
         if (phase.kind === 'claim') {   // 同一張牌可能同時問好幾位：合併成一個階段
           const prev = h.phase && h.phase.kind === 'claim' && h.phase.k === phase.k && h.phase.from === phase.from && h.phase.seq === h.seq ? h.phase : null;
@@ -2914,14 +2928,10 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
   const cdHTML = () => timer.id ? `<span class="countdown"><span class="cd-num">${timer.left}</span>秒</span>` : '';
 
   // ---------- 語音（速度放慢 15%） ----------
-  function say(text, interrupt) {
-    if (!settings.voice || !('speechSynthesis' in window)) return;
-    try {
-      if (interrupt) speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'zh-TW'; u.rate = M().voiceRate;
-      speechSynthesis.speak(u);
-    } catch (e) { }
+  // 旁白：第二個參數＝重要（牌友說完後再說）；不重要的旁白在牌友說話時直接略過，也不會打斷牌友
+  function say(text, important) {
+    if (!settings.voice) return;
+    AU.narrate(text, { important: !!important, rate: M().voiceRate });
   }
 
   // ---------- 小音效 ----------
@@ -3015,17 +3025,20 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
         return new Promise(res => { ui.resolveTurn = res; });
       }
       if (settings.aiAssist && !opts.canWin) { ui.suggestK = game.suggestDiscard(); game.stats.hintsUsed++; }
-      if (ui.autoPlay) { setTimeout(() => autoTurn(), pace('discard')); render(); return new Promise(res => { ui.resolveTurn = res; }); }
-      // 一般模式：時間到自動出牌（能胡就胡，否則打 AI 建議的牌）
-      startTimer(M().turnSec, () => {
-        if (ui.mode !== 'myTurn') return;
-        toast('時間到，自動出牌');
-        finishTurn(opts.canWin ? { type: 'win' } : { type: 'discard', k: game.suggestDiscard() });
-      });
+      const tok = ui.turnTok = {};
+      if (ui.autoPlay) { AU.whenQuiet().then(() => setTimeout(() => { if (ui.turnTok === tok) autoTurn(); }, pace('discard'))); render(); return new Promise(res => { ui.resolveTurn = res; }); }
       render();
-      if (opts.canWin) { say('可以自摸胡牌了！', true); }
-      else if (settings.aiAssist) say('輪到你，建議打' + T.sayName(ui.suggestK));
-      else say('輪到你了');
+      if (opts.canWin) say('可以自摸胡牌了！', true);
+      // 牌友說完話才開始倒數；時間到自動出牌（能胡就胡，否則打 AI 建議的牌）
+      AU.whenQuiet().then(() => {
+        if (ui.mode !== 'myTurn' || ui.turnTok !== tok) return;
+        startTimer(M().turnSec, () => {
+          if (ui.mode !== 'myTurn') return;
+          toast('時間到，自動出牌');
+          finishTurn(opts.canWin ? { type: 'win' } : { type: 'discard', k: game.suggestDiscard() });
+        });
+        render();
+      });
       return new Promise(res => { ui.resolveTurn = res; });
     },
     humanClaim(c) {
@@ -3040,11 +3053,12 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
       }
       ui.mode = 'claim';
       ui.claimC = Object.assign({}, c, { rec: game.recommendClaim(c.k, c.from, c.opts) });
-      startTimer(M().claimSec, () => pickClaim(c.opts.win ? { type: 'win' } : { type: 'pass' }));   // 能胡自動胡，否則「過」
+      const ctok = ui.claimC;
+      AU.whenQuiet().then(() => { if (ui.mode === 'claim' && ui.claimC === ctok) { startTimer(M().claimSec, () => pickClaim(c.opts.win ? { type: 'win' } : { type: 'pass' })); render(); } });   // 能胡自動胡，否則「過」
       if (settings.aiAssist) {   // AI 輔助：直接在自己的牌面上亮框建議，不跳視窗
         render();
         const r = ui.claimC.rec, fp = game.players[c.from];
-        say(`${fp.name}打出${T.sayName(c.k)}，建議${{ win: '胡', kong: '槓', pong: '碰', chow: '吃', pass: '過' }[r.type]}`);
+        if (r.type !== 'pass') say(`可以${{ win: '胡', kong: '槓', pong: '碰', chow: '吃' }[r.type]}${T.sayName(c.k)}`, true);
       } else { render(); showClaim(c); }
       return new Promise(res => { ui.resolveClaim = res; });
     },
@@ -3064,20 +3078,19 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
       case 'dealt':
         ui.tingSaid = {}; ui.speechWait = null; ui.declared = false;
         ui.lastDiscard = null; setMsg(`${game.players[game.dealer].name}當莊，開始囉！`);
-        say(`開始囉，${game.players[game.dealer].name}當莊`);
         break;
       case 'draw':
         ui.turnSeat = d.seat;
         if (!p.human) setMsg(`${p.name}摸牌中…`);
         break;
       case 'flower':
-        if (p.human) { toast('補花 ' + T.name(d.k)); meTalk('flower') || say('補花'); }
+        if (p.human) { toast('補花 ' + T.name(d.k)); meTalk('flower'); }
         else if (game.wall.length && Math.random() < .4) npcTalk(d.seat, 'flower');
         break;
       case 'discard':
         ui.lastDiscard = { seat: d.seat, k: d.k };
         tick();
-        if (settings.sayTiles) say((p.human ? '' : '') + T.sayName(d.k), true);
+        if (settings.sayTiles) say(T.sayName(d.k), p.human);   // 自己出的牌一定唸；牌友出的牌在有人說話時略過
         setMsg(p.human ? '' : `${p.name}打出 ${T.name(d.k)}`);
         if (!p.human && ui.speakingSeat == null && !ui.speechWait && Math.random() < (settings.mode === 'general' ? .08 : .12)) npcTalk(d.seat, 'think');   // 偶爾閒聊
         if (!MPON && !p.human && !ui.tingSaid[d.seat] && window.MJ.waits(p.hand, p.melds.length).length) {
@@ -3095,7 +3108,7 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
       case 'pong': case 'chow': case 'kong': {
         const w = { pong: '碰', chow: '吃', kong: '槓' }[type];
         toast(`${p.name} ${w}！`); tick(380, .12);
-        if (!p.human) npcTalk(d.seat, type); else if (!meTalk(type)) say(w, true);
+        if (!p.human) npcTalk(d.seat, type); else if (!meTalk(type)) say(w);
         ui.turnSeat = d.seat; ui.lastDiscard = null;
         setMsg(`${p.name}${w}了 ${T.name(d.k)}`);
         break;
@@ -3155,7 +3168,8 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
     setMyVoice();
     const text = AU.npcLine('me', event, settings.voice);
     if (!text) return '';
-    markSpeaking(0, AU.waitSpeech());
+    ui.speechWait = AU.waitSpeech();   // 玩家自己說完，遊戲才往下
+    markSpeaking(0, ui.speechWait);
     const b = $('me-bubble'); b.innerHTML = `${text}<span class="bskip">⏭略過</span>`; b.hidden = false;
     clearTimeout(meTalk.t); meTalk.t = setTimeout(() => { b.hidden = true; }, 2600);
     return text;
@@ -3441,8 +3455,7 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
   function onTileTap(i, k) {
     if (ui.mode !== 'myTurn') return;
     if (ui.selected === i) { finishTurn({ type: 'discard', k }); return; }
-    ui.selected = i; tick(700, .04);
-    say(T.sayName(k), true);
+    ui.selected = i; tick(700, .04);   // 第一次點只選牌、不唸；第二次點才打出並唸牌名
     render();
   }
 
@@ -3450,7 +3463,6 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
     if (!ui.resolveTurn) return;
     const r = ui.resolveTurn; ui.resolveTurn = null; stopTimer();
     ui.mode = 'idle'; ui.selected = null; ui.suggestK = null; ui.drawn = null;
-    if (act.type === 'win') { say('胡了！', true); }
     r(act);
   }
 
@@ -3605,9 +3617,8 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
     }
     else if (settings.npcVoice && r.type === 'win') { meTalk(r.selfDraw ? 'self' : 'win'); setTimeout(() => npcTalk(r.from && r.from !== 0 ? r.from : 1 + Math.floor(Math.random() * 3), r.from && r.from !== 0 ? 'dealIn' : 'cheer'), 1500); }
     else if (settings.npcVoice) npcTalk(1 + Math.floor(Math.random() * 3), 'draw');
-    else if (r.type === 'win') say(r.seat === 0 ? '恭喜你胡牌了！' : `${P[r.seat].name}${r.selfDraw ? '自摸' : '胡牌'}`);
+    else if (r.type === 'win') say(r.seat === 0 ? '恭喜你胡牌了！' : `${P[r.seat].name}${r.selfDraw ? '自摸' : '胡牌'}`, r.seat === 0);
     else say('流局');
-    if (r.type === 'win' && r.seat === 0) setTimeout(() => say('恭喜你胡牌了！'), 2600);
     if (full) setTimeout(() => say('今天的局數打完了，休息一下，明天見'), 3500);
     render();
   }

@@ -15,7 +15,7 @@
   const NPC_FILL = ['dong', 'ru'];
   const ELDERS = ['wang', 'li', 'chen'];
   const QUICK = ['你好，請多指教！', '打得好！', '等我一下喔', '謝謝你的牌', '好險好險', '再來一局吧！'];
-  const LIMIT = { senior: { turn: 30, claim: 12, discard: 900, action: 900 }, general: { turn: 15, claim: 8, discard: 500, action: 500 } };
+  const LIMIT = { senior: { turn: 45, claim: 15, discard: 900, action: 900 }, general: { turn: 15, claim: 8, discard: 500, action: 500 } };
   const now = () => Date.now();
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const clone = o => JSON.parse(JSON.stringify(o));
@@ -168,7 +168,7 @@
       ${myT ? myTableBox(myT) : `<div class="hall-actions"><button class="btn-primary btn-big" id="hall-open">＋ 開桌</button><button class="btn-pass" id="hall-quick">⚡ 快速入座</button></div>`}
       <div class="hall-filter">${[['all', '全部'], ['senior', '高齡桌'], ['general', '一般桌'], ['open', '有空位']].map(([k, n]) => `<button data-f="${k}" class="${S.filter === k ? 'on' : ''}">${n}</button>`).join('')}</div>
       <div class="hall-grid">${list.join('') || '<p class="label-sm">沒有符合的牌桌</p>'}</div>
-      <p class="label-sm hall-note">高齡桌出牌 30 秒、一般桌 15 秒，時間到自動打出 AI 建議的牌。中途離開由電腦代打完這一局，輸贏照算。</p>`;
+      <p class="label-sm hall-note">高齡桌出牌 45 秒、一般桌 15 秒，時間到自動打出 AI 建議的牌。中途離開由電腦代打完這一局，輸贏照算。</p>`;
     s.querySelector('#hall-back').addEventListener('click', closeHall);
     s.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { S.filter = b.dataset.f; renderHall(); }));
     const ob = s.querySelector('#hall-open'); if (ob) ob.addEventListener('click', () => openTableDialog());
@@ -217,7 +217,7 @@
     const sh = document.getElementById('result-sheet');
     const seg = (key, opts) => `<div class="seg mp-seg" data-k="${key}">${opts.map(([v, n, d]) => `<button data-v="${v}" class="${String(cur[key]) === String(v) ? 'on' : ''}" ${d ? 'disabled' : ''}>${n}</button>`).join('')}</div>`;
     sh.innerHTML = `<h2>${edit ? '桌設定' : '開桌設定'}</h2>
-      <div class="set-row col"><span>模式</span>${seg('mode', [['senior', '高齡（出牌 30 秒）'], ['general', '一般（出牌 15 秒）']])}</div>
+      <div class="set-row col"><span>模式</span>${seg('mode', [['senior', '高齡（出牌 45 秒）'], ['general', '一般（出牌 15 秒）']])}</div>
       <div class="set-row col"><span>籌碼</span>${seg('stake', [10, 20, 30].map(v => [v, `${v}（上限 ${STAKES[v].cap}）`, p.coins < STAKES[v].cap]))}</div>
       <div class="set-row col"><span>賽制</span>${seg('matchType', [['single', '單局'], ['circle', '一圈 4 局']])}</div>
       <p class="label-sm">玩家銀幣要不少於單局上限才能入座。AI 輔助、代打、語音等由每位玩家在牌局裡自己設定。</p>
@@ -484,7 +484,7 @@
           return;
         }
         h.waiters[seat] = { pid, resolve: act => { const v = validate(act); done(v || fallback()); } };
-        timer = setTimeout(() => { h.auto[seat] = true; schedule(); done(fallback()); }, (limitSec + 4) * 1000);
+        timer = setTimeout(() => { h.auto[seat] = true; schedule(); done(fallback()); }, (limitSec + 12) * 1000);   // 多留時間給牌友說話
         phase.pid = pid;
         if (phase.kind === 'claim') {   // 同一張牌可能同時問好幾位：合併成一個階段
           const prev = h.phase && h.phase.kind === 'claim' && h.phase.k === phase.k && h.phase.from === phase.from && h.phase.seq === h.seq ? h.phase : null;
