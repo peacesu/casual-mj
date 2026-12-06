@@ -55,7 +55,13 @@
     senior: { name: '高齡模式', age: '50 歲以上', desc: '慢慢打、不限時、語音放慢', turnSec: 0, claimSec: 0, voiceRate: 0.85, npcRate: 1, stageMs: [3600, 2600], celebrateMs: 2200 },
     general: { name: '一般模式', age: '20–50 歲', desc: '快節奏，出牌 15 秒、吃碰 8 秒倒數', turnSec: 15, claimSec: 8, voiceRate: 1.1, npcRate: 1.2, stageMs: [1600, 1200], celebrateMs: 1300, speed: { discard: 450, action: 400 } },
   };
-  const M = () => MODES[settings.mode] || MODES.senior;
+  let MPON = false;   // 多人連線牌局中
+  const M = () => {
+    const m = MODES[settings.mode] || MODES.senior;
+    if (!MPON || !window.YJMP) return m;
+    const l = window.YJMP.limits();
+    return l ? Object.assign({}, m, { turnSec: l.turn, claimSec: l.claim }) : m;
+  };
   const dailyLimit = () => settings.mode === 'general' ? 20 : 10;
   const pace = kind => (M().speed || SPEED[settings.speed])[kind] || 500;
   // 倒數計時（一般模式）
@@ -241,7 +247,7 @@
         if (settings.sayTiles) say((p.human ? '' : '') + T.sayName(d.k), true);
         setMsg(p.human ? '' : `${p.name}打出 ${T.name(d.k)}`);
         if (!p.human && ui.speakingSeat == null && !ui.speechWait && Math.random() < (settings.mode === 'general' ? .08 : .12)) npcTalk(d.seat, 'think');   // 偶爾閒聊
-        if (!p.human && !ui.tingSaid[d.seat] && window.MJ.waits(p.hand, p.melds.length).length) {
+        if (!MPON && !p.human && !ui.tingSaid[d.seat] && window.MJ.waits(p.hand, p.melds.length).length) {
           ui.tingSaid[d.seat] = true;
           if (settings.npcVoice) {
             const id = SEAT_NPC[d.seat], line = AU.pick(AU.NPC[id].ting);
@@ -298,6 +304,7 @@
   const bubbles = {};
   function npcTalk(seat, event) {
     if (!settings.npcVoice) return;
+    if (MPON && (ui.mpHuman || {})[seat]) return;   // 真人玩家不說電腦台詞
     const text = AU.npcLine(SEAT_NPC[seat], event, settings.voice);
     if (!text) return;
     ui.speechWait = AU.waitSpeech();
@@ -324,7 +331,7 @@
   // ---------- 畫面 ----------
   function seatBadges(seat) {
     const w = game.seatWind(seat);
-    return `<span class="badge wind">${WIND_CH[w]}</span>${seat === 0 && ui.declared ? '<span class="badge ting">聽</span>' : ''}${seat === game.dealer ? `<span class="badge dealer">莊${game.streak ? '連' + game.streak : ''}</span>` : ''}`;
+    return `<span class="badge wind">${WIND_CH[w]}</span>${MPON && (ui.mpHuman || {})[seat] ? '<span class="badge human">真人</span>' : ''}${MPON && (ui.mpAuto || {})[seat] ? '<span class="badge auto">代打</span>' : ''}${seat === 0 && ui.declared ? '<span class="badge ting">聽</span>' : ''}${seat === game.dealer ? `<span class="badge dealer">莊${game.streak ? '連' + game.streak : ''}</span>` : ''}`;
   }
 
   function render() {
@@ -543,7 +550,24 @@
       const b = document.createElement('button'); b.className = cls; b.innerHTML = txt; b.disabled = !!dis;
       b.addEventListener('click', fn); el.appendChild(b); return b;
     };
+    if (MPON && ui.mode !== 'myTurn' && ui.mode !== 'claim') {   // 多人牌局：等別人時顯示快捷語與離開
+      const qs = document.createElement('div'); qs.className = 'quick-say in-game';
+      qs.innerHTML = window.YJMP.QUICK.map((q, i) => `<button data-q="${i}">${q}</button>`).join('');
+      qs.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => window.YJMP.sendQuick(window.YJMP.QUICK[+b.dataset.q])));
+      el.appendChild(qs);
+      btn('離開牌桌', 'btn-pass mp-leave-btn', () => {
+        if (confirm('這一局會由電腦幫你打完，輸贏照算。確定離開嗎？')) window.YJMP.leaveGame();
+      });
+      return;
+    }
     if (!game.wall.length || (ui.mode === 'idle' && !game.roundNo)) {
+      if (profile && window.YJMP) {
+        const hb = document.createElement('div'); hb.className = 'hall-entry';
+        const ok = window.YJMP.available();
+        hb.innerHTML = `<button class="btn-hall" ${ok ? '' : 'data-off="1"'}><b>🀄 麻將館・和真人打</b><small>${ok ? '開桌當桌長，或加入別人的桌；空位由電腦補' : '用 Google 登入後就能和真人一起打'}</small></button><div class="hall-or">或在下面「單機練習」和電腦打</div>`;
+        hb.querySelector('button').addEventListener('click', () => window.YJMP.openHall());
+        el.appendChild(hb);
+      }
       if (profile) { const dr = document.createElement('div'); dr.className = 'daily-row'; dr.innerHTML = dailyRowHTML(); el.appendChild(dr); bindDailyRow(dr); }
       if (profile) {
         const qr = document.createElement('div'); qr.className = 'quick-row';
@@ -730,12 +754,14 @@
     html += full
       ? `<div class="coach" style="background:#fff3d6;color:#5a3d00">🌙 今天已經打滿 ${dailyLimit()} 局囉！休息一下，明天再來陪牌友打牌。</div>`
       : `<p class="label-sm" style="text-align:center;color:#555">今天第 ${done} 局，還可以玩 ${dailyLimit() - done} 局</p><div class="stake-wrap in-sheet">${stakeHTML()}</div>`;
-    if (!matchMid) html += `<div class="row-btns end-btns"><button class="btn-pass" id="btn-leave">離開牌桌</button>${full ? '' : '<button class="btn-primary" id="btn-next">再來一局</button>'}</div>`;
+    if (MPON) html += window.YJMP.resultButtons();
+    else if (!matchMid) html += `<div class="row-btns end-btns"><button class="btn-pass" id="btn-leave">離開牌桌</button>${full ? '' : '<button class="btn-primary" id="btn-next">再來一局</button>'}</div>`;
     sh.innerHTML = html;
     $('ov-result').classList.add('show');
     const sw = sh.querySelector('.stake-wrap'); if (sw) bindStake(sw);
+    if (MPON) window.YJMP.bindResult(sh);
     const nb = sh.querySelector('#btn-next'); if (nb) nb.addEventListener('click', () => { $('ov-result').classList.remove('show'); startRound(); });
-    sh.querySelector('#btn-leave').addEventListener('click', () => { ui.match = null; game.opts.difficulty = settings.difficulty; $('ov-result').classList.remove('show'); showExit(); });
+    const lb0 = sh.querySelector('#btn-leave'); if (lb0) lb0.addEventListener('click', () => { ui.match = null; game.opts.difficulty = settings.difficulty; $('ov-result').classList.remove('show'); showExit(); });
     // 牌友的反應
     if (settings.npcVoice && r.type === 'win' && r.seat !== 0) {
       npcTalk(r.seat, r.selfDraw ? 'self' : 'win');
@@ -1164,6 +1190,7 @@
       <b>${m.name}</b><small>${m.age}｜${m.desc}</small></button>`).join('')}</div>`;
   }
   function setMode(id) {
+    if (MPON) { toast('這桌的模式由桌長決定'); return; }
     if (!MODES[id] || settings.mode === id) return;
     settings.mode = id;
     // 切換時套用建議設定（之後仍可在設定頁個別調整）
@@ -1318,8 +1345,8 @@
     return new Promise(resolve => {
       const el = $('stage');
       const order = [0, 1, 2, 3].map(i => (game.dealer + i) % 4);
-      const lineOf = s => s === 0 ? (profile && profile.openLine) || DEFAULT_OPEN : AU.pick(AU.NPC[SEAT_NPC[s]].greet);
-      el.innerHTML = `<div class="stage-card"><h2>${ui.match ? (ui.match.arena != null ? `🏮 節慶擂台第 ${ui.match.arena + 1} 關・${ARENA[ui.match.arena].name}｜第 ${ui.match.n + 1}/4 局` : `一圈 4 局｜第 ${ui.match.n + 1} 局`) : '今天的牌友到齊了！'}</h2><div class="stage-row">${[0, 1, 2, 3].map(s => `
+      const lineOf = s => s === 0 ? (profile && profile.openLine) || DEFAULT_OPEN : (MPON && ui.mpLines && ui.mpLines[s]) ? ui.mpLines[s] : AU.pick(AU.NPC[SEAT_NPC[s]].greet || ['大家好！']);
+      el.innerHTML = `<div class="stage-card"><h2>${MPON ? '牌友到齊了，開局囉！' : ui.match ? (ui.match.arena != null ? `🏮 節慶擂台第 ${ui.match.arena + 1} 關・${ARENA[ui.match.arena].name}｜第 ${ui.match.n + 1}/4 局` : `一圈 4 局｜第 ${ui.match.n + 1} 局`) : '今天的牌友到齊了！'}</h2><div class="stage-row">${[0, 1, 2, 3].map(s => `
         <div class="stage-p" id="sp${s}"><div class="stage-bub" id="sb${s}"></div><img src="assets/body${AVATARS[s]}.webp" alt="">
         <div class="stage-name">${seatBadges(s)}<span id="sn${s}"></span></div><span class="spk-badge" aria-hidden="true">🔊</span></div>`).join('')}</div>
         <p class="skip-tip">點說話的人可以略過這一句</p><button class="btn-primary" id="stage-go">開始打牌 ▶</button></div>`;
@@ -1336,7 +1363,7 @@
           el.querySelectorAll('.stage-p').forEach(p => p.classList.remove('speaking'));
           el.querySelector('#sp' + s).classList.add('speaking');
           const bub = el.querySelector('#sb' + s); bub.textContent = line; bub.classList.add('show');
-          AU.speakAs(s === 0 ? 'me' : SEAT_NPC[s], line, settings.voice && (s === 0 || settings.npcVoice));
+          AU.speakAs(s === 0 ? 'me' : SEAT_NPC[s], line, settings.voice && (s === 0 || settings.npcVoice || (MPON && (ui.mpHuman || {})[s])));
           await AU.waitSpeech();
         }
         if (!done) { el.querySelectorAll('.stage-p').forEach(p => p.classList.remove('speaking')); await sleep(500); end(); }
@@ -1649,6 +1676,73 @@
     ui.speakingSeat = null; render();
   });
 
+  // ================= 多人連線（麻將館）介面橋接 =================
+  AU.NPC.pm = AU.NPC.pm || { name: '牌友', gender: 'm', pitch: 0.95, pitchReal: 1, rate: 1 };
+  AU.NPC.pf = AU.NPC.pf || { name: '牌友', gender: 'f', pitch: 1.12, pitchReal: 1, rate: 1 };
+  let mpSaved = null;
+  function mpCancelPrompt() {
+    stopTimer(); $('ov-claim').classList.remove('show');
+    ui.resolveTurn = null; ui.resolveClaim = null; ui.claimC = null; ui.selected = null; ui.suggestK = null;
+    if (ui.mode === 'myTurn' || ui.mode === 'claim') ui.mode = 'idle';
+  }
+  if (window.YJMP) window.YJMP.init({
+    profile: () => profile, settings, game, toast, say: (t) => say(t, true), render, dailyLimit, myName: () => NAMES[0],
+    mpEnter({ mode }) {
+      MPON = true; running = true; ui.match = null; ui.declared = false; ui.mpHuman = {}; ui.mpAuto = {}; ui.mpLines = {};
+      mpSaved = { names: NAMES.slice(), av: AVATARS.slice(), npc: Object.assign({}, SEAT_NPC) };
+      settings.mode = mode === 'general' ? 'general' : 'senior';
+      game.roundNo = 0; game.stats = { discards: 0, claims: 0, readyTurns: 0, hintsUsed: 0 };
+      ['ov-result', 'ov-settings', 'scr-exit'].forEach(id => { const e = $(id); if (e) e.classList.remove('show'); });
+      if (settings.bgm) AU.bgm.start();
+      render();
+    },
+    mpExit(savedMode) {
+      MPON = false; running = false; mpCancelPrompt();
+      if (savedMode) settings.mode = savedMode;
+      if (mpSaved) { mpSaved.names.forEach((n, i) => { NAMES[i] = n; }); mpSaved.av.forEach((a, i) => { AVATARS[i] = a; }); Object.assign(SEAT_NPC, mpSaved.npc); }
+      game.players.forEach((p, i) => { p.human = i === 0; p.seat = i; p.hand = []; p.melds = []; p.river = []; p.flowers = []; p.name = NAMES[i]; if (i) p.coins = 1000; });
+      game.wall = []; game.roundNo = 0; game.dealer = 0; game.streak = 0; game.opts.easyTune = undefined; game.opts.difficulty = settings.difficulty;
+      ui.lastDiscard = null; ui.turnSeat = null; ui.mpHuman = {}; ui.mpAuto = {};
+      $('ov-result').classList.remove('show');
+      if (profile) P0sync(); else render();
+    },
+    mpSeats(list) {
+      list.forEach(x => {
+        if (x.me) { AVATARS[0] = settings.avatar; return; }
+        ui.mpHuman[x.local] = x.human; ui.mpAuto[x.local] = x.auto;
+        if (x.human) { AVATARS[x.local] = /^\d\d[mf]$/.test(x.avatar) ? x.avatar : '02m'; SEAT_NPC[x.local] = /f$/.test(x.avatar || '') ? 'pf' : 'pm'; }
+        else { AVATARS[x.local] = NPC_AV[x.npc]; SEAT_NPC[x.local] = x.npc; }
+        NAMES[x.local] = game.players[x.local].name;
+      });
+      const me = list.find(x => x.me);
+      if (me && me.auto && !ui.autoPlay) { ui.autoPlay = true; toast('剛剛時間到了，先幫你開啟代打（可以按「代打」關掉）'); }
+    },
+    async mpStage(info) {
+      ui.mpLines = {};
+      info.forEach(x => { if (!x.me && x.line) ui.mpLines[x.local] = x.line; });
+      ui.roundStart = Date.now(); ui.declared = false; ui.tingSaid = {};
+      render();
+      if (settings.anim) await showStage();
+    },
+    mpEvent(type, d) { if (type === 'dealt') game.roundNo++; onEvent(type, d); },
+    mpTurn(opts) { return io.humanTurn(opts); },
+    mpClaim(c) { return io.humanClaim(c); },
+    mpCancelPrompt,
+    mpBubble(local, text, mine) {
+      if (local === 0 || mine) { const b = $('me-bubble'); b.innerHTML = esc(text); b.hidden = false; clearTimeout(meTalk.t); meTalk.t = setTimeout(() => { b.hidden = true; }, 3000); return; }
+      bubbles[local] = esc(text); clearTimeout(bubbles['t' + local]);
+      bubbles['t' + local] = setTimeout(() => { delete bubbles[local]; render(); }, 3200);
+      render();
+    },
+    mpSettle({ kind, delta, tai }) {
+      if (!profile) return;
+      const coins = profile.coins + delta + (window.MJ.RULES.JOIN_BONUS || 0);
+      Acc.recordRound(profile, { kind, delta, tai, coins, mode: settings.mode, sec: ui.roundStart ? (Date.now() - ui.roundStart) / 1000 : 0 });
+      Acc.save(profile); P0sync();
+      toast(`剛剛那一局結算：${delta >= 0 ? '+' : ''}${delta} 銀幣`);
+    },
+  });
+
   // ---------- 開局 ----------
   let running = false;
   async function startRound() {
@@ -1686,6 +1780,7 @@
   }
   $('btn-auto').addEventListener('click', () => {
     ui.autoPlay = !ui.autoPlay;
+    if (MPON && !ui.autoPlay && window.YJMP) window.YJMP.autoOff();
     say(ui.autoPlay ? '代打開啟，AI 幫你打' : '代打關閉，換你自己打', true); tick(ui.autoPlay ? 760 : 420, .08);
     if (ui.autoPlay) {
       stopTimer();
@@ -1708,6 +1803,6 @@
   setMsg('');
   bootAccount();
 
-  window.__yinjia = { game, ui, settings, showRecords, installApp, Acc, openDaily, declareTing, MISSIONS, ARENA, AU, npcTalk, celebrate, showStage, maybeRedpack, openAcademy, getProfile: () => profile };
+  window.__yinjia = { game, ui, settings, MP: () => MPON, showRecords, installApp, Acc, openDaily, declareTing, MISSIONS, ARENA, AU, npcTalk, celebrate, showStage, maybeRedpack, openAcademy, getProfile: () => profile };
   window.__yinjiaSetRounds = n => { if (profile) { profile.daily = { date: Acc.today(), rounds: n }; render(); } };   // 方便測試
 })();

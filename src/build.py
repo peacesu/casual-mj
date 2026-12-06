@@ -4,7 +4,7 @@ import pathlib
 src = pathlib.Path(__file__).resolve().parent
 t = (src / 'template.html').read_text(encoding='utf-8')
 for key, name in [('/*__CSS__*/', 'style.css'), ('/*__ENGINE__*/', 'engine.js'), ('/*__ACADEMY__*/', 'academy-gen.js'),
-                  ('/*__AUDIO__*/', 'audio.js'), ('/*__ACCOUNT__*/', 'account.js'), ('/*__UI__*/', 'ui.js')]:
+                  ('/*__AUDIO__*/', 'audio.js'), ('/*__ACCOUNT__*/', 'account.js'), ('/*__MP__*/', 'mp.js'), ('/*__UI__*/', 'ui.js')]:
     t = t.replace(key, (src / name).read_text(encoding='utf-8'))
 (src.parent / 'index.html').write_text(t, encoding='utf-8')
 print('已產生 index.html，大小', len(t), '字元')

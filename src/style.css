@@ -626,3 +626,60 @@ body.compact.playing .last-discard{gap:8px}
 .inst-icon img{width:64px;height:64px;border-radius:16px;box-shadow:0 3px 8px rgba(0,0,0,.2)}
 .rec-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}
 .rec-tabs button{padding:0 4px}
+/* ===== v16 麻將館（多人連線）===== */
+.hall-entry{width:100%;max-width:640px;margin:0 auto 10px;text-align:center}
+.btn-hall{width:100%;min-height:72px;border-radius:18px;border:3px solid #b71c1c;background:linear-gradient(#e53935,#b71c1c);color:#fff;box-shadow:0 5px 0 #7f1010;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.btn-hall b{font-size:1.15em}.btn-hall small{font-size:.78em;opacity:.95}
+.btn-hall[data-off]{background:linear-gradient(#9e9e9e,#757575);border-color:#666;box-shadow:0 5px 0 #555}
+.hall-or{font-size:.78em;color:var(--gold-soft);margin-top:6px}
+.hall-screen{position:fixed;inset:0;z-index:40;overflow-y:auto;background:linear-gradient(rgba(20,60,42,.9),rgba(20,60,42,.95)),url(assets/lobby.webp) center/cover;padding:10px 10px 30px;color:#fff;display:none}
+.hall-screen.show{display:block}
+.hall-top{display:flex;align-items:center;gap:10px;max-width:1100px;margin:0 auto}
+.hall-top h2{flex:1;margin:0;font-size:1.4em;color:#ffe08a}
+.hall-coins{background:#fffaf0;color:#5a3d00;border-radius:999px;padding:4px 12px;font-weight:800}
+.hall-sub{max-width:1100px;margin:4px auto 8px;font-size:.85em;color:#e8f3ec}
+.hall-actions{display:flex;gap:10px;max-width:640px;margin:0 auto 10px}
+.hall-actions .btn-big{flex:2}.hall-actions .btn-pass{flex:1}
+.hall-filter{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:6px auto 10px}
+.hall-filter button{min-height:40px;padding:0 14px;border-radius:999px;border:2px solid #cfe0c9;background:rgba(255,255,255,.12);color:#fff;font-weight:700}
+.hall-filter button.on{background:#ffe08a;color:#3d2a00;border-color:#ffe08a}
+.hall-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;max-width:1100px;margin:0 auto}
+.tcard{background:#fffaf0;color:#3d2a00;border-radius:18px;padding:10px;border:3px solid #e9d6a8;box-shadow:0 4px 10px rgba(0,0,0,.25)}
+.tcard.mine{border-color:#ffb300;box-shadow:0 0 0 4px rgba(255,179,0,.5)}
+.tc-head{display:flex;justify-content:space-between;align-items:center}
+.tc-head b{font-size:1.1em}
+.tc-st{font-size:.8em;font-weight:800}
+.st-empty .tc-st{color:#999}.st-waiting .tc-st{color:#2e7d32}.st-full .tc-st{color:#f9a825}.st-playing .tc-st{color:#c62828}
+.tc-tags{display:flex;gap:4px;flex-wrap:wrap;min-height:1.6em;margin:4px 0}
+.tc-tags .tg{font-size:.72em;background:#efe4cc;border-radius:999px;padding:1px 8px;font-weight:700}
+.tc-tags .tg.senior{background:#ffe0b2}.tc-tags .tg.general{background:#c8e6c9}
+.tc-seats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.seat{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:92px;border-radius:12px;background:#f6efe0;padding:4px 2px;font-size:.8em;text-align:center;overflow:hidden}
+.seat .avatar{width:2.6em;height:2.6em}
+.seat b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seat small{font-size:.75em;color:#7a6550}
+.seat small.off{color:#c62828;font-weight:700}
+.seat .crown{position:absolute;top:0;right:4px;font-size:1em}
+.seat.me{background:#fff2c2;outline:2px solid #ffb300}
+.seat.empty{justify-content:center;color:#a08a64;border:2px dashed #d8c397;background:transparent}
+.seat.join{cursor:pointer;color:#2e7d32;font-weight:800;border-color:#81c784;font-size:.85em}
+.seat.npc{justify-content:center;color:#888}
+.tc-open{width:100%;margin-top:8px;min-height:42px}
+.my-table{max-width:640px;margin:0 auto 10px;background:#fffaf0;color:#3d2a00;border-radius:18px;padding:12px;border:3px solid #ffb300}
+.my-table .mt-title{font-size:1em}
+.quick-say{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0}
+.quick-say button{min-height:38px;padding:0 10px;border-radius:999px;background:#eef3ec;border:2px solid #cfe0c9;color:#24553a;font-weight:700;font-size:.82em}
+.quick-say.in-game{width:100%}
+.hall-note{max-width:1100px;margin:12px auto 0;color:#cfe3d6;text-align:center}
+.set-row.col{flex-direction:column;align-items:stretch;gap:6px}
+.mp-seg{display:flex;gap:6px;flex-wrap:wrap}
+.mp-seg button{flex:1 1 0;min-height:46px;border-radius:12px;background:#f1e6cf;border:2px solid transparent;font-weight:800;color:#5a3d00}
+.mp-seg button.on{background:var(--gold);border-color:#b78a10}
+.mp-seg button:disabled{opacity:.45}
+.badge.human{background:#1565c0;color:#fff}
+.badge.auto{background:#757575;color:#fff}
+.mp-leave-btn{min-height:44px}
+.actions .quick-say.in-game{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;margin:0;padding-bottom:2px}
+.actions .quick-say.in-game button{flex:0 0 auto!important;white-space:nowrap!important;min-height:38px;font-size:.8em}
+body.compact.playing .actions:has(.quick-say){flex-wrap:wrap}
+body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}

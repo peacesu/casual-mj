@@ -8,9 +8,10 @@
 // ============================================================
 (function () {
   'use strict';
+  const MPUID = (() => { try { return new URLSearchParams(location.search).get('mpuid') || ''; } catch (e) { return ''; } })();   // 多人測試：同一瀏覽器模擬多位玩家
   const LS = {
-    get(k, d) { try { const v = localStorage.getItem('yinjia-mj-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem('yinjia-mj-' + k, JSON.stringify(v)); } catch (e) { } },
+    get(k, d) { try { const v = localStorage.getItem('yinjia-mj-' + (MPUID ? MPUID + '-' : '') + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('yinjia-mj-' + (MPUID ? MPUID + '-' : '') + k, JSON.stringify(v)); } catch (e) { } },
   };
   const pad = n => String(n).padStart(2, '0');
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -243,7 +244,7 @@
   function roundsToday(p) { return p && p.daily && p.daily.date === today() ? p.daily.rounds : 0; }
 
   window.YJAccount = {
-    roundsToday, DAILY_LIMIT, grant, logMission, leaderboard, signIn, signOut, realLogin, authUser, firebaseOn: () => fbOn, backend: () => backend, MAX_HISTORY, quizDone, grantMatch, award, canRedpack, grantRedpack, academyDone, BADGE_REWARD, ACADEMY_REWARD,
+    roundsToday, DAILY_LIMIT, grant, logMission, leaderboard, signIn, signOut, realLogin, authUser, firebaseOn: () => fbOn, cloud: () => ({ db, fb, uid, backend, status: cloud }), backend: () => backend, MAX_HISTORY, quizDone, grantMatch, award, canRedpack, grantRedpack, academyDone, BADGE_REWARD, ACADEMY_REWARD,
     ready, find, save, newProfile, grantDaily, grantAid, recordRound, clean, today, DAILY, AID,
     status: () => cloud,
     session: { get: () => LS.get('session', false), set: v => LS.set('session', !!v) },

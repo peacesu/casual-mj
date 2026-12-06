@@ -296,7 +296,7 @@
           const canWin = isWinHand(p.hand, p.melds.length);
           const kongs = this.kongOptions(p);
           const act = p.human
-            ? await this.io.humanTurn({ drawn, canWin, kongs })
+            ? await this.io.humanTurn({ drawn, canWin, kongs }, turn)
             : this.aiTurn(p, { drawn, canWin, kongs });
           if (act.type === 'win') {
             return this.finishWin(p, {
@@ -381,15 +381,16 @@
       this.firstCycle = false;
     }
 
+    // 吃碰胡裁決：支援多位真人（多人連線時每位真人各自選擇，再依「胡 > 碰槓 > 吃」與座位順序裁決）
     async resolveClaims(fromSeat, k) {
       const order = [1, 2, 3].map(d => (fromSeat + d) % 4);
-      const cands = [];   // {seat, type, pair, prio}
-      let humanOpts = null;
+      const cands = [];   // {seat, type, pair}
+      const humanOpts = {};
       for (const s of order) {
         const p = this.players[s];
         const o = this.claimOptions(p, k, fromSeat);
         if (p.human) {
-          if (o.win || o.pong || o.kong || o.chows.length) humanOpts = o;
+          if (o.win || o.pong || o.kong || o.chows.length) humanOpts[s] = o;
           continue;
         }
         const d = this.aiClaim(p, k, fromSeat, o);
@@ -397,26 +398,29 @@
       }
       const prio = t => (t === 'win' ? 3 : t === 'chow' ? 1 : 2);
       const rank = s => order.indexOf(s);
-      cands.sort((a, b) => prio(b.type) - prio(a.type) || rank(a.seat) - rank(b.seat));
-      let best = cands[0] || null;
-
-      if (humanOpts) {
-        const hp = humanOpts.win ? 3 : (humanOpts.pong || humanOpts.kong) ? 2 : 1;
-        const beaten = best && (prio(best.type) > hp || (prio(best.type) === hp && rank(best.seat) < rank(0)));
-        if (!beaten) {
-          // 人類只看到「優先權不輸給電腦」的選項
-          const shown = {
-            win: humanOpts.win,
-            pong: humanOpts.pong && (!best || prio(best.type) <= 2),
-            kong: humanOpts.kong && (!best || prio(best.type) <= 2),
-            chows: (!best || prio(best.type) <= 1) ? humanOpts.chows : [],
-          };
-          if (best && prio(best.type) === 2 && rank(best.seat) < rank(0)) { shown.pong = false; shown.kong = false; }
-          if (shown.win || shown.pong || shown.kong || shown.chows.length) {
-            const choice = await this.io.humanClaim({ k, from: fromSeat, opts: shown });
-            if (choice && choice.type !== 'pass') return Object.assign({ seat: 0 }, choice);
-          }
-        }
+      const byPrio = (a, b) => prio(b.type) - prio(a.type) || rank(a.seat) - rank(b.seat);
+      cands.sort(byPrio);
+      const best = cands[0] || null;
+      const asks = [];
+      for (const s of Object.keys(humanOpts).map(Number)) {
+        const ho = humanOpts[s];
+        const hp = ho.win ? 3 : (ho.pong || ho.kong) ? 2 : 1;
+        const beaten = best && (prio(best.type) > hp || (prio(best.type) === hp && rank(best.seat) < rank(s)));
+        if (beaten) continue;
+        // 真人只看到「優先權不輸給電腦」的選項
+        const shown = {
+          win: ho.win,
+          pong: ho.pong && (!best || prio(best.type) <= 2),
+          kong: ho.kong && (!best || prio(best.type) <= 2),
+          chows: (!best || prio(best.type) <= 1) ? ho.chows : [],
+        };
+        if (best && prio(best.type) === 2 && rank(best.seat) < rank(s)) { shown.pong = false; shown.kong = false; }
+        if (shown.win || shown.pong || shown.kong || shown.chows.length)
+          asks.push(Promise.resolve(this.io.humanClaim({ k, from: fromSeat, opts: shown }, s)).then(c => (c && c.type !== 'pass' ? Object.assign({}, c, { seat: s }) : null)));
+      }
+      if (asks.length) {
+        const got = (await Promise.all(asks)).filter(Boolean);
+        if (got.length) return got.concat(best ? [best] : []).sort(byPrio)[0];
       }
       return best;
     }
@@ -487,11 +491,11 @@
     }
 
     // 給真人的吃碰槓胡建議（只建議真正有幫助的）
-    recommendClaim(k, from, opts) {
-      const p = this.players[0];
+    recommendClaim(k, from, opts, seat = 0) {
+      const p = this.players[seat];
       if (opts.win) return { type: 'win' };
       if (opts.kong && !waits(p.hand, p.melds.length).length) return { type: 'kong' };
-      const valuable = T.isDragon(k) || (T.isWind(k) && (k - 27 === this.seatWind(0) || k === 27));
+      const valuable = T.isDragon(k) || (T.isWind(k) && (k - 27 === this.seatWind(seat) || k === 27));
       if (opts.pong && (valuable || this.claimImproves(p, k, 'pong', null, true))) return { type: 'pong' };
       for (const pair of opts.chows) if (this.claimImproves(p, k, 'chow', pair, true)) return { type: 'chow', pair };
       return { type: 'pass' };
@@ -606,7 +610,7 @@
         q.coins -= amt; p.coins += amt;
         pays.push({ seat: q.seat, amt, tai, capped: raw > this.stake.cap, dealerInvolved });
       }
-      this.players[0].coins += RULES.JOIN_BONUS;
+      for (const q of this.players) if (q.human) q.coins += RULES.JOIN_BONUS;
       const result = {
         type: 'win', seat: p.seat, selfDraw: ctx.selfDraw, from: ctx.from, winTile: ctx.winTile,
         items: sc.items, tai: sc.tai, dealerTai: this.dealerTai(), dealerSeat: this.dealer, pays,
@@ -619,7 +623,7 @@
     }
 
     finishDraw() {
-      this.players[0].coins += RULES.JOIN_BONUS;
+      for (const q of this.players) if (q.human) q.coins += RULES.JOIN_BONUS;
       const result = { type: 'draw', dealerSeat: this.dealer, streak: this.streak, stats: this.stats, pays: [] };
       this.streak++;
       this.io.event('roundEnd', result);

@@ -42,3 +42,10 @@ https://peacesu.github.io/casual-mj/
 - **firestore.rules**：貼到 Firebase 後台的 Firestore 規則（本人資料只有本人可讀寫；排行榜大家可看、只能寫自己）。
 - **manifest.webmanifest、sw.js、assets/icon-*.png**：讓手機與電腦可以「加到主畫面／安裝」，點圖示直接進遊戲。
 - 資料路徑：`players/<uid>`（基本資料、牌局數據、銀幣明細、任務、勳章）、`lb/<uid>`（排行榜摘要）。
+
+## v16：麻將館（多人連線）
+
+- 8 張牌桌，可開桌當桌長（設定高齡／一般、籌碼、賽制），或入座別人的桌；桌長隨時開局，空位補電腦。
+- 第一版由桌長的手機負責洗牌、發牌與判定（src/mp.js）；中途離開由電腦代打完本局、輸贏照算；真人之間用快捷語。
+- 需要 Google 登入；Firestore 規則請更新為最新的 firestore.rules。
+- 測試：網址加 `?mp=local&mpuid=u1`（另一分頁用 u2），用瀏覽器本機模擬雲端。
