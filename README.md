@@ -35,3 +35,10 @@ https://peacesu.github.io/casual-mj/
 
 對局規則架構參考開源專案 [chiisen/mahjang-game](https://github.com/chiisen/mahjang-game)（MIT License，Copyright (c) 2026 Eli），授權全文見 `LICENSE-mahjang-game.txt`。
 圖像素材（Logo、角色、大廳）為銀家 EnJoy 所有。
+
+## v15：真實登入、雲端紀錄、排行榜、加到桌面
+
+- **config.js**：填入 Firebase 網頁設定後，LINE／Google 會變成真實登入，玩家資料與排行榜存到 Firestore。留空時維持模擬登入、資料只存在瀏覽器。設定步驟見《銀家麻將_LINE與Google登入設定指南》。
+- **firestore.rules**：貼到 Firebase 後台的 Firestore 規則（本人資料只有本人可讀寫；排行榜大家可看、只能寫自己）。
+- **manifest.webmanifest、sw.js、assets/icon-*.png**：讓手機與電腦可以「加到主畫面／安裝」，點圖示直接進遊戲。
+- 資料路徑：`players/<uid>`（基本資料、牌局數據、銀幣明細、任務、勳章）、`lb/<uid>`（排行榜摘要）。

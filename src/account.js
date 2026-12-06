@@ -1,6 +1,9 @@
 // ============================================================
 // 銀家麻將 — 帳號與玩家資料（原型）
-// 雲端：claude.ai artifact 資料庫 players/<id>（玩家本人可讀寫，擁有者/編輯可檢視）
+// 雲端（擇一，依執行環境自動判斷）：
+//   1. Firebase（GitHub 版，config.js 填入設定後啟用）：Google／LINE 真實登入＋Firestore
+//   2. claude.ai artifact 資料庫（Claude 內預覽）
+// 資料路徑：players/<uid>（本人可讀寫）、lb/<uid>（排行榜，登入者可讀、本人可寫）
 // 備援：本機瀏覽器 localStorage
 // ============================================================
 (function () {
@@ -13,21 +16,54 @@
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const DAILY = 500;      // 每日基本遊戲銀幣
   const AID = 300;        // 銀幣快用完時，每天一次加碼
-  const MAX_HISTORY = 40;
+  const MAX_HISTORY = 200;   // 銀幣異動明細保留筆數
   const DAILY_LIMIT = 10;  // 每天最多 10 局
 
-  let db = null, uid = null, cloud = 'pending';   // pending | on | off | readonly
+  let db = null, uid = null, cloud = 'pending';   // pending | on | off | readonly | signedout
+  let backend = 'local';                            // local | claude | firebase
+  let fb = null, fbUser = null;
+  const CFG = window.YJ_CONFIG || {};
+  const fbOn = !!(CFG.firebase && CFG.firebase.apiKey);
+  const loadScript = src => new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = rej; document.head.appendChild(el); });
+  const FB_VER = '10.12.2';
+  async function initFirebase() {
+    for (const m of ['app', 'auth', 'firestore']) await loadScript(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-${m}-compat.js`);
+    fb = window.firebase; fb.initializeApp(CFG.firebase);
+    db = fb.firestore(); backend = 'firebase';
+    try { await fb.auth().getRedirectResult(); } catch (e) { console.warn('[登入]', e && e.code); }
+    await new Promise(r => { const off = fb.auth().onAuthStateChanged(u => { fbUser = u; off(); r(); }); });
+    if (fbUser) { uid = fbUser.uid; cloud = 'on'; } else cloud = 'signedout';
+  }
   const ready = (async () => {
     try {
+      if (fbOn) { await initFirebase(); return; }
       if (!window.claude || typeof window.claude.use !== 'function') { cloud = 'off'; return; }
       const timeout = new Promise(r => setTimeout(() => r([null, null]), 10000));
       const [d, u] = await Promise.race([Promise.all([window.claude.use('db'), window.claude.use('user')]), timeout]);
       if (!d || !u) { cloud = 'off'; return; }
       const id = await u.id();
       if (!id) { cloud = 'off'; return; }
-      db = d; uid = id; cloud = 'on';
-    } catch (e) { cloud = 'off'; }
+      db = d; uid = id; cloud = 'on'; backend = 'claude';
+    } catch (e) { console.warn('[雲端]', e); cloud = 'off'; }
   })();
+  const docRef = path => backend === 'firebase' ? db.doc(path) : db.doc(path);
+  const snapData = s => { if (!s) return null; const ex = typeof s.exists === 'function' ? s.exists() : s.exists; return ex ? JSON.parse(JSON.stringify(s.data())) : null; };
+
+  // 真實登入（僅 Firebase 版）：provider = 'google' | 'line'
+  const realLogin = provider => fbOn && cloud !== 'off' && (provider === 'google' || (provider === 'line' && !!CFG.lineProviderId));
+  async function signIn(provider) {
+    await ready;
+    if (!fb) throw Object.assign(new Error('雲端連線失敗'), { code: '雲端連線失敗，請檢查網路' });
+    const pv = provider === 'google' ? new fb.auth.GoogleAuthProvider() : new fb.auth.OAuthProvider(CFG.lineProviderId);
+    if (provider === 'line') { pv.addScope('openid'); pv.addScope('profile'); }
+    const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent) && !CFG.forcePopup;
+    if (mobile) { LS.set('pendingLogin', provider); await fb.auth().signInWithRedirect(pv); return null; }   // 手機：整頁跳轉，回來後自動完成
+    const r = await fb.auth().signInWithPopup(pv);
+    fbUser = r.user; uid = fbUser.uid; cloud = 'on';
+    return { uid, name: fbUser.displayName || '', photo: fbUser.photoURL || '' };
+  }
+  async function signOut() { try { if (fb) await fb.auth().signOut(); } catch (e) { } if (backend === 'firebase') { uid = null; cloud = 'signedout'; } }
+  function authUser() { return fbUser ? { uid: fbUser.uid, name: fbUser.displayName || '', provider: (fbUser.providerData[0] || {}).providerId || '' } : null; }
 
   const clean = s => String(s || '').replace(/[<>&"'`\\]/g, '').trim().slice(0, 8);
   function sanitize(p) {
@@ -47,15 +83,22 @@
     p.mission = p.mission && typeof p.mission === 'object' ? p.mission : { date: '', idx: -1, n: 0, done: false, swapped: false };
     p.arena = Object.assign({ stage: 0, clears: 0 }, p.arena || {});
     p.academy = Object.assign({ date: '', rewarded: {}, passed: {}, perfect: 0 }, p.academy || {});
+    // v15 遊戲歷程
+    p.stats = Object.assign({ playSec: 0, maxStreak: 0, byMode: {} }, p.stats);
+    p.monthly = p.monthly && typeof p.monthly === 'object' ? p.monthly : {};
+    p.yearly = p.yearly && typeof p.yearly === 'object' ? p.yearly : {};
+    p.days = p.days && typeof p.days === 'object' ? p.days : {};              // 每日：{ rounds, wins, sec }
+    p.missionsLog = Array.isArray(p.missionsLog) ? p.missionsLog.slice(0, 60) : [];
+    trimKeys(p.days, 60); trimKeys(p.monthly, 24);
     return p;
   }
 
+  function trimKeys(o, n) { const ks = Object.keys(o).sort(); while (ks.length > n) delete o[ks.shift()]; }
   async function loadCloud() {
     await ready;
     if (cloud !== 'on') return null;
     try {
-      const s = await db.doc('players/' + uid).get();
-      return s.exists ? JSON.parse(JSON.stringify(s.data())) : null;
+      return snapData(await docRef('players/' + uid).get());
     } catch (e) { return null; }
   }
 
@@ -69,19 +112,46 @@
   let chain = Promise.resolve();
   function save(p) {
     p.updatedAt = Date.now();
+    if (p.stats) p.stats.maxStreak = Math.max(p.stats.maxStreak || 0, p.winStreak || 0);
     LS.set('profile', p);
     if (cloud !== 'on') return;
     const body = JSON.parse(JSON.stringify(p));
-    chain = chain.then(() => db.doc('players/' + uid).set(body)).catch(e => {
-      if (e && e.code === 'invalid_argument') cloud = 'readonly';
+    const lb = p._lbDirty ? lbEntry(p) : null; delete p._lbDirty; delete body._lbDirty;
+    chain = chain.then(() => docRef('players/' + uid).set(body)).catch(e => {
+      console.warn('[雲端存檔]', e && (e.code || e.message));
+      if (e && (e.code === 'invalid_argument' || e.code === 'permission-denied')) cloud = 'readonly';
     });
+    if (lb) chain = chain.then(() => docRef('lb/' + uid).set(lb)).catch(e => console.warn('[排行榜]', e && (e.code || e.message)));
+  }
+
+  // ---------- 排行榜 ----------
+  const ym = () => today().slice(0, 7), yr = () => today().slice(0, 4);
+  function lbEntry(p) {
+    const m = p.monthly[ym()] || {}, y = p.yearly[yr()] || {};
+    return { nickname: p.nickname, avatar: p.avatar, playerId: p.playerId, ym: ym(), yr: yr(),
+      mRounds: m.rounds || 0, mWins: m.wins || 0, mNet: m.net || 0, yRounds: y.rounds || 0, yWins: y.wins || 0,
+      rounds: p.stats.rounds, wins: p.stats.wins, badges: Object.keys(p.badges).length, updatedAt: Date.now() };
+  }
+  async function leaderboard(p) {
+    await ready;
+    const mine = p ? Object.assign(lbEntry(p), { me: true }) : null;
+    let rows = [];
+    if (cloud === 'on') {
+      try {
+        const snap = await Promise.race([db.collection('lb').limit(500).get(), new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), 8000))]);
+        const docs = snap.docs || snap || [];
+        rows = docs.map(d => { const v = typeof d.data === 'function' ? d.data() : d; return Object.assign({}, v, { id: d.id }); }).filter(v => v && v.playerId);
+      } catch (e) { console.warn('[排行榜讀取]', e && (e.code || e.message)); }
+    }
+    if (mine) { rows = rows.filter(r => r.playerId !== mine.playerId); rows.push(mine); }
+    return { rows, online: cloud === 'on' && rows.length > 0 };
   }
 
   function newProfile({ provider, nickname, avatar, phoneMasked }) {
     return sanitize({
       phoneMasked: phoneMasked || '',
       playerId: 'EJ' + Math.random().toString(36).slice(2, 8).toUpperCase(),
-      nickname, avatar, provider, createdAt: Date.now(), coins: 0, lastDaily: '', lastAid: '',
+      nickname, avatar, provider, createdAt: Date.now(), coins: 0, lastDaily: '', lastAid: '', _lbDirty: true,
       stats: {}, history: [],
     });
   }
@@ -105,24 +175,33 @@
   }
 
   // kind: win | self | deal | paid | other | draw
-  function recordRound(p, { kind, delta, tai, coins }) {
+  function recordRound(p, { kind, delta, tai, coins, mode, sec }) {
     p.coins = coins;
     const d = today();
     if (p.daily.date !== d) p.daily = { date: d, rounds: 0 };
     p.daily.rounds++;
-    const s = p.stats;
-    s.rounds++; s.net += delta;
-    if (kind === 'win' || kind === 'self') { s.wins++; if (kind === 'self') s.selfDraws++; s.bestTai = Math.max(s.bestTai, tai || 0); }
+    const s = p.stats, won = kind === 'win' || kind === 'self';
+    sec = Math.max(0, Math.min(1800, Math.round(sec || 0)));
+    s.rounds++; s.net += delta; s.playSec += sec;
+    if (won) { s.wins++; if (kind === 'self') s.selfDraws++; s.bestTai = Math.max(s.bestTai, tai || 0); }
     if (kind === 'deal') s.deals++;
     if (kind === 'draw') s.draws++;
+    s.maxStreak = Math.max(s.maxStreak || 0, p.winStreak || 0);
+    const bm = s.byMode[mode || 'senior'] = s.byMode[mode || 'senior'] || { rounds: 0, wins: 0 };
+    bm.rounds++; if (won) bm.wins++;
+    const add = (o, k) => { const r = o[k] = o[k] || { rounds: 0, wins: 0, net: 0, sec: 0 }; r.rounds++; if (won) r.wins++; r.net += delta; r.sec += sec; };
+    add(p.monthly, ym()); add(p.yearly, yr()); add(p.days, d);
+    trimKeys(p.days, 60); trimKeys(p.monthly, 24);
+    p._lbDirty = true;
     push(p, { kind, delta, tai: tai || 0 });
   }
+  function logMission(p, text, prize) { p.missionsLog.unshift({ t: Date.now(), text, prize }); p.missionsLog.length = Math.min(p.missionsLog.length, 60); }
 
   // 勳章：第一次拿到回傳 true，並加 30 銀幣
   const BADGE_REWARD = 30;
   function award(p, id) {
     if (p.badges[id]) return false;
-    p.badges[id] = Date.now(); p.coins += BADGE_REWARD;
+    p.badges[id] = Date.now(); p.coins += BADGE_REWARD; p._lbDirty = true;
     push(p, { kind: 'badge', delta: BADGE_REWARD, badge: id });
     return true;
   }
@@ -159,7 +238,7 @@
   function roundsToday(p) { return p && p.daily && p.daily.date === today() ? p.daily.rounds : 0; }
 
   window.YJAccount = {
-    roundsToday, DAILY_LIMIT, grant, quizDone, grantMatch, award, canRedpack, grantRedpack, academyDone, BADGE_REWARD, ACADEMY_REWARD,
+    roundsToday, DAILY_LIMIT, grant, logMission, leaderboard, signIn, signOut, realLogin, authUser, firebaseOn: () => fbOn, backend: () => backend, MAX_HISTORY, quizDone, grantMatch, award, canRedpack, grantRedpack, academyDone, BADGE_REWARD, ACADEMY_REWARD,
     ready, find, save, newProfile, grantDaily, grantAid, recordRound, clean, today, DAILY, AID,
     status: () => cloud,
     session: { get: () => LS.get('session', false), set: v => LS.set('session', !!v) },

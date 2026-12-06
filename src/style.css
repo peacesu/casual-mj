@@ -593,3 +593,36 @@ body.compact.playing .actions .rec.main{flex:1.6 1 0}
 @media (prefers-reduced-motion:reduce){.hand .tile.incoming,.rv .tile.latest,.last-discard .tile{animation:none!important}}
 .ai-toggle{white-space:nowrap}
 body.compact.playing .last-discard{gap:8px}
+/* ===== v15 紀錄分頁、排行榜、加到桌面 ===== */
+.quick-row{display:flex;gap:8px;justify-content:center;width:100%;max-width:640px;margin:0 auto 10px;flex-wrap:wrap}
+.quick-row button{flex:1 1 0;min-width:96px;min-height:48px;border-radius:14px;background:#fffaf0;border:3px solid var(--gold);color:var(--brown);font-weight:800;font-size:.9em}
+.rec-tabs{display:flex;gap:4px;overflow-x:auto;margin:0 0 10px;padding-bottom:2px}
+.rec-tabs button{flex:1 0 auto;min-height:44px;padding:0 12px;border-radius:12px;background:#f1e6cf;color:#5a3d00;font-weight:800;border:2px solid transparent;font-size:.88em}
+.rec-tabs button.on{background:var(--gold);border-color:#b78a10;color:#3d2a00}
+.rec-body{min-height:220px}
+.day-bars{display:flex;gap:6px;align-items:flex-end;height:150px;margin:6px 0 10px;padding:0 4px}
+.day-bars .db{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:.7em;color:#6b5434}
+.day-bars .db i{display:block;width:70%;min-height:3px;background:linear-gradient(#f0c64a,#c9971c);border-radius:6px 6px 0 0}
+.day-bars .db b{color:#5a3d00;margin-top:2px}
+.coin-sum{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.coin-sum span{font-size:.78em;padding:2px 8px;border-radius:999px;background:#f6efe0;font-weight:700}
+.lb-kinds{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;margin-bottom:8px}
+.lb-kinds button{min-height:40px;padding:0 10px;border-radius:999px;background:#eef3ec;border:2px solid #cfe0c9;color:#24553a;font-weight:800;font-size:.82em}
+.lb-kinds button.on{background:#24774f;color:#fff;border-color:#24774f}
+.lb-note{text-align:center;font-size:.8em;color:#6b5434;margin:4px 0}
+.lb-list{list-style:none;margin:0;padding:0}
+.lb-list li{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:12px;margin:4px 0;background:#fffaf0;border:1px solid #efe1c2}
+.lb-list li.me{background:#fff2c2;border:2px solid var(--gold)}
+.lb-list .lb-rk{width:2em;text-align:center;font-weight:900;font-size:1.1em;color:#7a5a12}
+.lb-list .avatar{width:2.4em;height:2.4em}
+.lb-list .lb-nm{flex:1;font-weight:700;color:#3d2a00;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-list .lb-sc{color:#c62828}
+.lb-me{text-align:center;font-weight:700;color:#7a5a12}
+.inst-steps{text-align:left;font-size:1em;line-height:1.7;padding-left:1.6em;color:#3d2a00}
+.inst-steps li{margin:4px 0}
+.inst-warn{background:#fff3d6;border:2px solid #f0c64a;border-radius:12px;padding:8px 10px;font-size:.88em;text-align:center;color:#5a3d00}
+.inst-url{word-break:break-all;color:#1f5fa8}
+.inst-icon{display:flex;flex-direction:column;align-items:center;gap:4px;margin:6px 0;font-size:.8em;color:#5a3d00}
+.inst-icon img{width:64px;height:64px;border-radius:16px;box-shadow:0 3px 8px rgba(0,0,0,.2)}
+.rec-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}
+.rec-tabs button{padding:0 4px}

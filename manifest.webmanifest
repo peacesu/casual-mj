@@ -1,0 +1,17 @@
+{
+  "name": "銀家麻將｜台灣 16 張",
+  "short_name": "銀家麻將",
+  "description": "銀家 EnJoy 休閒電競平台：高齡友善的台灣 16 張麻將",
+  "lang": "zh-TW",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1f6b4b",
+  "theme_color": "#1f5b45",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

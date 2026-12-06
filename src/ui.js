@@ -545,6 +545,14 @@
     };
     if (!game.wall.length || (ui.mode === 'idle' && !game.roundNo)) {
       if (profile) { const dr = document.createElement('div'); dr.className = 'daily-row'; dr.innerHTML = dailyRowHTML(); el.appendChild(dr); bindDailyRow(dr); }
+      if (profile) {
+        const qr = document.createElement('div'); qr.className = 'quick-row';
+        qr.innerHTML = `<button data-q="rec">📒 我的紀錄</button><button data-q="lb">🏆 排行榜</button>${isStandalone() ? '' : '<button data-q="inst">📲 加到桌面</button>'}`;
+        qr.querySelector('[data-q="rec"]').addEventListener('click', () => showRecords('sum'));
+        qr.querySelector('[data-q="lb"]').addEventListener('click', () => showRecords('lb'));
+        const ib = qr.querySelector('[data-q="inst"]'); if (ib) ib.addEventListener('click', installApp);
+        el.appendChild(qr);
+      }
       const mw = document.createElement('div'); mw.className = 'mode-wrap';
       mw.innerHTML = modeHTML(); el.appendChild(mw); bindMode(mw, () => render());
       const mt = document.createElement('div'); mt.className = 'mode-wrap';
@@ -678,7 +686,7 @@
       let kind = 'draw';
       if (r.type === 'win') kind = r.seat === 0 ? (r.selfDraw ? 'self' : 'win') : (r.selfDraw ? 'paid' : (r.from === 0 ? 'deal' : 'other'));
       const myTai = r.type === 'win' && r.seat === 0 ? r.tai + (r.seat === r.dealerSeat ? r.dealerTai : 0) : 0;
-      Acc.recordRound(profile, { kind, delta: delta[0], tai: myTai, coins: P[0].coins });
+      Acc.recordRound(profile, { kind, delta: delta[0], tai: myTai, coins: P[0].coins, mode: settings.mode, sec: ui.roundStart ? (Date.now() - ui.roundStart) / 1000 : 0 });
       const nb = roundBadges(r, myTai).concat(ui.pendingBadges || []); ui.pendingBadges = [];
       const ms = missionProgress(r, { kind, myTai, iWon: r.type === 'win' && r.seat === 0 });
       if (ms) html += ms;
@@ -754,7 +762,7 @@
         <div class="acct-row"><img class="avatar" src="assets/av${AVATARS[0]}.webp" alt=""><div><b id="acct-nick"></b><br><small>玩家編號 ${profile ? profile.playerId : ''}｜${profile ? PROVIDER_TXT[profile.provider] || '' : ''} 登入${profile && profile.phoneMasked ? '（' + profile.phoneMasked + '）' : ''}</small></div></div>
         <div class="nick-edit"><input id="nick-input" maxlength="8" aria-label="修改暱稱"><button class="btn-pass" id="btn-nick">改暱稱</button></div>
         <p class="field-err" id="nick-err"></p>
-        <div class="row-btns" style="margin-top:4px"><button class="btn-pass" id="btn-records">📒 我的紀錄</button><button class="btn-pass" id="btn-logout"${running ? ' disabled' : ''}>登出</button></div>
+        <div class="row-btns" style="margin-top:4px"><button class="btn-pass" id="btn-records">📒 我的紀錄</button><button class="btn-pass" id="btn-install">📲 加到桌面</button><button class="btn-pass" id="btn-logout"${running ? ' disabled' : ''}>登出</button></div>
         ${running ? '<p class="label-sm" style="color:#777">打完這局才能登出</p>' : ''}
       </div>
       <div class="set-row col"><span>我的開場語（開局時自動說）</span>
@@ -812,9 +820,10 @@
     sh.querySelector('#btn-open').addEventListener('click', () => saveOpen(oi.value));
     sh.querySelector('#btn-open-try').addEventListener('click', () => { setMyVoice(); AU.speakAs('me', oi.value || DEFAULT_OPEN, settings.voice); });
     sh.querySelector('#btn-records').addEventListener('click', () => { $('ov-settings').classList.remove('show'); showRecords(); });
+    sh.querySelector('#btn-install').addEventListener('click', () => { $('ov-settings').classList.remove('show'); installApp(); });
     sh.querySelector('#btn-logout').addEventListener('click', () => {
       if (running) return;
-      Acc.session.set(false); profile = null; $('ov-settings').classList.remove('show'); showLogin();
+      Acc.session.set(false); Acc.signOut(); profile = null; $('ov-settings').classList.remove('show'); showLogin();
     });
     sh.querySelector('#btn-close-set').addEventListener('click', () => $('ov-settings').classList.remove('show'));
     sh.querySelector('#btn-tut').addEventListener('click', () => { $('ov-settings').classList.remove('show'); showTutorial(0); });
@@ -867,7 +876,7 @@
   function P0sync() { game.players[0].coins = profile.coins; render(); }
   function storageNote() {
     const st = Acc.status();
-    return st === 'on' ? '紀錄會存到雲端（換手機也找得回來）' : st === 'readonly' ? '目前沒有雲端寫入權限，紀錄先存在這台裝置' : '紀錄存在這台裝置的瀏覽器';
+    return st === 'on' ? '紀錄會存到雲端（換手機也找得回來）' : st === 'signedout' ? '手機號碼登入目前只存在這台裝置；用 LINE 或 Google 登入才會存到雲端' : st === 'readonly' ? '目前沒有雲端寫入權限，紀錄先存在這台裝置' : '紀錄存在這台裝置的瀏覽器';
   }
 
   function showLogin() {
@@ -884,6 +893,22 @@
     const s = $('scr-login');
     s.querySelectorAll('button').forEach(b => b.disabled = true);
     const st = s.querySelector('.login-status');
+    if (Acc.realLogin(provider)) {   // 真實 LINE／Google 登入（Firebase）
+      st.textContent = `正在開啟 ${PROVIDER_TXT[provider]} 登入…`;
+      say(`請在跳出的畫面登入${PROVIDER_TXT[provider]}`, true);
+      if (settings.bgm) AU.bgm.start();
+      try {
+        const au = await Acc.signIn(provider);
+        if (!au) return;   // 手機整頁跳轉，回來後在 bootAccount 繼續
+        await afterRealLogin(provider, au.name);
+      } catch (e) {
+        console.warn('[登入失敗]', e);
+        st.textContent = e && e.code === 'auth/popup-closed-by-user' ? '登入視窗被關掉了，再試一次' : `登入沒有成功（${(e && e.code) || '請稍後再試'}）`;
+        say('登入沒有成功，請再試一次', true);
+        s.querySelectorAll('button').forEach(b => b.disabled = false);
+      }
+      return;
+    }
     st.textContent = provider === 'phone' ? '驗證中…' : `正在連線 ${PROVIDER_TXT[provider]}…`;
     say(provider === 'phone' ? '驗證中' : `正在用${PROVIDER_TXT[provider]}登入`, true);
     if (settings.bgm) AU.bgm.start();
@@ -895,6 +920,15 @@
     else { s.classList.remove('show'); startCreate(provider); }
   }
 
+  async function afterRealLogin(provider, name) {
+    const s = $('scr-login');
+    s.querySelector('.login-status').textContent = '✅ 登入成功';
+    Acc.session.set(true);
+    const found = await Promise.race([Acc.find(), sleep(8000).then(() => null)]);
+    s.classList.remove('show');
+    if (found) { profile = found; profile.provider = provider; enterGame(true); }
+    else { startCreate(provider); if (name) draft.nickname = Acc.clean(name) || draft.nickname; renderCreate && renderCreate(); }
+  }
   const draft = { provider: 'line', avatar: '02m', nickname: '', step: 1 };
   function startCreate(provider) {
     Object.assign(draft, { provider, avatar: '02m', nickname: SAMPLE_NAME[provider], step: 1 });
@@ -968,28 +1002,96 @@
     if (!returning && !store.get('tut', false)) showTutorial(0);
   }
 
-  function showRecords() {
+  // ================= 我的紀錄（分頁）＋排行榜 =================
+  const REC_TABS = [['sum', '總覽'], ['play', '牌局'], ['coin', '銀幣'], ['task', '任務'], ['badge', '勳章'], ['lb', '🏆 排行']];
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const fmtT = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+  const fmtDur = sec => { sec = Math.round(sec || 0); const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60); return h ? `${h} 小時 ${m} 分` : `${m} 分鐘`; };
+  const pct = (a, b) => b ? Math.round(a * 100 / b) + '%' : '—';
+  let recTab = 'sum', lbKind = 'mWins';
+  function showRecords(tab) {
     if (!profile) return;
-    const s = profile.stats;
-    const fmt = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
-    const rows = profile.history.slice(0, 15).map(h => `<tr><td>${fmt(h.t)}</td><td>${KIND_TXT[h.kind] || ''}${h.tai ? `（${h.tai}台）` : ''}</td>
-      <td class="${h.delta > 0 ? 'plus' : h.delta < 0 ? 'minus' : ''}" style="text-align:right">${h.delta > 0 ? '+' : ''}${h.delta}</td><td style="text-align:right"><i class="coin"></i>${h.coinsAfter}</td></tr>`).join('');
+    if (tab) recTab = tab;
     const sh = $('result-sheet');
     sh.innerHTML = `<h2>📒 我的紀錄</h2>
-      <div class="rec-head"><img class="avatar lg" src="assets/av${AVATARS[0]}.webp" alt=""><div><b id="rec-nick"></b><br><small>玩家編號 ${profile.playerId}</small><br><i class="coin"></i> 目前銀幣 <b>${profile.coins}</b></div></div>
-      <div class="stat-grid">
-        <div><b>${s.rounds}</b>總局數</div><div><b>${s.wins}</b>胡牌</div><div><b>${s.selfDraws}</b>自摸</div>
-        <div><b>${s.deals}</b>放槍</div><div><b>${s.draws}</b>流局</div><div><b>${s.bestTai}</b>最高台數</div></div>
-      <h3 class="wall-title">🏅 我的勳章（${Object.keys(profile.badges).length}/${BADGES.length}）</h3>
-      <div class="badge-wall">${BADGES.map(b => medalHTML(b, !!profile.badges[b.id])).join('')}</div>
-      <p class="label-sm" style="color:#777">勳章之後會擺進你的銀家公寓，給來訪的牌友看。</p>
-      <p class="label-sm" style="color:#555">累計輸贏（不含每日銀幣）：<b class="${s.net >= 0 ? 'plus' : 'minus'}">${s.net >= 0 ? '+' : ''}${s.net}</b></p>
-      <table class="coins-table rec-table"><tr><th>時間</th><th>項目</th><th>銀幣</th><th>餘額</th></tr>${rows || '<tr><td colspan="4">還沒有紀錄，打一局吧！</td></tr>'}</table>
-      <p class="label-sm" style="color:#777">${storageNote()}，保留最近 40 筆。</p>
+      <div class="rec-tabs">${REC_TABS.map(([id, n]) => `<button data-rt="${id}" class="${recTab === id ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <div class="rec-body" id="rec-body"></div>
+      <p class="label-sm" style="color:#777;text-align:center">${storageNote()}</p>
       <div class="row-btns"><button class="btn-primary" id="rec-close">好了</button></div>`;
-    sh.querySelector('#rec-nick').textContent = profile.nickname;
+    sh.querySelectorAll('[data-rt]').forEach(b => b.addEventListener('click', () => { recTab = b.dataset.rt; tick(600, .04); showRecords(); }));
     sh.querySelector('#rec-close').addEventListener('click', () => $('ov-result').classList.remove('show'));
+    renderRecTab($('rec-body'));
     $('ov-result').classList.add('show');
+  }
+  function renderRecTab(el) {
+    const p = profile, s = p.stats;
+    if (recTab === 'sum') {
+      const m = p.monthly[Acc.today().slice(0, 7)] || { rounds: 0, wins: 0, net: 0, sec: 0 };
+      el.innerHTML = `<div class="rec-head"><img class="avatar lg" src="assets/av${AVATARS[0]}.webp" alt=""><div><b class="rec-nick"></b><br>
+          <small>玩家編號 ${esc(p.playerId)}｜${PROVIDER_TXT[p.provider] || ''} 登入</small><br>
+          <small>加入日期 ${new Date(p.createdAt || Date.now()).toLocaleDateString('zh-TW')}｜登入 ${p.loginDays || 0} 天</small><br>
+          <i class="coin"></i> 目前銀幣 <b>${p.coins}</b></div></div>
+        <div class="stat-grid">
+          <div><b>${s.rounds}</b>總局數</div><div><b>${pct(s.wins, s.rounds)}</b>勝率</div><div><b>${fmtDur(s.playSec)}</b>總遊戲時間</div>
+          <div><b>${m.rounds}</b>本月局數</div><div><b>${pct(m.wins, m.rounds)}</b>本月勝率</div><div><b class="${m.net >= 0 ? 'plus' : 'minus'}">${m.net >= 0 ? '+' : ''}${m.net}</b>本月輸贏</div></div>
+        <p class="label-sm" style="color:#555;text-align:center">勳章 ${Object.keys(p.badges).length}/${BADGES.length}｜完成任務 ${p.missionsLog.length} 次｜每日一題答對 ${p.quiz.right || 0} 題｜擂台全破 ${p.arena.clears || 0} 次</p>`;
+      el.querySelector('.rec-nick').textContent = p.nickname;
+    } else if (recTab === 'play') {
+      const bm = s.byMode || {}, se = bm.senior || { rounds: 0, wins: 0 }, ge = bm.general || { rounds: 0, wins: 0 };
+      const days = Object.keys(p.days).sort().slice(-7);
+      const maxR = Math.max(1, ...days.map(d => p.days[d].rounds));
+      el.innerHTML = `<div class="stat-grid">
+          <div><b>${s.rounds}</b>總局數</div><div><b>${s.wins}</b>胡牌</div><div><b>${s.selfDraws}</b>自摸</div>
+          <div><b>${s.deals}</b>放槍</div><div><b>${s.draws}</b>流局</div><div><b>${s.bestTai}</b>最高台數</div>
+          <div><b>${pct(s.wins, s.rounds)}</b>勝率</div><div><b>${pct(s.deals, s.rounds)}</b>放槍率</div><div><b>${s.maxStreak || 0}</b>最多連勝</div></div>
+        <table class="coins-table rec-table"><tr><th>模式</th><th>局數</th><th>胡牌</th><th>勝率</th></tr>
+          <tr><td>高齡模式</td><td>${se.rounds}</td><td>${se.wins}</td><td>${pct(se.wins, se.rounds)}</td></tr>
+          <tr><td>一般模式</td><td>${ge.rounds}</td><td>${ge.wins}</td><td>${pct(ge.wins, ge.rounds)}</td></tr></table>
+        <h3 class="wall-title">最近 7 天</h3>
+        ${days.length ? `<div class="day-bars">${days.map(d => { const v = p.days[d]; return `<div class="db"><i style="height:${Math.round(v.rounds / maxR * 100)}%"></i><b>${v.rounds}局</b><small>${d.slice(5).replace('-', '/')}</small><small>${fmtDur(v.sec)}</small></div>`; }).join('')}</div>` : '<p class="label-sm">還沒有牌局紀錄</p>'}
+        <p class="label-sm" style="color:#555">總遊戲時間 ${fmtDur(s.playSec)}｜累計輸贏（不含獎勵）<b class="${s.net >= 0 ? 'plus' : 'minus'}">${s.net >= 0 ? '+' : ''}${s.net}</b></p>`;
+    } else if (recTab === 'coin') {
+      const rows = p.history.slice(0, 60).map(h => `<tr><td>${fmtT(h.t)}</td><td>${KIND_TXT[h.kind] || ''}${h.tai ? `（${h.tai}台）` : ''}</td>
+        <td class="${h.delta > 0 ? 'plus' : h.delta < 0 ? 'minus' : ''}" style="text-align:right">${h.delta > 0 ? '+' : ''}${h.delta}</td><td style="text-align:right"><i class="coin"></i>${h.coinsAfter}</td></tr>`).join('');
+      const sum = {}; p.history.forEach(h => { if (h.delta) sum[h.kind] = (sum[h.kind] || 0) + h.delta; });
+      el.innerHTML = `<div class="coin-sum">${Object.entries(sum).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="${v >= 0 ? 'plus' : 'minus'}">${KIND_TXT[k] || k} ${v > 0 ? '+' : ''}${v}</span>`).join('')}</div>
+        <table class="coins-table rec-table"><tr><th>時間</th><th>項目</th><th>銀幣</th><th>餘額</th></tr>${rows || '<tr><td colspan="4">還沒有紀錄，打一局吧！</td></tr>'}</table>
+        <p class="label-sm" style="color:#777">顯示最近 60 筆，最多保留 ${Acc.MAX_HISTORY} 筆。</p>`;
+    } else if (recTab === 'task') {
+      const rows = p.missionsLog.slice(0, 40).map(m => `<tr><td>${fmtT(m.t)}</td><td class="task-txt"></td><td style="text-align:right" class="plus">+${m.prize || 0}</td></tr>`).join('');
+      el.innerHTML = `<div class="stat-grid"><div><b>${p.missionsLog.length}</b>完成次數</div><div><b>${p.quiz.right || 0}</b>每日一題答對</div><div><b>${(p.arena.stage || 0)}/4</b>擂台進度</div></div>
+        <table class="coins-table rec-table"><tr><th>時間</th><th>完成項目</th><th>獎勵</th></tr>${rows || '<tr><td colspan="3">還沒有完成的任務，去大廳看看今日任務吧！</td></tr>'}</table>`;
+      el.querySelectorAll('.task-txt').forEach((td, i) => { td.textContent = p.missionsLog[i].text; });
+    } else if (recTab === 'badge') {
+      const got = BADGES.filter(b => p.badges[b.id]).sort((a, b) => p.badges[b.id] - p.badges[a.id]);
+      el.innerHTML = `<h3 class="wall-title">🏅 我的勳章（${got.length}/${BADGES.length}）</h3>
+        <div class="badge-wall">${BADGES.map(b => medalHTML(b, !!p.badges[b.id])).join('')}</div>
+        <table class="coins-table rec-table"><tr><th>取得時間</th><th>勳章</th></tr>${got.map(b => `<tr><td>${typeof p.badges[b.id] === 'number' ? fmtT(p.badges[b.id]) : ''}</td><td>${b.name}｜${b.desc}</td></tr>`).join('') || '<tr><td colspan="2">還沒有勳章</td></tr>'}</table>
+        <p class="label-sm" style="color:#777">勳章之後會擺進你的銀家公寓，給來訪的牌友看。</p>`;
+    } else if (recTab === 'lb') renderLeaderboard(el);
+  }
+  const LB_KINDS = [
+    ['mWins', '本月胡牌', 10, r => r.ym === Acc.today().slice(0, 7) ? r.mWins : 0, v => `${v} 次`],
+    ['mNet', '本月贏銀幣', 10, r => r.ym === Acc.today().slice(0, 7) ? r.mNet : -1e9, v => `${v > 0 ? '+' : ''}${v}`],
+    ['yWins', '年度胡牌', 8, r => r.yr === Acc.today().slice(0, 4) ? r.yWins : 0, v => `${v} 次`],
+    ['rate', '總勝率', 10, r => r.rounds >= 20 ? r.wins / r.rounds : -1, v => v < 0 ? '—' : Math.round(v * 100) + '%'],
+    ['badges', '勳章數', 10, r => r.badges || 0, v => `${v} 枚`],
+  ];
+  async function renderLeaderboard(el) {
+    el.innerHTML = `<div class="lb-kinds">${LB_KINDS.map(([id, n]) => `<button data-lk="${id}" class="${lbKind === id ? 'on' : ''}">${n}</button>`).join('')}</div><div id="lb-list"><p class="label-sm" style="text-align:center">讀取排行榜中…</p></div>`;
+    el.querySelectorAll('[data-lk]').forEach(b => b.addEventListener('click', () => { lbKind = b.dataset.lk; renderLeaderboard(el); }));
+    const { rows, online } = await Acc.leaderboard(profile);
+    const K = LB_KINDS.find(k => k[0] === lbKind), [, name, top, score, show] = K;
+    const ranked = rows.map(r => Object.assign({}, r, { sc: score(r) })).filter(r => r.sc > (lbKind === 'mNet' ? -1e9 : 0) || r.me).sort((a, b) => b.sc - a.sc);
+    const myIdx = ranked.findIndex(r => r.me);
+    const list = ranked.slice(0, top);
+    const box = $('lb-list'); if (!box) return;
+    const medal = i => i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1);
+    box.innerHTML = `<p class="lb-note">${name}｜前 ${top} 名${lbKind === 'rate' ? '（打滿 20 局才列入）' : ''}${lbKind.startsWith('m') ? '｜每月 1 日重新計算' : lbKind === 'yWins' ? '｜每年 1 月 1 日重新計算' : ''}</p>
+      <ol class="lb-list">${list.map((r, i) => `<li class="${r.me ? 'me' : ''}"><span class="lb-rk">${medal(i)}</span><img class="avatar" src="assets/av${/^\d\d[mf]$/.test(r.avatar) ? r.avatar : '02m'}.webp" alt=""><span class="lb-nm" data-i="${i}"></span><b class="lb-sc">${r.me && r.sc < 0 && lbKind === 'rate' ? '未滿 20 局' : show(r.sc)}</b></li>`).join('')}</ol>
+      ${myIdx >= top ? `<p class="lb-me">你目前第 ${myIdx + 1} 名（${show(ranked[myIdx].sc)}），再加油！</p>` : ''}
+      <p class="label-sm" style="color:#777;text-align:center">${online ? '即時排行：所有用雲端登入的玩家一起排名' : '目前沒有連上雲端排行榜，只顯示你自己的成績；用 LINE 或 Google 登入後就能和大家比'}</p>`;
+    box.querySelectorAll('.lb-nm').forEach(sp => { const r = list[+sp.dataset.i]; sp.textContent = (r.nickname || '銀家玩家') + (r.me ? '（我）' : ''); });
   }
   const pad2 = n => String(n).padStart(2, '0');
 
@@ -1003,6 +1105,16 @@
     $('otp-ok').addEventListener('click', verifyCode);
     $('otp-resend').addEventListener('click', sendCode);
     $('otp-back').addEventListener('click', () => showLoginPane('phone'));
+    if (Acc.firebaseOn()) {   // GitHub 版：以 Firebase 登入狀態為準（含手機整頁跳轉回來）
+      await Promise.race([Acc.ready, sleep(10000)]);
+      const au = Acc.authUser();
+      if (au) { await afterRealLogin(/line/.test(au.provider) ? 'line' : 'google', au.name); return; }
+      if (Acc.session.get() && Acc.status() !== 'on') {
+        const lp = await Acc.find();
+        if (lp && lp.provider === 'phone') { profile = lp; enterGame(true); return; }
+      }
+      showLogin(); return;
+    }
     if (Acc.session.get()) {
       const found = await Promise.race([Acc.find(), sleep(6000).then(() => null)]);
       if (found) { profile = found; enterGame(true); return; }
@@ -1010,6 +1122,40 @@
     showLogin();
   }
 
+
+  // ---------- 加到桌面（PWA）----------
+  let deferredInstall = null;
+  const isStandalone = () => { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } };
+  const SITE_URL = 'https://peacesu.github.io/casual-mj/';
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
+  window.addEventListener('appinstalled', () => { deferredInstall = null; toast('📲 已加到桌面！'); say('已經加到桌面了，下次點圖示就能直接玩'); render(); });
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => { });
+  async function installApp() {
+    if (deferredInstall) {
+      try { deferredInstall.prompt(); const r = await deferredInstall.userChoice; if (r && r.outcome === 'accepted') say('好的，加到桌面囉'); } catch (e) { }
+      deferredInstall = null; render(); return;
+    }
+    showInstallHelp();
+  }
+  function showInstallHelp() {
+    const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/i.test(ua), android = /Android/i.test(ua);
+    const inApp = /Line\/|FBAN|FBAV|Instagram/i.test(ua), offSite = !/github\.io$/.test(location.hostname);
+    const steps = ios ? ['用 <b>Safari</b> 開啟銀家麻將', '點下方的「分享」按鈕 <span class="ic-share">⬆</span>', '往下找到「<b>加入主畫面</b>」', '按右上角「新增」，桌面就會出現銀家麻將圖示']
+      : android ? ['用 <b>Chrome</b> 開啟銀家麻將', '點右上角「⋮」選單', '選「<b>加到主畫面</b>」或「安裝應用程式」', '按「新增」，桌面就會出現銀家麻將圖示']
+      : ['用 <b>Chrome</b> 或 <b>Edge</b> 開啟銀家麻將', '點網址列右邊的「安裝」圖示 ⊕（或選單裡的「安裝銀家麻將」）', '按「安裝」，桌面和開始選單就會有銀家麻將'];
+    const sh = $('result-sheet');
+    sh.innerHTML = `<h2>📲 把銀家麻將加到桌面</h2>
+      <p class="label-sm" style="text-align:center">加到桌面後，點圖示就能直接進遊戲，不用再找網址。</p>
+      ${inApp || offSite ? `<div class="inst-warn">${inApp ? '你現在是在 LINE 等 App 裡面開的網頁，' : '這裡是預覽版，'}請先用${ios ? ' Safari' : ' Chrome'} 開啟正式網址：<br><b class="inst-url">${SITE_URL}</b><br><button class="btn-pass" id="inst-copy">複製網址</button></div>` : ''}
+      <ol class="inst-steps">${steps.map(t => `<li>${t}</li>`).join('')}</ol>
+      <div class="inst-icon"><img src="assets/icon-192.png" alt=""><span>銀家麻將</span></div>
+      <div class="row-btns"><button class="btn-primary" id="inst-ok">知道了</button></div>`;
+    const cp = sh.querySelector('#inst-copy');
+    if (cp) cp.addEventListener('click', async () => { try { await navigator.clipboard.writeText(SITE_URL); toast('網址已複製'); } catch (e) { toast('請長按網址複製'); } });
+    sh.querySelector('#inst-ok').addEventListener('click', () => $('ov-result').classList.remove('show'));
+    $('ov-result').classList.add('show');
+    say(ios ? '請用Safari，點分享，再點加入主畫面' : '請點右上角選單，選加到主畫面');
+  }
 
   // ---------- 遊戲模式 ----------
   function modeHTML() {
@@ -1072,7 +1218,7 @@
       <div class="row-btns"><button class="btn-pass" id="ex-logout">登出</button><button class="btn-primary" id="ex-back">回到牌桌</button></div>`;
     card.querySelector('#exit-title').textContent = `${profile ? profile.nickname : ''}，今天辛苦了！`;
     card.querySelector('#ex-back').addEventListener('click', () => { sc.classList.remove('show'); if (settings.bgm) AU.bgm.start(); render(); });
-    card.querySelector('#ex-logout').addEventListener('click', () => { Acc.session.set(false); profile = null; showLogin(); });
+    card.querySelector('#ex-logout').addEventListener('click', () => { Acc.session.set(false); Acc.signOut(); profile = null; showLogin(); });
     sc.classList.add('show');
     say('今天辛苦了，期待下次再一起玩');
   }
@@ -1333,6 +1479,7 @@
     let reward = 0; const nb = [];
     if (profile) {
       reward = Acc.academyDone(profile, L.id, c, L.n, L.pass);
+      if (reward) Acc.logMission(profile, `麻將學堂「${L.name}」過關`, reward);
       if (LESSONS.every(l => profile.academy.passed[l.id])) tryAward('student', nb);
       if (c === L.n) tryAward('perfect', nb);
       P0sync(); Acc.save(profile);
@@ -1379,6 +1526,7 @@
     const lv = quiz.lesson.daily, Q = QUIZ_LV[lv], ok = quiz.correct > 0;
     const nb = [];
     const got = Acc.quizDone(profile, ok, Q.prize, lv);
+    if (ok) Acc.logMission(profile, `每日一題（${Q.name}）答對`, got);
     if (ok && profile.quiz.right >= 7) tryAward('quiz7', nb);
     const up = ok && profile.quiz.streak % 3 === 0 && lv < 3;
     P0sync(); Acc.save(profile);
@@ -1425,7 +1573,7 @@
     if (!M0.hit(r, c)) return '';
     m.n++;
     if (m.n >= M0.need) {
-      m.done = true; Acc.grant(profile, MISSION_PRIZE, 'mission');
+      m.done = true; Acc.grant(profile, MISSION_PRIZE, 'mission'); Acc.logMission(profile, '今日任務：' + M0.text, MISSION_PRIZE);
       setTimeout(() => say('恭喜完成今日任務！'), 1800);
       return `<p class="mission-note done">🎯 完成今日任務「${M0.text}」 <i class="coin"></i>+${MISSION_PRIZE} 銀幣</p>`;
     }
@@ -1461,7 +1609,7 @@
     const A = ARENA[i], pass = rank <= 2;
     let extra = '';
     if (profile && pass) {
-      Acc.grant(profile, A.prize, 'arena');
+      Acc.grant(profile, A.prize, 'arena'); Acc.logMission(profile, `節慶擂台第 ${i + 1} 關 ${A.name} 過關`, A.prize);
       profile.arena.stage = i + 1 >= ARENA.length ? 0 : i + 1;
       if (i + 1 >= ARENA.length) { profile.arena.clears++; const nb = []; tryAward('arena', nb); if (nb.length) extra = badgeGainHTML(nb); }
       P0sync(); Acc.save(profile);
@@ -1511,6 +1659,7 @@
       if (ui.match.arena != null) { const A = ARENA[ui.match.arena]; toast(`🏮 第 ${ui.match.arena + 1} 關：${A.name}`); say(`節慶擂台第${ui.match.arena + 1}關，${A.name}，${A.fest}。前兩名晉級！`); }
     }
     game.opts.difficulty = ui.match && ui.match.arena != null ? ARENA[ui.match.arena].diff : settings.difficulty;
+    ui.roundStart = Date.now();
     if (settings.bgm) AU.bgm.start();
     running = true;
     if (profile) {
@@ -1558,6 +1707,6 @@
   setMsg('');
   bootAccount();
 
-  window.__yinjia = { game, ui, settings, openDaily, declareTing, MISSIONS, ARENA, AU, npcTalk, celebrate, showStage, maybeRedpack, openAcademy, getProfile: () => profile };
+  window.__yinjia = { game, ui, settings, showRecords, installApp, Acc, openDaily, declareTing, MISSIONS, ARENA, AU, npcTalk, celebrate, showStage, maybeRedpack, openAcademy, getProfile: () => profile };
   window.__yinjiaSetRounds = n => { if (profile) { profile.daily = { date: Acc.today(), rounds: n }; render(); } };   // 方便測試
 })();

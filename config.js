@@ -1,0 +1,19 @@
+// ============================================================
+// 銀家麻將 — 雲端與登入設定（GitHub 版）
+// 依《LINE 與 Google 登入設定指南》建立 Firebase 專案後，把設定貼到下面。
+// 這些值是公開的網頁設定（不是密碼），可以放在 GitHub。
+// LINE 的 Channel secret 只填在 Firebase 後台，絕對不要放進這個檔案。
+// 留空（firebase: null）時：登入為模擬，資料只存在玩家自己的瀏覽器。
+// ============================================================
+window.YJ_CONFIG = {
+  firebase: null,
+  // 範例：
+  // firebase: {
+  //   apiKey: "AIza...",
+  //   authDomain: "yinjia-mj.firebaseapp.com",
+  //   projectId: "yinjia-mj",
+  //   appId: "1:1234567890:web:abcdef"
+  // },
+  lineProviderId: '',      // Firebase 後台建立的 LINE 供應商 ID，例如 'oidc.line'；留空則 LINE 按鈕維持模擬
+  forcePopup: false        // true：手機也用彈出視窗登入（預設手機用整頁跳轉，較穩定）
+};
