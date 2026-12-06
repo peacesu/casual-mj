@@ -6,7 +6,12 @@
 // 留空（firebase: null）時：登入為模擬，資料只存在玩家自己的瀏覽器。
 // ============================================================
 window.YJ_CONFIG = {
-  firebase: null,
+  firebase: {
+    apiKey: "AIzaSyDV6NfD3lRgLIluQb3bv3AS9fubScKH-t4",
+    authDomain: "enjoy-casual.firebaseapp.com",
+    projectId: "enjoy-casual",
+    appId: "1:1086529650925:web:bdbc7d120f0127f5704ce4"
+  },
   // 範例：
   // firebase: {
   //   apiKey: "AIza...",
