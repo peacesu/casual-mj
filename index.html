@@ -12,7 +12,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="銀家麻將">
+<meta name="apple-mobile-web-app-title" content="休閒電競">
+<meta name="application-name" content="休閒電競">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script src="config.js"></script>
 <style>:root{
@@ -4562,15 +4563,15 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
   function showInstallHelp() {
     const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/i.test(ua), android = /Android/i.test(ua);
     const inApp = /Line\/|FBAN|FBAV|Instagram/i.test(ua), offSite = !/github\.io$/.test(location.hostname);
-    const steps = ios ? ['用 <b>Safari</b> 開啟銀家麻將', '點下方的「分享」按鈕 <span class="ic-share">⬆</span>', '往下找到「<b>加入主畫面</b>」', '按右上角「新增」，桌面就會出現銀家麻將圖示']
-      : android ? ['用 <b>Chrome</b> 開啟銀家麻將', '點右上角「⋮」選單', '選「<b>加到主畫面</b>」或「安裝應用程式」', '按「新增」，桌面就會出現銀家麻將圖示']
-      : ['用 <b>Chrome</b> 或 <b>Edge</b> 開啟銀家麻將', '點網址列右邊的「安裝」圖示 ⊕（或選單裡的「安裝銀家麻將」）', '按「安裝」，桌面和開始選單就會有銀家麻將'];
+    const steps = ios ? ['用 <b>Safari</b> 開啟這個網站', '點下方的「分享」按鈕 <span class="ic-share">⬆</span>', '往下找到「<b>加入主畫面</b>」', '按右上角「新增」，桌面就會出現「休閒電競」圖示']
+      : android ? ['用 <b>Chrome</b> 開啟這個網站', '點右上角「⋮」選單', '選「<b>加到主畫面</b>」或「安裝應用程式」', '按「新增」，桌面就會出現「休閒電競」圖示']
+      : ['用 <b>Chrome</b> 或 <b>Edge</b> 開啟這個網站', '點網址列右邊的「安裝」圖示 ⊕（或選單裡的「安裝休閒電競」）', '按「安裝」，桌面和開始選單就會有「休閒電競」'];
     const sh = $('result-sheet');
-    sh.innerHTML = `<h2>📲 把銀家麻將加到桌面</h2>
+    sh.innerHTML = `<h2>📲 把休閒電競加到桌面</h2>
       <p class="label-sm" style="text-align:center">加到桌面後，點圖示就能直接進遊戲，不用再找網址。</p>
       ${inApp || offSite ? `<div class="inst-warn">${inApp ? '你現在是在 LINE 等 App 裡面開的網頁，' : '這裡是預覽版，'}請先用${ios ? ' Safari' : ' Chrome'} 開啟正式網址：<br><b class="inst-url">${SITE_URL}</b><br><button class="btn-pass" id="inst-copy">複製網址</button></div>` : ''}
       <ol class="inst-steps">${steps.map(t => `<li>${t}</li>`).join('')}</ol>
-      <div class="inst-icon"><img src="assets/icon-192.png" alt=""><span>銀家 EnJoy</span></div>
+      <div class="inst-icon"><img src="assets/icon-192.png" alt=""><span>休閒電競</span></div>
       <div class="row-btns"><button class="btn-primary" id="inst-ok">知道了</button></div>`;
     const cp = sh.querySelector('#inst-copy');
     if (cp) cp.addEventListener('click', async () => { try { await navigator.clipboard.writeText(SITE_URL); toast('網址已複製'); } catch (e) { toast('請長按網址複製'); } });
