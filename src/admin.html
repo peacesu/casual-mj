@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>銀家 EnJoy 管理後台</title>
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <script src="config.js"></script>
 <style>
 :root{--bg:#f6f3ee;--card:#fff;--ink:#2a2118;--ink2:#6b5d4f;--line:#e7dfd3;--brand:#b5762a;--brand2:#fff3df;
@@ -97,7 +98,7 @@ table.mini td.n{text-align:right;font-variant-numeric:tabular-nums}
 <body>
 <div id="v-login" class="login">
   <div class="card">
-    <h2>銀家 EnJoy 管理後台</h2>
+    <img src="assets/logo-full.webp" alt="銀家 EnJoy" style="width:min(80%,300px)"><h2>管理後台</h2>
     <p class="sub">請用管理員的 Google 帳號登入</p>
     <p><button class="btn pri" id="b-google">用 Google 登入</button></p>
     <p><button class="btn" id="b-demo">先看示範資料</button></p>
@@ -106,7 +107,7 @@ table.mini td.n{text-align:right;font-variant-numeric:tabular-nums}
 </div>
 
 <div id="v-app" class="hide">
-  <header><h1>銀家 EnJoy 管理後台 <span class="demo-tag hide" id="demo-tag">示範資料</span></h1><span class="who" id="who"></span><button id="b-out">登出</button></header>
+  <header><img src="assets/logo-mark.webp" alt="" style="height:30px;border-radius:22%"><h1>銀家 EnJoy 管理後台 <span class="demo-tag hide" id="demo-tag">示範資料</span></h1><span class="who" id="who"></span><button id="b-out">登出</button></header>
   <nav id="nav">
     <button data-v="dash" class="on">📊 總覽</button><button data-v="acct">👥 帳號</button><button data-v="rp">🙋 客服<span class="nbadge hide" id="rp-n"></span></button><button data-v="ret">📈 留存</button><button data-v="tbl">🀄 牌桌</button><button data-v="cfg">🎯 活動任務</button>
     <button data-v="notice">📢 公告維護</button><button data-v="log">📝 操作紀錄</button><button data-v="exp">⬇️ 匯出</button>

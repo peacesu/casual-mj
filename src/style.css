@@ -224,8 +224,8 @@ img.avatar.lg{width:5em;height:5em;margin:0 auto}
 @media (max-width:640px){ .brand{font-size:.8em} .brand .house{font-size:1.1em} }
 .body-img{border-radius:16px;background:#fbf3e6;box-shadow:0 0 0 3px #fff,0 6px 12px rgba(0,0,0,.3);filter:none}
 body{background-position:center 40%}
-.logo-mark{height:2.3em;width:auto;display:block}
-.logo-full{display:block;width:min(46%,200px);margin:0 auto 6px}
+.logo-mark{height:2.3em;width:auto;display:block;border-radius:22%}
+.logo-full{display:block;width:min(82%,320px);margin:0 auto 6px}
 @media (max-width:640px){ .logo-mark{height:2em} }
 @media (max-width:420px){ .brand > span{display:none} }
 
@@ -234,7 +234,7 @@ body{background-position:center 40%}
   background:linear-gradient(180deg,rgba(255,248,232,.55),rgba(255,248,232,.25)),#cfe6c9 url(assets/lobby.webp) center 40%/cover}
 .screen.show{display:flex}
 .login-card{background:var(--panel);color:var(--brown);border:3px solid #e8c77a;border-radius:26px;width:min(460px,100%);padding:22px 20px;text-align:center;box-shadow:0 12px 40px rgba(70,45,15,.35);margin:auto}
-.login-logo{width:min(56%,220px);display:block;margin:0 auto 4px}
+.login-logo{width:min(86%,340px);display:block;margin:0 auto 4px}
 .login-card h1{margin:4px 0 0;font-size:1.6em;letter-spacing:2px}
 .login-sub{margin:4px 0 18px;color:var(--brown-soft)}
 .btn-line,.btn-google{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:66px;font-size:1.15em;border-radius:999px;margin:10px 0}
@@ -822,3 +822,5 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
 .ob-card{color:#3d2a17}
 .ob-card .label-sm{color:#7a5f3f}
 .create-preview img.comp,.body-img.comp,.exit-body.comp{background:#fbf3e6;object-fit:contain;padding:6px 10px}
+.pz-logo{height:1.6em;width:auto;border-radius:22%;vertical-align:middle;margin-right:5px}
+@media (max-width:480px){.pz-brand{font-size:0!important;flex:none!important}.pz-logo{height:32px;margin:0}}

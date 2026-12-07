@@ -1,0 +1,32 @@
+{
+  "name": "銀家 EnJoy｜熟齡休閒電競平台",
+  "short_name": "銀家 EnJoy",
+  "description": "銀家 EnJoy 熟齡休閒電競與健康促進平台：一起玩 才是贏家",
+  "lang": "zh-TW",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1d36",
+  "theme_color": "#0b1d36",
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

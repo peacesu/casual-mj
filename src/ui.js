@@ -1287,7 +1287,7 @@
       <p class="label-sm" style="text-align:center">加到桌面後，點圖示就能直接進遊戲，不用再找網址。</p>
       ${inApp || offSite ? `<div class="inst-warn">${inApp ? '你現在是在 LINE 等 App 裡面開的網頁，' : '這裡是預覽版，'}請先用${ios ? ' Safari' : ' Chrome'} 開啟正式網址：<br><b class="inst-url">${SITE_URL}</b><br><button class="btn-pass" id="inst-copy">複製網址</button></div>` : ''}
       <ol class="inst-steps">${steps.map(t => `<li>${t}</li>`).join('')}</ol>
-      <div class="inst-icon"><img src="assets/icon-192.png" alt=""><span>銀家麻將</span></div>
+      <div class="inst-icon"><img src="assets/icon-192.png" alt=""><span>銀家 EnJoy</span></div>
       <div class="row-btns"><button class="btn-primary" id="inst-ok">知道了</button></div>`;
     const cp = sh.querySelector('#inst-copy');
     if (cp) cp.addEventListener('click', async () => { try { await navigator.clipboard.writeText(SITE_URL); toast('網址已複製'); } catch (e) { toast('請長按網址複製'); } });
@@ -1350,7 +1350,7 @@
     AU.bgm.stop();
     const sc = $('scr-exit');
     const card = sc.querySelector('.login-card');
-    card.innerHTML = `<img class="login-logo" src="assets/logo-full.webp" alt="銀家 EnJoy" style="width:min(36%,140px)">
+    card.innerHTML = `<img class="login-logo" src="assets/logo-full.webp" alt="銀家 EnJoy" style="width:min(72%,280px)">
       <img class="exit-body${myFig ? ' comp' : ''}" src="${myBody()}" alt="">
       <h2 id="exit-title"></h2>
       <p>今天打了 <b>${Acc.roundsToday(profile)}</b> 局，目前銀幣 <i class="coin"></i><b>${profile ? profile.coins : 0}</b></p>
@@ -1798,7 +1798,7 @@
     const s = mkScreen('scr-plaza', 'plaza-screen');
     ['scr-mjhome', 'scr-hall'].forEach(id => { const e = $(id); if (e) e.classList.remove('show'); });
     const p = profile;
-    s.innerHTML = `<div class="pz-top"><b class="pz-brand">銀家 EnJoy</b>
+    s.innerHTML = `<div class="pz-top"><b class="pz-brand"><img class="pz-logo" src="assets/logo-mark.webp" alt="">銀家 EnJoy</b>
         <button class="pz-chip" id="pz-me"><img src="assets/av${settings.avatar}.webp" alt=""><span class="pz-nm"></span></button>
         <span class="pz-coins"><i class="coin"></i>${p.coins}</span>
         ${isStandalone() ? '' : '<button class="pz-btn" id="pz-inst" aria-label="加到桌面">📲</button>'}<button class="pz-btn" id="pz-help" aria-label="客服回報">🙋</button><button class="pz-btn" id="pz-set" aria-label="設定">⚙</button></div>
