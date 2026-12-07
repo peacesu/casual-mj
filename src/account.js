@@ -48,7 +48,25 @@
     db = fb.firestore(); backend = 'firebase';
     try { await fb.auth().getRedirectResult(); } catch (e) { console.warn('[登入]', e && e.code); }
     await new Promise(r => { const off = fb.auth().onAuthStateChanged(u => { fbUser = u; off(); r(); }); });
+    if (CFG.liffId && CFG.lineProviderId) await initLiff();
     if (fbUser) { uid = fbUser.uid; cloud = 'on'; } else cloud = 'signedout';
+  }
+  // LIFF：在 LINE 裡開遊戲時，直接拿 LINE 的身分憑證登入 Firebase，不用輸入帳號密碼
+  let liffOk = false;
+  async function initLiff() {
+    try {
+      await loadScript('https://static.line-scdn.net/liff/edge/2/sdk.js');
+      await window.liff.init({ liffId: CFG.liffId });
+      liffOk = true;
+      if (!fbUser && window.liff.isLoggedIn()) await liffSignIn();
+    } catch (e) { console.warn('[LIFF]', e && (e.code || e.message)); }
+  }
+  async function liffSignIn() {
+    const idToken = window.liff.getIDToken();
+    if (!idToken) return false;
+    const cred = new fb.auth.OAuthProvider(CFG.lineProviderId).credential({ idToken });
+    const r = await fb.auth().signInWithCredential(cred);
+    fbUser = r.user; return true;
   }
   const ready = (async () => {
     try {
@@ -70,6 +88,17 @@
   async function signIn(provider) {
     await ready;
     if (!fb) throw Object.assign(new Error('雲端連線失敗'), { code: '雲端連線失敗，請檢查網路' });
+    if (provider === 'line' && liffOk) {
+      const L = window.liff;
+      if (L.isInClient() || L.isLoggedIn()) {
+        if (!L.isLoggedIn()) { L.login(); return null; }
+        try { if (await liffSignIn()) { uid = fbUser.uid; cloud = 'on'; return { uid, name: fbUser.displayName || '', photo: fbUser.photoURL || '' }; } }
+        catch (e) { console.warn('[LIFF 登入]', e && e.code); }
+      } else if (CFG.liffOpenInLine !== false) {
+        location.href = 'https://liff.line.me/' + CFG.liffId;   // 一般瀏覽器：跳到 LINE App 裡開遊戲，一鍵登入
+        return null;
+      }
+    }
     const pv = provider === 'google' ? new fb.auth.GoogleAuthProvider() : new fb.auth.OAuthProvider(CFG.lineProviderId);
     if (provider === 'line') {
       pv.addScope('openid'); pv.addScope('profile');
