@@ -227,6 +227,13 @@
     drawFor(p, silent = false) {
       while (true) {
         if (this.wall.length <= this.reserve()) return null;
+        // 新手教學：玩家第 N 次摸牌時，從牌牆裡換一張他要的牌上來（保證自摸）
+        if (p.human && !silent && this.lucky && ++this.humanDraws >= this.lucky) {
+          const w = waits(p.hand, p.melds.length);
+          for (let i = this.wall.length - 1; i >= this.reserve(); i--) {
+            if (w.includes(this.wall[i])) { const j = this.wall.length - 1; [this.wall[i], this.wall[j]] = [this.wall[j], this.wall[i]]; this.lucky = 0; break; }
+          }
+        }
         const k = this.wall.pop();
         if (T.isFlower(k)) {
           p.flowers.push(k);
@@ -235,6 +242,22 @@
         }
         p.hand.push(k);
         return k;
+      }
+    }
+
+    rigHand(p, target) {
+      const need = counts(target), have = counts(p.hand);
+      const surplus = []; for (const k of p.hand) { if (have[k] > need[k]) { surplus.push(k); have[k]--; } }
+      const take = []; for (let k = 0; k < 34; k++) for (let i = counts(p.hand)[k]; i < need[k]; i++) take.push(k);
+      for (const k of take) {
+        const s = surplus.pop(); if (s == null) break;
+        let i = this.wall.lastIndexOf(k);
+        if (i >= 0) this.wall[i] = s;
+        else {
+          const o = this.players.find(q => q !== p && q.hand.includes(k)); if (!o) { surplus.push(s); continue; }
+          o.hand[o.hand.indexOf(k)] = s;
+        }
+        p.hand[p.hand.indexOf(s)] = k;
       }
     }
 
@@ -273,6 +296,9 @@
 
       for (let r = 0; r < 16; r++) for (let i = 0; i < 4; i++) this.drawFor(this.players[(this.dealer + i) % 4], true);
       let last = this.drawFor(this.players[this.dealer], true);
+      // 新手教學：把玩家的手牌換成指定的聽牌牌型
+      this.lucky = 0; this.humanDraws = 0;
+      if (this.opts.rig) { this.rigHand(this.players[0], this.opts.rig.hand); this.lucky = this.opts.rig.luckyAt || 2; }
       for (const p of this.players) sortHand(p.hand);
       this.io.event('dealt', {});
 
@@ -427,7 +453,7 @@
 
     // ---------- AI ----------
     aiTurn(p, { drawn, canWin, kongs }) {
-      if (canWin) return { type: 'win' };
+      if (canWin && !(this.opts.noNpcWin && !p.human)) return { type: 'win' };
       if (kongs.length) {
         // 槓了之後若仍不破壞聽牌就槓
         const kg = kongs[0];
@@ -455,7 +481,7 @@
     aiClaim(p, k, fromSeat, o) {
       const easy = this.opts.difficulty === 'easy';
       const fromHuman = this.players[fromSeat].human;
-      if (o.win) {
+      if (o.win && !this.opts.noNpcWin) {
         if (!(easy && fromHuman)) return { type: 'win' };
       }
       const valuableHonor = T.isDragon(k) || (T.isWind(k) && (k - 27 === this.seatWind(p.seat) || k === 27));

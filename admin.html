@@ -485,7 +485,7 @@ function playerEdit(p) {
 function playerKick(p) {
   const seats = TB.flatMap(t => [0, 1, 2, 3].filter(i => t.seats && t.seats[i] && t.seats[i].uid === p._id).map(i => ({ t, i })));
   modal(`<h3>踢出遊戲：${esc(p.nickname)}</h3>
-    <p>適用玩家卡在牌桌或畫面當住時。玩家的手機會顯示提示，並自動重新整理回到銀家小鎮。</p>
+    <p>適用玩家卡在牌桌或畫面當住時。玩家的手機會顯示提示，並自動重新整理回到銀家樂活小鎮。</p>
     ${seats.length ? `<p class="note">這位玩家目前坐在：${seats.map(x => `${esc(x.t.name || x.t._id)}桌 ${x.i + 1} 號位`).join('、')}，會一併移出座位。</p>` : '<p class="sub">目前不在任何牌桌座位上。</p>'}
     <div class="row" style="justify-content:flex-end"><button class="btn" data-close>取消</button><button class="btn pri" id="k-ok">確定踢出</button></div>`, (box, close) => {
     box.querySelector('#k-ok').onclick = async () => {
@@ -644,7 +644,7 @@ function renderRetention() {
 
 // =================== v21 活動與任務設定 ===================
 const WK_POOL = [['win5', 1, '胡牌 5 次'], ['self2', 1, '自摸 2 次'], ['rounds10', 1, '打滿 10 局'], ['win8', 2, '胡牌 8 次'], ['self4', 2, '自摸 4 次'], ['menqing2', 2, '門清胡牌 2 次'], ['pong1', 2, '胡一次碰碰胡'], ['hun1', 2, '胡一次混一色'],
-  ['dragon2', 2, '胡牌時有中發白刻子 2 次'], ['nodeal5', 2, '連續 5 局不放槍'], ['mp3', 2, '在麻將館和真人打 3 局'], ['qing1', 3, '胡一次清一色'], ['tai5', 3, '胡一把 5 台以上'], ['win12', 3, '胡牌 12 次']];
+  ['dragon2', 2, '胡牌時有中發白刻子 2 次'], ['nodeal5', 2, '連續 5 局不放槍'], ['mp3', 2, '在茶館大廳和真人打 3 局'], ['qing1', 3, '胡一次清一色'], ['tai5', 3, '胡一把 5 台以上'], ['win12', 3, '胡牌 12 次']];
 const LV = ['', '易', '中', '難'];
 function isoWeek(d = new Date()) {
   const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day);

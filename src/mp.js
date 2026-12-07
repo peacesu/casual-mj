@@ -1,4 +1,4 @@
-/* 銀家麻將 — 多人連線「麻將館」（開桌／入座／桌長手機當主機）
+/* 麻將茶館 — 多人連線「麻將館」（開桌／入座／桌長手機當主機）
    資料（Firestore）：
      tables/<1..8>                桌況：桌長、模式、籌碼、賽制、狀態、四個座位（map 0..3）
      tables/<n>/game/state        公開牌局（JSON 字串）：各家打出的牌、吃碰、輪到誰、最近事件、結果
@@ -126,13 +126,13 @@
     return s;
   }
   function openHall() {
-    if (!available()) { H.toast('請先用 Google 登入，才能和真人一起打'); H.say('要先用Google登入，才能進麻將館'); return; }
+    if (!available()) { H.toast('請先用 LINE 或 Google 登入，才能和真人一起打'); H.say('要先用LINE或Google登入，才能進茶館大廳'); return; }
     if (!P()) return;
     ensureNet();
     hallScreen().classList.add('show');
     if (!unsubTables) unsubTables = net.onCol('tables', rows => { tables = {}; rows.forEach(r => { tables[r.id] = r; }); onTables(); });
     renderHall();
-    H.say('歡迎來到麻將館，可以開桌，也可以坐到別人的桌');
+    H.say('歡迎來到茶館大廳，可以開桌，也可以坐到別人的桌');
   }
   function closeHall() {
     if (S.seatTable && !S.inGame) leaveSeat();
@@ -164,7 +164,7 @@
       list.push(tableCard(i, t, st));
     }
     const fl = H.flags();
-    s.innerHTML = `<div class="hall-top"><button class="icon-btn" id="hall-back">← 麻將首頁</button><h2>🀄 麻將館</h2><span class="hall-coins"><i class="coin"></i>${p.coins}</span></div>
+    s.innerHTML = `<div class="hall-top"><button class="icon-btn" id="hall-back">← 麻將茶館</button><h2>🀄 茶館大廳</h2><span class="hall-coins"><i class="coin"></i>${p.coins}</span></div>
       <div class="hall-toggles"><button id="hf-ai" class="${fl.assist ? 'on' : ''}">🤖 AI 輔助 <b>${fl.assist ? '開' : '關'}</b></button><button id="hf-auto" class="${fl.auto ? 'on' : ''}">🙋 代打 <b>${fl.auto ? '開' : '關'}</b></button></div>
       <p class="hall-sub">在線 ${online} 人｜開桌當桌長，或坐到別人的桌；空位開局時由電腦補上</p>
       ${myT ? myTableBox(myT) : `<div class="hall-actions"><button class="btn-primary btn-big" id="hall-open">＋ 開桌</button><button class="btn-pass" id="hall-quick">⚡ 快速入座</button></div>`}
@@ -683,7 +683,7 @@
       const rows = st.players.map((p, ts) => [ts, p.name, st.match.total[ts]]).sort((a, b) => b[2] - a[2]).map(([ts, n, v], i) => `<tr class="${ts === S.seat ? 'me-row' : ''}"><td>${i + 1}</td><td>${esc(ts === S.seat ? '我' : n)}</td><td class="${v >= 0 ? 'plus' : 'minus'}">${v >= 0 ? '+' : ''}${v}</td></tr>`).join('');
       box = `<div class="match-box"><div class="mb-title">🀄 一圈 4 局｜第 ${st.match.n}/4 局${st.match.n >= 4 ? '（本圈結束）' : ''}</div><table class="coins-table">${rows}</table></div>`;
     }
-    return `${box}<div class="row-btns end-btns"><button class="btn-pass" id="mp-leave">離座回麻將館</button>${amHost ? `<button class="btn-primary" id="mp-next">${st.match && st.match.n < 4 ? `下一局（第 ${st.match.n + 1}/4 局）` : '再來一局'}</button>` : '<button class="btn-primary" id="mp-wait">繼續，等桌長開局</button>'}</div>`;
+    return `${box}<div class="row-btns end-btns"><button class="btn-pass" id="mp-leave">離座回茶館大廳</button>${amHost ? `<button class="btn-primary" id="mp-next">${st.match && st.match.n < 4 ? `下一局（第 ${st.match.n + 1}/4 局）` : '再來一局'}</button>` : '<button class="btn-primary" id="mp-wait">繼續，等桌長開局</button>'}</div>`;
   }
   function bindResult(sh) {
     const close = () => document.getElementById('ov-result').classList.remove('show');

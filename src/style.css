@@ -850,3 +850,29 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
 .av-pick.reco small{font-size:13px;font-weight:700;color:#5b4128;margin-top:2px}
 .rc-more{flex-wrap:wrap}.rc-more button{flex:1 1 30%;font-size:15px}
 .av-pick.reco small{display:block!important}.rc-more{display:grid!important;grid-template-columns:repeat(3,1fr);gap:6px}.rc-more button{min-width:0;padding:0 4px;font-size:14px}
+
+/* v32 新手引導 */
+.ov-guide{position:fixed;inset:0;z-index:950;display:none;background:rgba(0,0,0,.35)}
+.ov-guide.show{display:block}
+.ov-guide.spotting{background:none;pointer-events:none}
+.ov-guide .gd-card{pointer-events:auto}
+.gd-card{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(94vw,620px);display:flex;gap:10px;align-items:flex-end;background:#fffaf0;border:3px solid #c9a24a;border-radius:18px;padding:10px 14px 12px 6px;box-shadow:0 8px 28px rgba(0,0,0,.35);color:#3d2a17}
+.gd-card.top{bottom:auto;top:12px}
+.gd-fig{width:96px;height:auto;flex:none;margin-top:-50px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.3))}
+.gd-body{flex:1;min-width:0}
+.gd-name{display:inline-block;background:#c62828;color:#fff;border-radius:10px;padding:1px 10px;font-size:calc(var(--fs,18px)*.9)}
+.gd-text{font-size:calc(var(--fs,18px)*1.1);line-height:1.55;margin:6px 0 10px}
+.gd-btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.gd-btns button{min-height:48px;padding:0 16px;font-size:calc(var(--fs,18px)*1)}
+.gd-skip{background:none;border:0;color:#8a7356;text-decoration:underline;margin-left:auto}
+.nb-spot{z-index:5;outline:4px solid #ffd54f;outline-offset:3px;border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);animation:nbglow 1.2s ease-in-out infinite}
+@keyframes nbglow{50%{outline-color:#ff8f00}}
+@media (prefers-reduced-motion:reduce){.nb-spot{animation:none}}
+.nb-box{background:#f1f8e9;border:2px solid #9ccc65;border-radius:14px;padding:8px 10px;margin:6px 0 12px}
+.nb-title{font-weight:800;color:#33691e;margin-bottom:4px}
+.nb-day summary{cursor:pointer;padding:6px 2px;font-weight:700}
+.nb-day.locked summary{color:#9e9e9e}
+.nb-task{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 4px;border-top:1px dashed #c5e1a5}
+.nb-task.got{color:#7a7a7a}
+.nb-task span{flex:1;min-width:0}
+.nb-task .nb-claim{min-height:44px;padding:0 14px;width:auto !important;flex:none;margin:0}
