@@ -761,3 +761,42 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
 .mh-top h2{font-size:1.25em;white-space:nowrap}
 @media (max-width:440px){.pz-top{gap:5px;padding:6px}.pz-brand{font-size:.85em}.pz-chip{max-width:30vw}.pz-chip img{width:28px;height:28px}.pz-btn{width:34px;height:34px;font-size:.95em}.pz-coins{padding:3px 7px;font-size:.9em}.mh-top .icon-btn{font-size:.85em;padding:0 10px}}
 .pz-btn,.pz-coins{flex:none}.pz-chip{min-width:0;flex:0 1 auto}.pz-brand{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+
+/* ===== v19 Avatar 造型工作室 ===== */
+.av-ways{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0}
+.av-way{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;border-radius:16px;border:3px solid #eadcbf;background:#fff;font-size:24px;min-height:0}
+.av-way b{font-size:17px;color:var(--brown)}.av-way small{font-size:12px;color:#8a6d4a;font-weight:500}
+.av-way:active{transform:scale(.97)}
+.av-busy{grid-column:1/-1;text-align:center;padding:14px;font-weight:700;color:var(--brown);background:#fff8e6;border-radius:14px}
+.av-busy small{font-weight:500;color:#6b5236}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid #f1d58a;border-top-color:var(--sun-dark);border-radius:50%;animation:spin 1s linear infinite;vertical-align:-3px;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.av-or{margin:8px 0 0;font-size:14px;color:#8a6d4a;text-align:center}
+.st-note{background:#eef8ea;border:2px solid #bfe0b0;border-radius:12px;padding:8px 10px;font-size:15px;margin:4px 0 8px;line-height:1.5}
+.st-top{display:flex;gap:10px;align-items:stretch}
+.st-fig{flex:0 0 42%;text-align:center;background:#fbf3e6;border-radius:16px;padding:6px}
+.st-fig img{height:min(28vh,210px);max-width:100%;object-fit:contain}
+.st-fig small{display:block;font-size:12px;color:#8a6d4a}
+.st-side{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
+.st-gender{display:flex;gap:6px}
+.st-gender button{flex:1;min-height:44px;border-radius:12px;border:3px solid #eadcbf;background:#fff;font-size:16px;font-weight:700}
+.st-gender button.on,.st-tabs button.on{background:#fff6d1;border-color:var(--sun-dark)}
+.st-chips{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.st-chip{aspect-ratio:1;min-height:0;padding:2px;border-radius:12px;border:2px solid #eadcbf;background:#fffaf0;display:flex;align-items:center;justify-content:center;font-size:12px;color:#a08560}
+.st-chip img{width:100%;height:100%;object-fit:contain;border-radius:10px}
+.st-chip.on{border-color:var(--sun-dark);box-shadow:0 0 0 2px rgba(255,210,63,.6)}
+.st-photo{min-height:40px;border-radius:12px;border:2px dashed #d8b97c;background:#fff;font-size:14px;font-weight:700;color:var(--brown)}
+.st-tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 0 6px;scrollbar-width:none}
+.st-tabs::-webkit-scrollbar{display:none}
+.st-tabs button{flex:none;min-height:42px;padding:0 14px;border-radius:21px;border:3px solid #eadcbf;background:#fff;font-size:16px;font-weight:700;white-space:nowrap}
+.st-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.st-grid.four{grid-template-columns:repeat(4,1fr)}
+.st-opt{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border-radius:14px;border:3px solid #eadcbf;background:#fff;min-height:0}
+.st-opt img{width:100%;max-width:92px;aspect-ratio:1;object-fit:contain;border-radius:10px}
+.st-opt small{font-size:13px;line-height:1.25;color:#5b4128;font-weight:600}
+.st-opt.on{border-color:var(--sun-dark);background:#fff6d1;box-shadow:0 0 0 3px rgba(255,210,63,.5)}
+.st-none{display:flex;align-items:center;justify-content:center;width:100%;max-width:92px;aspect-ratio:1;font-size:40px;color:#c9b08a}
+.st-hint{font-size:13px;color:#8a6d4a;margin:8px 0 2px;line-height:1.5}
+@media (min-width:700px){.st-grid{grid-template-columns:repeat(6,1fr)}.st-grid.four{grid-template-columns:repeat(8,1fr)}}
+.st-gender button{white-space:nowrap;font-size:15px;padding:0 4px}
+.av-g{align-items:center;margin:4px 0}.av-g span{font-weight:700;color:var(--brown);flex:none;padding:0 4px}

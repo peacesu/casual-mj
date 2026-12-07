@@ -940,9 +940,10 @@
     if (found) { profile = found; profile.provider = provider; enterGame(true); }
     else { startCreate(provider); if (name) draft.nickname = Acc.clean(name) || draft.nickname; renderCreate && renderCreate(); }
   }
-  const draft = { provider: 'line', avatar: '02m', nickname: '', step: 1 };
+  const AV = window.YJAvatar;
+  const draft = { provider: 'line', avatar: '02m', nickname: '', step: 1, look: AV.lookOf('02m'), studio: false, tab: 'face', note: '' };
   function startCreate(provider) {
-    Object.assign(draft, { provider, avatar: '02m', nickname: SAMPLE_NAME[provider], step: 1 });
+    Object.assign(draft, { provider, avatar: '02m', nickname: SAMPLE_NAME[provider], step: 1, look: AV.lookOf('02m'), studio: false, tab: 'face', note: '', edit: false });
     $('scr-create').classList.add('show');
     renderCreate();
     say('歡迎！先選一個喜歡的造型');
@@ -952,9 +953,18 @@
     const box = $('create-card');
     const dots = [1, 2, 3].map(n => `<span class="${n === draft.step ? 'on' : n < draft.step ? 'done' : ''}">${n}</span>`).join('');
     let html = `<div class="steps">${dots}</div>`;
+    if (draft.studio) { renderStudio(box); return; }
     if (draft.step === 1) {
-      html += `<h2>① 選一個喜歡的造型</h2>
-        <div class="create-preview"><img src="assets/body${draft.avatar}.webp" alt=""><p>${CHARS[draft.avatar]}</p></div>
+      html += `<h2>① 建立你的造型</h2>
+        <div class="create-preview"><img src="assets/body${draft.avatar}.webp" alt=""><p>${draft.look && draft.look.custom ? '我的搭配' : CHARS[draft.avatar]}</p></div>
+        <div class="st-gender av-g"><span>我是</span><button data-g="m" class="${draft.look.g === 'm' ? 'on' : ''}">👨 男生</button><button data-g="f" class="${draft.look.g === 'f' ? 'on' : ''}">👩 女生</button></div>
+        <div class="av-ways">
+          <button class="av-way" id="c-cam">📷<b>拍照</b><small>自動做造型</small></button>
+          <button class="av-way" id="c-up">🖼️<b>上傳照片</b><small>自動做造型</small></button>
+          <button class="av-way" id="c-diy">🎨<b>自己搭配</b><small>一件件挑</small></button>
+        </div>
+        <input type="file" accept="image/*" capture="user" id="c-cam-in" hidden><input type="file" accept="image/*" id="c-up-in" hidden>
+        <p class="av-or">或直接挑一款現成造型</p>
         <div class="av-pick big">${Object.keys(CHARS).map(id => `<button class="${draft.avatar === id ? 'on' : ''}" data-av="${id}" aria-label="${CHARS[id]}"><img src="assets/av${id}.webp" alt=""></button>`).join('')}</div>
         <div class="row-btns"><button class="btn-primary btn-big" id="c-next">下一步 ▶</button></div>`;
     } else if (draft.step === 2) {
@@ -972,7 +982,12 @@
         <div class="row-btns"><button class="btn-pass" id="c-prev">◀ 修改</button><button class="btn-primary btn-big" id="c-done">就是我了！</button></div>`;
     }
     box.innerHTML = html;
-    box.querySelectorAll('[data-av]').forEach(b => b.addEventListener('click', () => { draft.avatar = b.dataset.av; tick(700, .04); renderCreate(); }));
+    box.querySelectorAll('[data-av]').forEach(b => b.addEventListener('click', () => { draft.avatar = b.dataset.av; draft.look = AV.lookOf(draft.avatar); tick(700, .04); renderCreate(); }));
+    if (draft.step === 1) bindPhoto(box);
+    box.querySelectorAll('.av-g [data-g]').forEach(b => b.addEventListener('click', () => {
+      if (draft.look.g === b.dataset.g) return;
+      draft.avatar = (b.dataset.g === 'f' ? '01f' : '01m'); draft.look = AV.lookOf(draft.avatar); tick(700, .04); renderCreate();
+    }));
     const nick = box.querySelector('#c-nick');
     if (nick) {
       nick.value = draft.nickname;
@@ -992,12 +1007,13 @@
       $('scr-create').classList.remove('show');
       if (draft.edit && profile) {   // 我的造型：更新造型與暱稱
         draft.edit = false;
-        profile.avatar = draft.avatar; profile.nickname = draft.nickname; profile._lbDirty = true; Acc.save(profile);
+        profile.avatar = draft.avatar; profile.look = draft.look; profile.nickname = draft.nickname; profile._lbDirty = true; Acc.save(profile);
         settings.avatar = draft.avatar; store.set('settings', settings);
         NAMES[0] = profile.nickname; game.players[0].name = profile.nickname; $('me-name').textContent = profile.nickname;
         assignAvatars(); applySettings(); toast('造型更新好了！'); showPlaza(); return;
       }
       profile = Acc.newProfile({ provider: draft.provider, nickname: draft.nickname, avatar: draft.avatar, phoneMasked: phoneDraft.masked });
+      profile.look = draft.look; Acc.save(profile);
       enterGame(false);
     });
   }
@@ -1716,9 +1732,81 @@
     requestAnimationFrame(() => { const sc = $('pz-scroll'), st = $('pz-stage'); if (sc && st) sc.scrollLeft = Math.max(0, st.offsetWidth * (sc.clientWidth < 700 ? 0.46 : 0.42) - sc.clientWidth / 2); });
   }
   function editLook() {
-    Object.assign(draft, { provider: profile.provider, avatar: profile.avatar, nickname: profile.nickname, step: 1, edit: true });
+    const look = profile.look && profile.look.g ? Object.assign({}, profile.look) : AV.lookOf(profile.avatar);
+    Object.assign(draft, { provider: profile.provider, avatar: profile.avatar, nickname: profile.nickname, step: 3, edit: true, look, studio: true, tab: 'face', note: '' });
     $('scr-create').classList.add('show'); renderCreate();
     say('換個造型吧');
+  }
+
+  // ---------- Avatar 造型工作室 ----------
+  function bindPhoto(box) {
+    const run = async file => {
+      if (!file) return;
+      const g = draft.look.g;
+      box.querySelector('.av-ways').innerHTML = '<div class="av-busy"><span class="spin"></span>正在看你的照片…<br><small>🔒 照片只在這支手機上分析，不會上傳、也不會保存</small></div>';
+      try {
+        const r = await AV.analyze(file, g);
+        const look = Object.assign({}, draft.look, { custom: true });
+        ['face', 'hair', 'color', 'head', 'deco'].forEach(k => { look[k] = r[k]; });
+        if (r.top) look.top = r.top;
+        draft.look = look; draft.avatar = AV.match(look).id;
+        const parts = [AV.name('face', g, look.face), AV.name('hair', g, look.hair), AV.name('color', g, look.color)];
+        if (look.head) parts.push(AV.name('head', g, look.head)); if (look.deco) parts.push(AV.name('deco', g, look.deco));
+        draft.note = `📷 依照片幫你選了：${parts.join('、')}${r.rough ? '（照片不夠清楚，結果僅供參考）' : ''}。不像的地方可以自己改。`;
+        draft.studio = true; draft.tab = 'face'; tick(880, .05); renderCreate();
+        say('照片分析好了，看看像不像');
+      } catch (e) {
+        toast(e.message || '分析失敗，請換一張照片'); renderCreate();
+      }
+    };
+    [['c-cam', 'c-cam-in'], ['c-up', 'c-up-in']].forEach(([b, i]) => {
+      const btn = box.querySelector('#' + b), inp = box.querySelector('#' + i); if (!btn) return;
+      btn.addEventListener('click', () => { AV.preload(); inp.click(); });
+      inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; inp.value = ''; run(f); });
+    });
+    const diy = box.querySelector('#c-diy');
+    if (diy) diy.addEventListener('click', () => { draft.studio = true; draft.tab = 'face'; draft.note = ''; renderCreate(); });
+  }
+
+  function renderStudio(box) {
+    const L = draft.look, g = L.g, m = AV.match(L, draft.last); draft.avatar = m.id;
+    const cat = AV.CATS.find(c => c.k === draft.tab) || AV.CATS[0];
+    const optional = { head: '不戴', deco: '不要', prop: '不帶' };
+    const opts = [];
+    if (optional[cat.k]) opts.push(`<button class="st-opt ${!L[cat.k] ? 'on' : ''}" data-v="0"><span class="st-none">∅</span><small>${optional[cat.k]}</small></button>`);
+    for (let n = 1; n <= AV.count(cat.k); n++) opts.push(`<button class="st-opt ${L[cat.k] === n ? 'on' : ''}" data-v="${n}"><img src="${AV.icon(cat.k, g, n)}" alt=""><small>${AV.name(cat.k, g, n)}</small></button>`);
+    const chosen = AV.CATS.map(c => L[c.k] ? `<button class="st-chip ${c.k === cat.k ? 'on' : ''}" data-tab="${c.k}" title="${c.t}"><img src="${AV.icon(c.k, g, L[c.k])}" alt="${c.t}"></button>` : `<button class="st-chip empty ${c.k === cat.k ? 'on' : ''}" data-tab="${c.k}">${c.t.slice(0, 2)}</button>`).join('');
+    box.innerHTML = `<h2>🎨 我的造型</h2>
+      ${draft.note ? `<p class="st-note">${draft.note}</p>` : ''}
+      <div class="st-top">
+        <div class="st-fig"><img src="assets/body${m.id}.webp" alt="造型預覽"><small>對應造型：${CHARS[m.id]}</small></div>
+        <div class="st-side">
+          <div class="st-gender"><button data-g="m" class="${g === 'm' ? 'on' : ''}">👨 男生</button><button data-g="f" class="${g === 'f' ? 'on' : ''}">👩 女生</button></div>
+          <div class="st-chips">${chosen}</div>
+          <button class="st-photo" id="st-photo">📷 用照片重新分析</button>
+        </div>
+      </div>
+      <div class="st-tabs">${AV.CATS.map(c => `<button data-tab="${c.k}" class="${c.k === cat.k ? 'on' : ''}">${c.t}</button>`).join('')}</div>
+      <div class="st-grid ${cat.k === 'color' ? 'four' : ''}">${opts.join('')}</div>
+      <p class="st-hint">💡 人物圖會換成最接近你搭配的造型；之後推出分層美術，就能完全照你的選擇呈現。</p>
+      <div class="row-btns"><button class="btn-pass" id="st-back">◀ ${draft.edit ? '取消' : '返回'}</button><button class="btn-primary btn-big" id="st-done">完成搭配 ▶</button></div>`;
+    box.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { draft.tab = b.dataset.tab; renderStudio(box); }));
+    box.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', () => { if (L.g === b.dataset.g) return; L.g = b.dataset.g; L.custom = true; tick(700, .04); renderStudio(box); }));
+    box.querySelectorAll('.st-opt').forEach(b => b.addEventListener('click', () => {
+      L[cat.k] = +b.dataset.v; L.custom = true; draft.last = cat.k; draft.note = ''; tick(760, .04);
+      const before = m.id; renderStudio(box);
+      if (AV.match(L, draft.last).id !== before) say('人物換成更像你的造型了');
+    }));
+    box.querySelector('#st-photo').addEventListener('click', () => { draft.studio = false; draft.step = 1; renderCreate(); const c = $('create-card').querySelector('#c-cam-in'); AV.preload(); c && c.click(); });
+    box.querySelector('#st-back').addEventListener('click', () => {
+      if (draft.edit) { draft.edit = false; draft.studio = false; $('scr-create').classList.remove('show'); showPlaza(); return; }
+      draft.studio = false; renderCreate();
+    });
+    box.querySelector('#st-done').addEventListener('click', () => {
+      draft.studio = false; draft.avatar = AV.match(L, draft.last).id;
+      if (draft.edit) { draft.step = 3; renderCreate(); say('這樣搭配好看'); return; }
+      draft.step = 2; renderCreate(); say('幫自己取個暱稱');
+    });
   }
   // ---------- 麻將首頁 ----------
   function openMahjong() {

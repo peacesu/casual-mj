@@ -777,6 +777,45 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
 .mh-top h2{font-size:1.25em;white-space:nowrap}
 @media (max-width:440px){.pz-top{gap:5px;padding:6px}.pz-brand{font-size:.85em}.pz-chip{max-width:30vw}.pz-chip img{width:28px;height:28px}.pz-btn{width:34px;height:34px;font-size:.95em}.pz-coins{padding:3px 7px;font-size:.9em}.mh-top .icon-btn{font-size:.85em;padding:0 10px}}
 .pz-btn,.pz-coins{flex:none}.pz-chip{min-width:0;flex:0 1 auto}.pz-brand{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+
+/* ===== v19 Avatar 造型工作室 ===== */
+.av-ways{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0}
+.av-way{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;border-radius:16px;border:3px solid #eadcbf;background:#fff;font-size:24px;min-height:0}
+.av-way b{font-size:17px;color:var(--brown)}.av-way small{font-size:12px;color:#8a6d4a;font-weight:500}
+.av-way:active{transform:scale(.97)}
+.av-busy{grid-column:1/-1;text-align:center;padding:14px;font-weight:700;color:var(--brown);background:#fff8e6;border-radius:14px}
+.av-busy small{font-weight:500;color:#6b5236}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid #f1d58a;border-top-color:var(--sun-dark);border-radius:50%;animation:spin 1s linear infinite;vertical-align:-3px;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.av-or{margin:8px 0 0;font-size:14px;color:#8a6d4a;text-align:center}
+.st-note{background:#eef8ea;border:2px solid #bfe0b0;border-radius:12px;padding:8px 10px;font-size:15px;margin:4px 0 8px;line-height:1.5}
+.st-top{display:flex;gap:10px;align-items:stretch}
+.st-fig{flex:0 0 42%;text-align:center;background:#fbf3e6;border-radius:16px;padding:6px}
+.st-fig img{height:min(28vh,210px);max-width:100%;object-fit:contain}
+.st-fig small{display:block;font-size:12px;color:#8a6d4a}
+.st-side{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
+.st-gender{display:flex;gap:6px}
+.st-gender button{flex:1;min-height:44px;border-radius:12px;border:3px solid #eadcbf;background:#fff;font-size:16px;font-weight:700}
+.st-gender button.on,.st-tabs button.on{background:#fff6d1;border-color:var(--sun-dark)}
+.st-chips{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.st-chip{aspect-ratio:1;min-height:0;padding:2px;border-radius:12px;border:2px solid #eadcbf;background:#fffaf0;display:flex;align-items:center;justify-content:center;font-size:12px;color:#a08560}
+.st-chip img{width:100%;height:100%;object-fit:contain;border-radius:10px}
+.st-chip.on{border-color:var(--sun-dark);box-shadow:0 0 0 2px rgba(255,210,63,.6)}
+.st-photo{min-height:40px;border-radius:12px;border:2px dashed #d8b97c;background:#fff;font-size:14px;font-weight:700;color:var(--brown)}
+.st-tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 0 6px;scrollbar-width:none}
+.st-tabs::-webkit-scrollbar{display:none}
+.st-tabs button{flex:none;min-height:42px;padding:0 14px;border-radius:21px;border:3px solid #eadcbf;background:#fff;font-size:16px;font-weight:700;white-space:nowrap}
+.st-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.st-grid.four{grid-template-columns:repeat(4,1fr)}
+.st-opt{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border-radius:14px;border:3px solid #eadcbf;background:#fff;min-height:0}
+.st-opt img{width:100%;max-width:92px;aspect-ratio:1;object-fit:contain;border-radius:10px}
+.st-opt small{font-size:13px;line-height:1.25;color:#5b4128;font-weight:600}
+.st-opt.on{border-color:var(--sun-dark);background:#fff6d1;box-shadow:0 0 0 3px rgba(255,210,63,.5)}
+.st-none{display:flex;align-items:center;justify-content:center;width:100%;max-width:92px;aspect-ratio:1;font-size:40px;color:#c9b08a}
+.st-hint{font-size:13px;color:#8a6d4a;margin:8px 0 2px;line-height:1.5}
+@media (min-width:700px){.st-grid{grid-template-columns:repeat(6,1fr)}.st-grid.four{grid-template-columns:repeat(8,1fr)}}
+.st-gender button{white-space:nowrap;font-size:15px;padding:0 4px}
+.av-g{align-items:center;margin:4px 0}.av-g span{font-weight:700;color:var(--brown);flex:none;padding:0 4px}
 </style>
 </head>
 <body>
@@ -2928,6 +2967,191 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
+<script>/* 銀家 Avatar 造型系統（方案 C：選部件 → 對應最接近的預設造型）
+ * 照片分析全部在手機上完成，照片不上傳、不儲存。 */
+(function () {
+  'use strict';
+  const CATS = [
+    { k: 'face', t: '臉型' }, { k: 'hair', t: '髮型' }, { k: 'color', t: '髮色' },
+    { k: 'head', t: '頭飾' }, { k: 'deco', t: '臉部裝飾' }, { k: 'top', t: '上衣' },
+    { k: 'bottom', t: '下著' }, { k: 'shoes', t: '鞋子' }, { k: 'prop', t: '身體道具' },
+  ];
+  const N = {
+    face: { m: ['方臉', '圓臉', '鵝蛋臉', '尖臉', '長臉'], f: ['方臉', '圓臉', '鵝蛋臉', '尖臉', '長臉'] },
+    hair: { m: ['平頭', '七三側分短髮', '碎瀏海層次短髮', '中分蓬式短髮', '露額後梳短髮'], f: ['斜瀏海側落短髮', '齊瀏海短鮑伯', '中分及肩直髮', '側分自然波浪長髮', '側分低馬尾'] },
+    head: { m: ['棒球帽', '漁夫帽', '報童帽', '針織毛帽', '巴拿馬草帽'], f: ['寬簷草帽', '貝雷帽', '運動空頂帽', '鐘形帽', '交叉髮帶'] },
+    deco: { m: ['方框眼鏡', '飛行墨鏡', '短八字鬍', '灰黑短鬍', '應援彩繪'], f: ['圓框眼鏡', '貓眼墨鏡', '花瓣彩繪', '星星彩繪', '腮紅雀斑'] },
+    top: { m: ['素色圓領T', '翻領Polo衫', '休閒襯衫', '運動外套', '針織毛衣'], f: ['船領上衣', '條紋上衣', '針織開衫', '圓點襯衫', '連帽上衣'] },
+    bottom: { m: ['直筒牛仔褲', '卡其休閒褲', '運動束口褲', '工裝長褲', '休閒短褲'], f: ['九分牛仔褲', '九分寬褲', 'A字短裙', '百褶中長裙', '打褶短褲'] },
+    shoes: { m: ['帆布鞋', '慢跑鞋', '樂福鞋', '短靴', '運動涼鞋'], f: ['小白鞋', '健走鞋', '芭蕾平底鞋', '瑪麗珍鞋', '繫帶涼鞋'] },
+    prop: { m: ['登山背包', '斜背郵差包', '登山杖', '長柄雨傘', '掛頸望遠鏡'], f: ['迷你後背包', '帆布提袋', '圓形斜背包', '圓點折傘', '肩背水壺'] },
+  };
+  const COLORS = ['自然黑', '深咖啡', '栗子棕', '酒紅棕', '黑髮銀鬢', '黑灰混色', '銀灰', '珍珠白'];
+  const HAIR_RGB = [[43, 37, 34], [74, 51, 40], [122, 74, 46], [110, 53, 48], [58, 53, 51], [111, 106, 104], [169, 163, 156], [226, 220, 214]];
+  // 部件主色（由圖示取樣），用於照片比對上衣／帽子
+  const TONE = {
+    'top-m1': '#f4e2ca', 'top-m2': '#2d595e', 'top-m3': '#a5b8db', 'top-m4': '#565b79', 'top-m5': '#4b5d40',
+    'top-f1': '#e7753f', 'top-f2': '#938f8f', 'top-f3': '#b696ba', 'top-f4': '#8da1a2', 'top-f5': '#e07765',
+    'head-m1': '#3e5d62', 'head-m2': '#7c7549', 'head-m3': '#605956', 'head-m4': '#373d51', 'head-m5': '#e5bd8a',
+    'head-f1': '#e1ad7e', 'head-f2': '#80343e', 'head-f3': '#dcc7c0', 'head-f4': '#697484', 'head-f5': '#a98b9c',
+  };
+  // 10 個預設造型的部件組成（1～5 對應同性別的第幾款；color 為 1～8）
+  const P = (face, hair, color, head, deco, top, bottom, shoes, prop) => ({ face, hair, color, head, deco, top, bottom, shoes, prop });
+  const PRESETS = {
+    '01m': P(1, 2, 1, 1, 1, 2, 2, 3, 2), '02m': P(2, 3, 1, 2, 2, 1, 4, 4, 1), '03m': P(3, 4, 5, 3, 3, 5, 1, 1, 5),
+    '04m': P(4, 1, 6, 4, 5, 4, 3, 2, 3), '05m': P(5, 5, 7, 5, 4, 3, 5, 5, 4),
+    '01f': P(1, 2, 2, 5, 1, 1, 4, 4, 2), '02f': P(2, 1, 5, 3, 4, 5, 5, 2, 5), '03f': P(3, 3, 2, 4, 3, 3, 2, 3, 3),
+    '04f': P(4, 4, 8, 2, 2, 4, 3, 5, 1), '05f': P(5, 5, 4, 1, 5, 2, 1, 1, 4),
+  };
+  const W = { face: 4, head: 4, deco: 4, hair: 3, color: 2, top: 2, bottom: 1, shoes: 1, prop: 1 };
+
+  const lookOf = id => { const p = PRESETS[id] || PRESETS['02m']; return Object.assign({ g: id.slice(-1) === 'f' ? 'f' : 'm' }, p); };
+  function match(look, last) {
+    let best = null, bs = -1;
+    for (const id in PRESETS) {
+      if (id.slice(-1) !== look.g) continue;
+      const p = PRESETS[id]; let s = 0;
+      for (const k in W) if (p[k] === look[k]) s += W[k];
+      if (last && p[last] === look[last]) s += 0.5;
+      if (s > bs) { bs = s; best = id; }
+    }
+    return { id: best, score: Math.floor(bs), max: Object.values(W).reduce((a, b) => a + b, 0) };
+  }
+  const icon = (k, g, n) => k === 'color' ? `assets/parts/color-${String(n).padStart(2, '0')}.webp` : `assets/parts/${k}-${g}${n}.webp`;
+  const name = (k, g, n) => k === 'color' ? COLORS[n - 1] : N[k][g][n - 1];
+  const count = k => k === 'color' ? 8 : 5;
+  const summary = look => CATS.map(c => name(c.k, look.g, look[c.k])).join('・');
+
+  // ---------- 照片分析（裝置端） ----------
+  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const nearest = (rgb, list) => { let bi = 0, bd = 1e9; list.forEach((c, i) => { const d = dist(rgb, c); if (d < bd) { bd = d; bi = i; } }); return { i: bi, d: bd }; };
+  const lum = c => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+  const sat = c => { const mx = Math.max(...c), mn = Math.min(...c); return mx ? (mx - mn) / mx : 0; };
+
+  let lmPromise = null;
+  function loadLandmarker() {
+    if (lmPromise) return lmPromise;
+    const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+    lmPromise = Promise.race([
+      (async () => {
+        const v = await import(base + '/vision_bundle.mjs');
+        const fs = await v.FilesetResolver.forVisionTasks(base + '/wasm');
+        return v.FaceLandmarker.createFromOptions(fs, {
+          baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task' },
+          runningMode: 'IMAGE', numFaces: 1,
+        });
+      })(),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 12000)),
+    ]).catch(e => { console.warn('FaceLandmarker 無法載入，改用簡易分析', e); lmPromise = null; return null; });
+    return lmPromise;
+  }
+
+  function fileToCanvas(file) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file); const img = new Image();
+      img.onload = () => {
+        const s = Math.min(1, 720 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('讀不到這張照片')); };
+      img.src = url;
+    });
+  }
+  function sampler(c) {
+    const W = c.width, H = c.height, d = c.getContext('2d').getImageData(0, 0, W, H).data;
+    const px = (x, y) => { x = Math.max(0, Math.min(W - 1, x | 0)); y = Math.max(0, Math.min(H - 1, y | 0)); const i = (y * W + x) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+    // 區域中位數色
+    const region = (x0, y0, x1, y1) => {
+      const r = [], g = [], b = [], st = Math.max(1, Math.round((x1 - x0) / 14));
+      for (let y = y0; y < y1; y += st) for (let x = x0; x < x1; x += st) { const p = px(x, y); r.push(p[0]); g.push(p[1]); b.push(p[2]); }
+      const med = a => a.sort((m, n) => m - n)[a.length >> 1] || 0;
+      return [med(r), med(g), med(b)];
+    };
+    return { W, H, px, region };
+  }
+  // 沒有 AI 模型時：以膚色區塊估計臉框
+  function skinBox(S) {
+    let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1, n = 0;
+    const cx = S.W / 2, cy = S.H * 0.42;
+    for (let y = 0; y < S.H; y += 3) for (let x = 0; x < S.W; x += 3) {
+      const [r, g, b] = S.px(x, y);
+      const cr = 0.5 * r - 0.4187 * g - 0.0813 * b + 128, cb = -0.1687 * r - 0.3313 * g + 0.5 * b + 128;
+      if (cr > 135 && cr < 175 && cb > 85 && cb < 130 && Math.abs(x - cx) < S.W * 0.38 && Math.abs(y - cy) < S.H * 0.38) {
+        n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+    }
+    if (n < 80) return { x0: S.W * 0.3, x1: S.W * 0.7, y0: S.H * 0.2, y1: S.H * 0.62, rough: true };
+    return { x0, x1, y0, y1: Math.min(y1, y0 + (x1 - x0) * 1.38) };
+  }
+
+  async function analyze(file, g) {
+    const c = await fileToCanvas(file); const S = sampler(c);
+    const lm = await loadLandmarker();
+    let L, J, box, eyes = null, mouthY = null, how = 'simple';
+    if (lm) {
+      const r = lm.detect(c);
+      const f = r && r.faceLandmarks && r.faceLandmarks[0];
+      if (f) {
+        how = 'ai';
+        const P = i => [f[i].x * S.W, f[i].y * S.H];
+        const d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+        const top = P(10), chin = P(152), lc = P(234), rc = P(454), lj = P(172), rj = P(397);
+        const w = d2(lc, rc), h = d2(top, chin) * 1.12;  // 10 號點在髮際線下方，略放大
+        L = h / w; J = d2(lj, rj) / w;
+        box = { x0: lc[0], x1: rc[0], y0: top[1] - h * 0.08, y1: chin[1] };
+        eyes = [P(159), P(386)]; mouthY = P(14)[1];
+      } else throw new Error('照片裡找不到臉，請換一張正面、光線充足的照片');
+    } else {
+      box = skinBox(S); L = (box.y1 - box.y0) / (box.x1 - box.x0) * 1.05; J = 0.8;
+    }
+    const fw = box.x1 - box.x0, fh = box.y1 - box.y0, cx = (box.x0 + box.x1) / 2;
+    // 臉型
+    let face;
+    if (L > 1.5) face = 5; else if (J < 0.7) face = 4; else if (L < 1.22) face = J > 0.86 ? 1 : 2; else face = J > 0.9 ? 1 : 3;
+    // 膚色、髮色（額頭上方）
+    const skin = S.region(cx - fw * 0.15, box.y0 + fh * 0.45, cx + fw * 0.15, box.y0 + fh * 0.6);
+    const hairC = S.region(cx - fw * 0.25, box.y0 - fh * 0.12, cx + fw * 0.25, box.y0 + fh * 0.02);
+    const sideC = S.region(box.x0 - fw * 0.08, box.y0 + fh * 0.15, box.x0 + fw * 0.02, box.y0 + fh * 0.35);
+    const hatC = S.region(cx - fw * 0.3, box.y0 - fh * 0.32, cx + fw * 0.3, box.y0 - fh * 0.18);
+    const bald = dist(hairC, skin) < 40;
+    let color = nearest(hairC, HAIR_RGB).i + 1;
+    if (color === 1 && lum(sideC) - lum(hairC) > 45) color = 5;   // 黑髮、兩鬢偏白
+    // 頭飾：頭頂顏色飽和、且跟頭髮與背景差很多 → 帽子
+    const bg = S.region(2, 2, S.W * 0.12, S.H * 0.12);
+    let head = 0;
+    if (dist(hatC, hairC) > 60 && dist(hatC, bg) > 50 && (sat(hatC) > 0.25 || lum(hatC) > 170)) {
+      const ks = [1, 2, 3, 4, 5].map(n => hex(TONE[`head-${g}${n}`])); head = nearest(hatC, ks).i + 1;
+    }
+    // 髮型：臉頰兩側下方還有頭髮 → 長髮；額頭有頭髮 → 瀏海
+    const lowSide = S.region(box.x0 - fw * 0.12, box.y0 + fh * 0.7, box.x0 - fw * 0.02, box.y0 + fh * 0.95);
+    const long = dist(lowSide, hairC) < 45 && dist(lowSide, skin) > 45;
+    const brow = S.region(cx - fw * 0.2, box.y0 + fh * 0.08, cx + fw * 0.2, box.y0 + fh * 0.16);
+    const bangs = dist(brow, hairC) < 40;
+    let hair;
+    if (g === 'm') hair = bald ? 1 : bangs ? 3 : lum(hairC) > 120 ? 5 : 2;
+    else hair = long ? (bangs ? 3 : 4) : bangs ? 2 : 1;
+    // 臉部裝飾
+    let deco = 0;
+    if (eyes) {
+      const er = fw * 0.07, eyeC = S.region(eyes[0][0] - er, eyes[0][1] - er, eyes[1][0] + er, eyes[1][1] + er);
+      if (lum(eyeC) < lum(skin) * 0.45) deco = 2;          // 墨鏡
+      else if (g === 'm' && mouthY) {
+        const beard = S.region(cx - fw * 0.15, mouthY + fh * 0.05, cx + fw * 0.15, box.y1 - fh * 0.03);
+        if (lum(beard) < lum(skin) * 0.7) deco = 4;          // 鬍子
+      }
+    }
+    // 上衣：下巴下方
+    const shirt = S.region(cx - fw * 0.45, box.y1 + fh * 0.35, cx + fw * 0.45, box.y1 + fh * 0.7);
+    let top = 0;
+    if (box.y1 + fh * 0.4 < S.H) top = nearest(shirt, [1, 2, 3, 4, 5].map(n => hex(TONE[`top-${g}${n}`]))).i + 1;
+    return { face, hair, color, head, deco, top, how, rough: !!box.rough };
+  }
+
+  window.YJAvatar = { CATS, PRESETS, COLORS, lookOf, match, icon, name, count, summary, analyze, preload: loadLandmarker };
+})();
+</script>
 <script>// ============================================================
 // 銀家麻將（高齡友善版）— 介面層
 // ============================================================
@@ -3870,9 +4094,10 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
     if (found) { profile = found; profile.provider = provider; enterGame(true); }
     else { startCreate(provider); if (name) draft.nickname = Acc.clean(name) || draft.nickname; renderCreate && renderCreate(); }
   }
-  const draft = { provider: 'line', avatar: '02m', nickname: '', step: 1 };
+  const AV = window.YJAvatar;
+  const draft = { provider: 'line', avatar: '02m', nickname: '', step: 1, look: AV.lookOf('02m'), studio: false, tab: 'face', note: '' };
   function startCreate(provider) {
-    Object.assign(draft, { provider, avatar: '02m', nickname: SAMPLE_NAME[provider], step: 1 });
+    Object.assign(draft, { provider, avatar: '02m', nickname: SAMPLE_NAME[provider], step: 1, look: AV.lookOf('02m'), studio: false, tab: 'face', note: '', edit: false });
     $('scr-create').classList.add('show');
     renderCreate();
     say('歡迎！先選一個喜歡的造型');
@@ -3882,9 +4107,18 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
     const box = $('create-card');
     const dots = [1, 2, 3].map(n => `<span class="${n === draft.step ? 'on' : n < draft.step ? 'done' : ''}">${n}</span>`).join('');
     let html = `<div class="steps">${dots}</div>`;
+    if (draft.studio) { renderStudio(box); return; }
     if (draft.step === 1) {
-      html += `<h2>① 選一個喜歡的造型</h2>
-        <div class="create-preview"><img src="assets/body${draft.avatar}.webp" alt=""><p>${CHARS[draft.avatar]}</p></div>
+      html += `<h2>① 建立你的造型</h2>
+        <div class="create-preview"><img src="assets/body${draft.avatar}.webp" alt=""><p>${draft.look && draft.look.custom ? '我的搭配' : CHARS[draft.avatar]}</p></div>
+        <div class="st-gender av-g"><span>我是</span><button data-g="m" class="${draft.look.g === 'm' ? 'on' : ''}">👨 男生</button><button data-g="f" class="${draft.look.g === 'f' ? 'on' : ''}">👩 女生</button></div>
+        <div class="av-ways">
+          <button class="av-way" id="c-cam">📷<b>拍照</b><small>自動做造型</small></button>
+          <button class="av-way" id="c-up">🖼️<b>上傳照片</b><small>自動做造型</small></button>
+          <button class="av-way" id="c-diy">🎨<b>自己搭配</b><small>一件件挑</small></button>
+        </div>
+        <input type="file" accept="image/*" capture="user" id="c-cam-in" hidden><input type="file" accept="image/*" id="c-up-in" hidden>
+        <p class="av-or">或直接挑一款現成造型</p>
         <div class="av-pick big">${Object.keys(CHARS).map(id => `<button class="${draft.avatar === id ? 'on' : ''}" data-av="${id}" aria-label="${CHARS[id]}"><img src="assets/av${id}.webp" alt=""></button>`).join('')}</div>
         <div class="row-btns"><button class="btn-primary btn-big" id="c-next">下一步 ▶</button></div>`;
     } else if (draft.step === 2) {
@@ -3902,7 +4136,12 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
         <div class="row-btns"><button class="btn-pass" id="c-prev">◀ 修改</button><button class="btn-primary btn-big" id="c-done">就是我了！</button></div>`;
     }
     box.innerHTML = html;
-    box.querySelectorAll('[data-av]').forEach(b => b.addEventListener('click', () => { draft.avatar = b.dataset.av; tick(700, .04); renderCreate(); }));
+    box.querySelectorAll('[data-av]').forEach(b => b.addEventListener('click', () => { draft.avatar = b.dataset.av; draft.look = AV.lookOf(draft.avatar); tick(700, .04); renderCreate(); }));
+    if (draft.step === 1) bindPhoto(box);
+    box.querySelectorAll('.av-g [data-g]').forEach(b => b.addEventListener('click', () => {
+      if (draft.look.g === b.dataset.g) return;
+      draft.avatar = (b.dataset.g === 'f' ? '01f' : '01m'); draft.look = AV.lookOf(draft.avatar); tick(700, .04); renderCreate();
+    }));
     const nick = box.querySelector('#c-nick');
     if (nick) {
       nick.value = draft.nickname;
@@ -3922,12 +4161,13 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
       $('scr-create').classList.remove('show');
       if (draft.edit && profile) {   // 我的造型：更新造型與暱稱
         draft.edit = false;
-        profile.avatar = draft.avatar; profile.nickname = draft.nickname; profile._lbDirty = true; Acc.save(profile);
+        profile.avatar = draft.avatar; profile.look = draft.look; profile.nickname = draft.nickname; profile._lbDirty = true; Acc.save(profile);
         settings.avatar = draft.avatar; store.set('settings', settings);
         NAMES[0] = profile.nickname; game.players[0].name = profile.nickname; $('me-name').textContent = profile.nickname;
         assignAvatars(); applySettings(); toast('造型更新好了！'); showPlaza(); return;
       }
       profile = Acc.newProfile({ provider: draft.provider, nickname: draft.nickname, avatar: draft.avatar, phoneMasked: phoneDraft.masked });
+      profile.look = draft.look; Acc.save(profile);
       enterGame(false);
     });
   }
@@ -4646,9 +4886,81 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
     requestAnimationFrame(() => { const sc = $('pz-scroll'), st = $('pz-stage'); if (sc && st) sc.scrollLeft = Math.max(0, st.offsetWidth * (sc.clientWidth < 700 ? 0.46 : 0.42) - sc.clientWidth / 2); });
   }
   function editLook() {
-    Object.assign(draft, { provider: profile.provider, avatar: profile.avatar, nickname: profile.nickname, step: 1, edit: true });
+    const look = profile.look && profile.look.g ? Object.assign({}, profile.look) : AV.lookOf(profile.avatar);
+    Object.assign(draft, { provider: profile.provider, avatar: profile.avatar, nickname: profile.nickname, step: 3, edit: true, look, studio: true, tab: 'face', note: '' });
     $('scr-create').classList.add('show'); renderCreate();
     say('換個造型吧');
+  }
+
+  // ---------- Avatar 造型工作室 ----------
+  function bindPhoto(box) {
+    const run = async file => {
+      if (!file) return;
+      const g = draft.look.g;
+      box.querySelector('.av-ways').innerHTML = '<div class="av-busy"><span class="spin"></span>正在看你的照片…<br><small>🔒 照片只在這支手機上分析，不會上傳、也不會保存</small></div>';
+      try {
+        const r = await AV.analyze(file, g);
+        const look = Object.assign({}, draft.look, { custom: true });
+        ['face', 'hair', 'color', 'head', 'deco'].forEach(k => { look[k] = r[k]; });
+        if (r.top) look.top = r.top;
+        draft.look = look; draft.avatar = AV.match(look).id;
+        const parts = [AV.name('face', g, look.face), AV.name('hair', g, look.hair), AV.name('color', g, look.color)];
+        if (look.head) parts.push(AV.name('head', g, look.head)); if (look.deco) parts.push(AV.name('deco', g, look.deco));
+        draft.note = `📷 依照片幫你選了：${parts.join('、')}${r.rough ? '（照片不夠清楚，結果僅供參考）' : ''}。不像的地方可以自己改。`;
+        draft.studio = true; draft.tab = 'face'; tick(880, .05); renderCreate();
+        say('照片分析好了，看看像不像');
+      } catch (e) {
+        toast(e.message || '分析失敗，請換一張照片'); renderCreate();
+      }
+    };
+    [['c-cam', 'c-cam-in'], ['c-up', 'c-up-in']].forEach(([b, i]) => {
+      const btn = box.querySelector('#' + b), inp = box.querySelector('#' + i); if (!btn) return;
+      btn.addEventListener('click', () => { AV.preload(); inp.click(); });
+      inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; inp.value = ''; run(f); });
+    });
+    const diy = box.querySelector('#c-diy');
+    if (diy) diy.addEventListener('click', () => { draft.studio = true; draft.tab = 'face'; draft.note = ''; renderCreate(); });
+  }
+
+  function renderStudio(box) {
+    const L = draft.look, g = L.g, m = AV.match(L, draft.last); draft.avatar = m.id;
+    const cat = AV.CATS.find(c => c.k === draft.tab) || AV.CATS[0];
+    const optional = { head: '不戴', deco: '不要', prop: '不帶' };
+    const opts = [];
+    if (optional[cat.k]) opts.push(`<button class="st-opt ${!L[cat.k] ? 'on' : ''}" data-v="0"><span class="st-none">∅</span><small>${optional[cat.k]}</small></button>`);
+    for (let n = 1; n <= AV.count(cat.k); n++) opts.push(`<button class="st-opt ${L[cat.k] === n ? 'on' : ''}" data-v="${n}"><img src="${AV.icon(cat.k, g, n)}" alt=""><small>${AV.name(cat.k, g, n)}</small></button>`);
+    const chosen = AV.CATS.map(c => L[c.k] ? `<button class="st-chip ${c.k === cat.k ? 'on' : ''}" data-tab="${c.k}" title="${c.t}"><img src="${AV.icon(c.k, g, L[c.k])}" alt="${c.t}"></button>` : `<button class="st-chip empty ${c.k === cat.k ? 'on' : ''}" data-tab="${c.k}">${c.t.slice(0, 2)}</button>`).join('');
+    box.innerHTML = `<h2>🎨 我的造型</h2>
+      ${draft.note ? `<p class="st-note">${draft.note}</p>` : ''}
+      <div class="st-top">
+        <div class="st-fig"><img src="assets/body${m.id}.webp" alt="造型預覽"><small>對應造型：${CHARS[m.id]}</small></div>
+        <div class="st-side">
+          <div class="st-gender"><button data-g="m" class="${g === 'm' ? 'on' : ''}">👨 男生</button><button data-g="f" class="${g === 'f' ? 'on' : ''}">👩 女生</button></div>
+          <div class="st-chips">${chosen}</div>
+          <button class="st-photo" id="st-photo">📷 用照片重新分析</button>
+        </div>
+      </div>
+      <div class="st-tabs">${AV.CATS.map(c => `<button data-tab="${c.k}" class="${c.k === cat.k ? 'on' : ''}">${c.t}</button>`).join('')}</div>
+      <div class="st-grid ${cat.k === 'color' ? 'four' : ''}">${opts.join('')}</div>
+      <p class="st-hint">💡 人物圖會換成最接近你搭配的造型；之後推出分層美術，就能完全照你的選擇呈現。</p>
+      <div class="row-btns"><button class="btn-pass" id="st-back">◀ ${draft.edit ? '取消' : '返回'}</button><button class="btn-primary btn-big" id="st-done">完成搭配 ▶</button></div>`;
+    box.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { draft.tab = b.dataset.tab; renderStudio(box); }));
+    box.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', () => { if (L.g === b.dataset.g) return; L.g = b.dataset.g; L.custom = true; tick(700, .04); renderStudio(box); }));
+    box.querySelectorAll('.st-opt').forEach(b => b.addEventListener('click', () => {
+      L[cat.k] = +b.dataset.v; L.custom = true; draft.last = cat.k; draft.note = ''; tick(760, .04);
+      const before = m.id; renderStudio(box);
+      if (AV.match(L, draft.last).id !== before) say('人物換成更像你的造型了');
+    }));
+    box.querySelector('#st-photo').addEventListener('click', () => { draft.studio = false; draft.step = 1; renderCreate(); const c = $('create-card').querySelector('#c-cam-in'); AV.preload(); c && c.click(); });
+    box.querySelector('#st-back').addEventListener('click', () => {
+      if (draft.edit) { draft.edit = false; draft.studio = false; $('scr-create').classList.remove('show'); showPlaza(); return; }
+      draft.studio = false; renderCreate();
+    });
+    box.querySelector('#st-done').addEventListener('click', () => {
+      draft.studio = false; draft.avatar = AV.match(L, draft.last).id;
+      if (draft.edit) { draft.step = 3; renderCreate(); say('這樣搭配好看'); return; }
+      draft.step = 2; renderCreate(); say('幫自己取個暱稱');
+    });
   }
   // ---------- 麻將首頁 ----------
   function openMahjong() {
