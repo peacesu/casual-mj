@@ -1,6 +1,6 @@
 rules_version = '2';
 // 銀家麻將 Firestore 安全規則：貼到 Firebase 後台 → Firestore Database → 規則 → 發布
-// v20：加入管理後台（admins 名單只能在 Firebase 後台手動建立）
+// v20：加入管理後台；v21：客服回報、活動任務設定（config/game）（admins 名單只能在 Firebase 後台手動建立）
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -25,6 +25,15 @@ service cloud.firestore {
     match /config/{doc} {
       allow read: if signedIn();
       allow write: if isAdmin();
+    }
+    // 客服回報：玩家只能新增自己的、看自己的；管理員可看可回覆
+    match /reports/{id} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'open'
+        && request.resource.data.text is string && request.resource.data.text.size() <= 300;
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow update: if isAdmin();
+      allow delete: if false;
     }
     // 操作紀錄：只能新增、不能改刪
     match /adminLog/{id} {

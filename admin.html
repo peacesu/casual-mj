@@ -78,6 +78,18 @@ table.mini td.n{text-align:right;font-variant-numeric:tabular-nums}
 .login .card{padding:26px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2a2118;color:#fff;padding:10px 16px;border-radius:12px;z-index:30;font-size:14px}
 @media(max-width:600px){.pl{grid-template-columns:44px 1fr}.pl .acts{grid-column:1/-1;justify-content:flex-start;max-width:none}}
+.nbadge{background:#d23b3b;color:#fff;border-radius:999px;font-size:11px;padding:0 6px;margin-left:4px;vertical-align:1px}
+.rpc{border:1px solid var(--line);border-radius:12px;padding:10px;background:#fff;margin-bottom:8px}
+.rpc .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.rpc .txt{margin:6px 0;white-space:pre-wrap}
+.rpc details{font-size:12.5px;color:var(--ink2)}.rpc .rep{background:#eef8ea;border-radius:8px;padding:6px 8px;font-size:13.5px;margin:6px 0}
+.st-open{background:#fff0c8;color:#8a5a00}.st-doing{background:#dcecff;color:#1d5fa8}.st-done{background:#dff3e6;color:var(--good)}
+.heat{width:100%;min-width:600px;border-collapse:separate;border-spacing:2px;font-size:12.5px}
+.heat th{white-space:nowrap;font-weight:600;color:var(--ink2);text-align:center;padding:4px}.heat td{text-align:center;padding:7px 2px;border-radius:5px;font-variant-numeric:tabular-nums}
+.heat td.lbl{text-align:left;background:none;color:var(--ink);white-space:nowrap}
+.cfg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tasks{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}
+.tasks label{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:7px 9px;font-size:14px;background:#fff}
+.lv{font-size:11px;border-radius:5px;padding:0 5px;font-weight:700}.lv1{background:#dff3e6;color:var(--good)}.lv2{background:#fff0c8;color:#8a5a00}.lv3{background:#fde3e3;color:var(--bad)}
 .switch{display:flex;align-items:center;gap:8px;font-weight:600}
 .switch input{width:20px;height:20px}
 </style>
@@ -96,13 +108,16 @@ table.mini td.n{text-align:right;font-variant-numeric:tabular-nums}
 <div id="v-app" class="hide">
   <header><h1>銀家 EnJoy 管理後台 <span class="demo-tag hide" id="demo-tag">示範資料</span></h1><span class="who" id="who"></span><button id="b-out">登出</button></header>
   <nav id="nav">
-    <button data-v="dash" class="on">📊 總覽</button><button data-v="acct">👥 帳號</button><button data-v="tbl">🀄 牌桌</button>
+    <button data-v="dash" class="on">📊 總覽</button><button data-v="acct">👥 帳號</button><button data-v="rp">🙋 客服<span class="nbadge hide" id="rp-n"></span></button><button data-v="ret">📈 留存</button><button data-v="tbl">🀄 牌桌</button><button data-v="cfg">🎯 活動任務</button>
     <button data-v="notice">📢 公告維護</button><button data-v="log">📝 操作紀錄</button><button data-v="exp">⬇️ 匯出</button>
   </nav>
   <main>
     <section id="s-dash"></section>
     <section id="s-acct" class="hide"></section>
+    <section id="s-rp" class="hide"></section>
+    <section id="s-ret" class="hide"></section>
     <section id="s-tbl" class="hide"></section>
+    <section id="s-cfg" class="hide"></section>
     <section id="s-notice" class="hide"></section>
     <section id="s-log" class="hide"></section>
     <section id="s-exp" class="hide"></section>
@@ -161,6 +176,10 @@ function firebaseApi(db, fb) {
       await db.doc('players/' + uid).delete(); await db.doc('lb/' + uid).delete().catch(() => { });
     },
     clearSeat: (tid, seat) => db.doc('tables/' + tid).update({ ['seats.' + seat]: null, updatedAt: now() }),
+    reports: async () => (await db.collection('reports').orderBy('t', 'desc').limit(300).get()).docs.map(d => Object.assign({ _id: d.id }, d.data())),
+    updateReport: (id, o) => db.doc('reports/' + id).update(o),
+    getGame: async () => { const s = await db.doc('config/game').get(); return s.exists ? s.data() : {}; },
+    setGame: o => db.doc('config/game').set(Object.assign({}, o, { updatedAt: now(), by: me.email })),
     async resetTable(tid, t) {
       await db.doc('tables/' + tid).set({ no: t.no || +tid, name: t.name || '', status: 'empty', seats: { 0: null, 1: null, 2: null, 3: null }, gameNo: t.gameNo || 0, updatedAt: now() });
       await db.doc('tables/' + tid + '/game/state').delete().catch(() => { });
@@ -204,6 +223,12 @@ function demoApi() {
   Object.assign(tables[0], { status: 'playing', mode: 'senior', stake: 10, hostUid: players[3]._id, seats: { 0: seat(3, 8e3), 1: seat(12, 15e3), 2: null, 3: null } });
   Object.assign(tables[2], { status: 'playing', mode: 'senior', stake: 20, hostUid: players[40]._id, seats: { 0: seat(40, 5e3), 1: null, 2: seat(41, 610e3), 3: null } });
   Object.assign(tables[5], { status: 'waiting', mode: 'general', stake: 10, hostUid: players[77]._id, seats: { 0: seat(77, 12e3), 1: null, 2: null, 3: null } });
+  const RPS = [
+    { _id: 'r1', uid: players[3]._id, nickname: players[3].nickname, playerId: players[3].playerId, t: Date.now() - 1800e3, cat: 'stuck', text: '打到一半畫面不動了，按什麼都沒反應', status: 'open', ctx: { screen: 'table', mp: true, coins: 820, ver: 'v21', ua: 'Mozilla/5.0 (Linux; Android 13; SM-A536) Chrome/131', w: '393x851', hist: 'other:-10 win:40 daily:500' } },
+    { _id: 'r2', uid: players[22]._id, nickname: players[22].nickname, playerId: players[22].playerId, t: Date.now() - 5 * 3600e3, cat: 'coin', text: '昨天斷線那局被扣了 30 銀幣', status: 'doing', ctx: { screen: 'scr-mjhome', mp: false, coins: 410, ver: 'v21', ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5) Safari', w: '390x844', hist: 'deal:-30 daily:500' } },
+    { _id: 'r3', uid: players[50]._id, nickname: players[50].nickname, playerId: players[50].playerId, t: Date.now() - 26 * 3600e3, cat: 'idea', text: '字可以再大一點嗎？', status: 'done', reply: '已經幫您把字體調成「特大」，在設定裡也可以自己調整喔！', replyAt: Date.now() - 20 * 3600e3, comp: 0, ctx: { screen: 'scr-plaza', coins: 1200, ver: 'v21', ua: 'iPad', w: '820x1180' } },
+  ];
+  let gameCfg = { daily: 500, aid: 300, redpackMax: 5, redpackMul: 1, wkPrize: { 1: 30, 2: 60, 3: 100 }, wkAll: 100, wkOff: [], event: { on: true, name: '平安夜節慶週', from: '2026-12-21', to: '2026-12-27', mul: 2 } };
   let notice = { on: true, text: '12/24 平安夜節慶擂台開打，連勝送雙倍銀幣！', maint: false, maintMsg: '' };
   const logs = [{ t: Date.now() - 7200e3, by: 'demo@admin', action: '補發銀幣', target: players[9].nickname, detail: '+200（斷線補償）' }];
   const wait = v => new Promise(r => setTimeout(() => r(v), 120));
@@ -215,6 +240,8 @@ function demoApi() {
     setCtrl: (uid, o) => { let c = ctrls.find(x => x._id === uid); if (!c) ctrls.push(c = { _id: uid }); Object.assign(c, o); return wait(); },
     deletePlayer: uid => { const i = players.findIndex(x => x._id === uid); if (i >= 0) players.splice(i, 1); return wait(); },
     clearSeat: (tid, s) => { tables.find(t => t._id === tid).seats[s] = null; return wait(); },
+    reports: () => wait(RPS.slice()), updateReport: (id, o) => { Object.assign(RPS.find(r => r._id === id), o); return wait(); },
+    getGame: () => wait(JSON.parse(JSON.stringify(gameCfg))), setGame: o => { gameCfg = JSON.parse(JSON.stringify(o)); return wait(); },
     resetTable: tid => { Object.assign(tables.find(t => t._id === tid), { status: 'empty', hostUid: '', seats: { 0: null, 1: null, 2: null, 3: null } }); return wait(); },
   };
 }
@@ -250,10 +277,12 @@ $('b-demo').onclick = () => { me = { email: '示範管理員' }; api = demoApi()
 $('b-out').onclick = async () => { if (!api.demo && window.firebase) await firebase.auth().signOut(); location.reload(); };
 
 // =================== 主程式 ===================
-let P = [], CT = {}, TB = [], range = 30, view = 'dash';
+let P = [], CT = {}, TB = [], RP = [], range = 30, view = 'dash';
 async function reload() {
   const [p, c, t] = await Promise.all([api.players(), api.ctrls(), api.tables().catch(() => [])]);
   P = p; CT = Object.fromEntries(c.map(x => [x._id, x])); TB = t.sort((a, b) => (+a._id) - (+b._id));
+  RP = await api.reports().catch(() => []);
+  const open = RP.filter(r => r.status === 'open').length; $('rp-n').textContent = open; $('rp-n').classList.toggle('hide', !open);
 }
 async function start() {
   $('v-login').classList.add('hide'); $('v-app').classList.remove('hide'); $('who').textContent = me.email;
@@ -266,7 +295,7 @@ function show(v) {
   view = v;
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   document.querySelectorAll('main > section').forEach(s => s.classList.toggle('hide', s.id !== 's-' + v));
-  ({ dash: renderDash, acct: renderAcct, tbl: renderTables, notice: renderNotice, log: renderLog, exp: renderExport })[v]();
+  ({ dash: renderDash, acct: renderAcct, rp: renderReports, ret: renderRetention, cfg: renderCfg, tbl: renderTables, notice: renderNotice, log: renderLog, exp: renderExport })[v]();
 }
 
 // ---------- 統計 ----------
@@ -498,6 +527,183 @@ function playerDel(p) {
       catch (e) { toast('刪除失敗：' + (e.code || e.message)); }
     };
   });
+}
+
+
+// =================== v21 客服回報 ===================
+const RP_CAT = { stuck: '🧊 畫面卡住', net: '📶 斷線連不上', coin: '🪙 銀幣不對', account: '👤 帳號問題', idea: '💡 建議', other: '❓ 其他' };
+const RP_ST = { open: '待處理', doing: '處理中', done: '已完成' };
+const RP_TPL = ['已經幫您處理好了，謝謝您的回報！', '已補償銀幣給您，造成不便很抱歉。', '已協助您離開卡住的牌桌，請重新進入遊戲。', '謝謝您的建議，我們會列入下次改版參考。'];
+let rpFilt = 'open';
+function renderReports() {
+  const el = $('s-rp'), cnt = k => RP.filter(r => k === 'all' || r.status === k).length;
+  const L = RP.filter(r => rpFilt === 'all' || r.status === rpFilt);
+  el.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="seg" id="rpf">${['open', 'doing', 'done', 'all'].map(k => `<button data-k="${k}" class="${k === rpFilt ? 'on' : ''}">${k === 'all' ? '全部' : RP_ST[k]} ${cnt(k)}</button>`).join('')}</div><button class="btn sm" id="rp-re">↻ 重新整理</button></div>
+    ${L.map(r => `<div class="rpc" data-id="${esc(r._id)}"><div class="hd"><b>${RP_CAT[r.cat] || esc(r.cat)}</b><span class="badge st-${esc(r.status)}">${RP_ST[r.status] || esc(r.status)}</span>
+      <span class="sub" style="margin:0">${esc(r.nickname)}（${esc(r.playerId)}）・${ago(r.t)}</span></div>
+      ${r.text ? `<div class="txt">${esc(r.text)}</div>` : '<div class="sub">（沒有填寫說明）</div>'}
+      ${r.reply ? `<div class="rep">💬 ${esc(r.reply)}${r.comp ? `<br>🎁 補償 +${fmt(r.comp)}` : ''}<br><small>${esc(r.by || '')} ${ago(r.replyAt)}</small></div>` : ''}
+      <details><summary>當時的狀況</summary>畫面：${esc(r.ctx && r.ctx.screen)}・${r.ctx && r.ctx.mp ? '多人連線中' : '單機'}・銀幣 ${fmt(r.ctx && r.ctx.coins)}・版本 ${esc(r.ctx && r.ctx.ver)}・螢幕 ${esc(r.ctx && r.ctx.w)}<br>裝置：${esc(r.ctx && r.ctx.ua)}<br>最近銀幣：${esc(r.ctx && r.ctx.hist)}</details>
+      <div class="row" style="justify-content:flex-end;margin-top:6px">${r.cat === 'stuck' || r.cat === 'net' ? '<button class="btn sm" data-a="kick">踢出遊戲</button>' : ''}<button class="btn sm" data-a="user">看玩家</button><button class="btn sm pri" data-a="reply">${r.reply ? '再次回覆' : '回覆處理'}</button></div></div>`).join('') || '<div class="card"><p class="sub" style="margin:0">這裡沒有回報 🎉</p></div>'}`;
+  el.querySelectorAll('#rpf button').forEach(b => b.onclick = () => { rpFilt = b.dataset.k; renderReports(); });
+  $('rp-re').onclick = async () => { await reload(); renderReports(); };
+  el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+    const r = RP.find(x => x._id === b.closest('.rpc').dataset.id), p = P.find(x => x._id === r.uid);
+    if (b.dataset.a === 'kick') return p ? playerKick(p) : toast('找不到這個帳號');
+    if (b.dataset.a === 'user') return p ? playerInfo(p) : toast('找不到這個帳號（可能已刪除）');
+    replyReport(r, p);
+  });
+}
+function replyReport(r, p) {
+  modal(`<h3>回覆 ${esc(r.nickname)}</h3><p class="sub">${RP_CAT[r.cat] || ''}　${esc(r.text || '')}</p>
+    <div class="field"><label>快速回覆</label><div class="row">${RP_TPL.map((t, i) => `<button class="btn sm" data-t="${i}">${esc(t.slice(0, 10))}…</button>`).join('')}</div></div>
+    <div class="field"><label>回覆內容（玩家會在「我的回報」看到）</label><textarea id="r-txt" rows="3" maxlength="200"></textarea></div>
+    <div class="row"><div class="field" style="flex:1"><label>補償銀幣（不補償填 0）</label><input id="r-comp" type="number" inputmode="numeric" value="0" min="0" max="5000"></div>
+      <div class="field" style="flex:1"><label>狀態</label><select id="r-st"><option value="doing">處理中</option><option value="done">已完成</option></select></div></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn" data-close>取消</button><button class="btn pri" id="r-ok">送出</button></div>`, (box, close) => {
+    box.querySelector('#r-txt').value = r.reply || ''; box.querySelector('#r-st').value = 'done';
+    box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { box.querySelector('#r-txt').value = RP_TPL[+b.dataset.t]; });
+    box.querySelector('#r-ok').onclick = async () => {
+      const reply = box.querySelector('#r-txt').value.trim(), comp = Math.max(0, Math.min(5000, Math.round(+box.querySelector('#r-comp').value || 0))), st = box.querySelector('#r-st').value;
+      if (!reply) return toast('請填寫回覆內容');
+      try {
+        if (comp) { if (!p) return toast('找不到這個帳號，無法補償'); await api.editPlayer(r.uid, { coinAdj: comp, reason: '客服補償' }); p.coins += comp; }
+        await api.updateReport(r._id, { reply, status: st, comp: (r.comp || 0) + comp, replyAt: Date.now(), by: me.email });
+        await api.setCtrl(r.uid, { reportReply: Date.now() });
+        await api.log('客服回覆', r.nickname, `${RP_CAT[r.cat] || r.cat}：${reply.slice(0, 30)}${comp ? `；補償 +${comp}` : ''}`);
+        Object.assign(r, { reply, status: st, comp: (r.comp || 0) + comp, replyAt: Date.now(), by: me.email });
+        close(); toast('已回覆'); renderReports();
+        const open = RP.filter(x => x.status === 'open').length; $('rp-n').textContent = open; $('rp-n').classList.toggle('hide', !open);
+      } catch (e) { toast('失敗：' + (e.code || e.message)); }
+    };
+  });
+}
+
+// =================== v21 留存分析 ===================
+const addDays = (k, n) => { const d = new Date(k + 'T00:00:00'); d.setDate(d.getDate() + n); return dkey(d); };
+const lastActive = p => { const k = Object.keys(p.days || {}).sort().pop(); return k ? new Date(k + 'T12:00:00').getTime() : (p.updatedAt || p.createdAt || 0); };
+function renderRetention() {
+  const el = $('s-ret'), today = dkey(new Date());
+  const rate = n => {   // 第 n 天留存：建立滿 n 天的玩家中，第 n 天有打牌的比例
+    const E = P.filter(p => p.createdAt && addDays(dkey(new Date(p.createdAt)), n) <= today && addDays(dkey(new Date(p.createdAt)), n) >= dayList(60)[0]);
+    const k = E.filter(p => (p.days || {})[addDays(dkey(new Date(p.createdAt)), n)]).length;
+    return { r: E.length ? k / E.length : 0, n: E.length };
+  };
+  const wk1 = (() => { const E = P.filter(p => p.createdAt && addDays(dkey(new Date(p.createdAt)), 7) <= today && dkey(new Date(p.createdAt)) >= dayList(60)[0]);
+    const k = E.filter(p => { const c = dkey(new Date(p.createdAt)); for (let i = 1; i <= 7; i++) if ((p.days || {})[addDays(c, i)]) return true; return false; }).length; return { r: E.length ? k / E.length : 0, n: E.length }; })();
+  const d1 = rate(1), d7 = rate(7), d30 = rate(30);
+  // 週世代：近 8 週建立帳號的玩家，在之後每一週有沒有打牌
+  const mon = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+  const thisMon = mon(new Date()), rows = [];
+  for (let w = 7; w >= 0; w--) {
+    const st = new Date(thisMon); st.setDate(st.getDate() - 7 * w);
+    const C = P.filter(p => p.createdAt && mon(p.createdAt).getTime() === st.getTime());
+    const cells = [];
+    for (let k = 0; k <= 7 - w; k++) {
+      const a = new Date(st); a.setDate(a.getDate() + 7 * k); const ks = Array.from({ length: 7 }, (_, i) => { const d = new Date(a); d.setDate(d.getDate() + i); return dkey(d); });
+      cells.push(C.length ? C.filter(p => ks.some(x => (p.days || {})[x])).length / C.length : null);
+    }
+    rows.push({ label: `${st.getMonth() + 1}/${st.getDate()} 週`, n: C.length, cells });
+  }
+  const shade = v => v == null ? 'background:#f6f1ea;color:#bbb' : `background:rgba(37,125,224,${0.08 + v * 0.85});color:${v > 0.5 ? '#fff' : 'var(--ink)'}`;
+  // 流失風險：累積 5 局以上、7～30 天沒打牌
+  const now = Date.now(), risk = P.filter(p => (p.stats && p.stats.rounds || 0) >= 5 && !(CT[p._id] || {}).ban && now - lastActive(p) >= 7 * 864e5 && now - lastActive(p) < 30 * 864e5).sort((a, b) => lastActive(b) - lastActive(a));
+  const lost = P.filter(p => now - lastActive(p) >= 30 * 864e5).length;
+  const back = P.filter(p => { const ks = Object.keys(p.days || {}).sort(); const last7 = ks.filter(k => k >= dayList(7)[0]); if (!last7.length) return false; const prev = ks.filter(k => k < dayList(7)[0]).pop(); return prev && (new Date(last7[0]) - new Date(prev)) / 864e5 >= 14; }).length;
+  const pct = x => Math.round(x.r * 100) + '%';
+  el.innerHTML = `<div class="kpis">
+      <div class="kpi"><small>次日留存</small><b>${pct(d1)}</b><i>註冊隔天有回來打牌（樣本 ${d1.n}）</i></div>
+      <div class="kpi"><small>第一週回訪</small><b>${pct(wk1)}</b><i>註冊後 7 天內回來過（樣本 ${wk1.n}）</i></div>
+      <div class="kpi"><small>7 日留存</small><b>${pct(d7)}</b><i>註冊第 7 天有打牌（樣本 ${d7.n}）</i></div>
+      <div class="kpi"><small>30 日留存</small><b>${pct(d30)}</b><i>註冊第 30 天有打牌（樣本 ${d30.n}）</i></div>
+      <div class="kpi"><small>流失風險</small><b>${risk.length}</b><i>常玩但 7–30 天沒來</i></div>
+      <div class="kpi"><small>已流失／近期回流</small><b>${lost}／${back}</b><i>30 天以上沒來／隔 14 天以上又回來</i></div></div>
+    <div class="card"><h2>週世代留存</h2><p class="sub">每一列是同一週註冊的玩家，格子是之後第幾週還有打牌的比例；顏色越深越好。</p>
+      <div style="overflow-x:auto"><table class="heat"><tr><th style="text-align:left">註冊週</th><th>人數</th>${[0, 1, 2, 3, 4, 5, 6, 7].map(k => `<th>第${k}週</th>`).join('')}</tr>
+      ${rows.map(r => `<tr><td class="lbl">${r.label}</td><td class="lbl" style="text-align:center">${r.n}</td>${[0, 1, 2, 3, 4, 5, 6, 7].map(k => { const v = r.cells[k]; return k < r.cells.length ? `<td style="${shade(r.n ? v : null)}" title="${r.n ? Math.round(v * 100) + '%' : '無人'}">${r.n ? Math.round(v * 100) + '%' : '—'}</td>` : '<td></td>'; }).join('')}</tr>`).join('')}</table></div></div>
+    <div class="card"><h2>流失風險名單（${risk.length}）</h2><p class="sub">累積打過 5 局以上，但最近 7～30 天沒有打牌。可以勾選後送「想念你」關懷銀幣，玩家下次上線會收到通知。</p>
+      <div class="row" style="margin-bottom:8px"><label class="switch" style="font-weight:500"><input type="checkbox" id="rk-all"> 全選</label>
+        <input id="rk-amt" type="number" value="300" min="1" max="2000" style="width:100px"> 銀幣
+        <input id="rk-msg" maxlength="20" value="好久不見，想念你！" style="flex:1;min-width:150px">
+        <button class="btn pri" id="rk-send">送出關懷</button><button class="btn" id="rk-csv">下載名單</button></div>
+      <table class="mini"><tr><th></th><th>暱稱</th><th>最後打牌</th><th class="n">累積局數</th><th class="n">打牌天數</th></tr>
+      ${risk.map(p => `<tr><td><input type="checkbox" class="rk" value="${esc(p._id)}"></td><td>${esc(p.nickname)}</td><td>${ago(lastActive(p))}</td><td class="n">${fmt(p.stats.rounds)}</td><td class="n">${Object.keys(p.days || {}).length}</td></tr>`).join('') || '<tr><td colspan="5">目前沒有流失風險的玩家</td></tr>'}</table></div>
+    <p class="note">留存以「當天有打牌」計算，樣本少時百分比波動大，看趨勢比看單一數字重要。玩家每日紀錄保留 60 天，所以只計算近 60 天。</p>`;
+  $('rk-all').onchange = e => el.querySelectorAll('.rk').forEach(c => c.checked = e.target.checked);
+  $('rk-csv').onclick = () => download(`流失風險名單_${today}.csv`, [['玩家編號', '暱稱', '最後打牌', '累積局數', '打牌天數']].concat(risk.map(p => [p.playerId, p.nickname, dstr(lastActive(p)), p.stats.rounds, Object.keys(p.days || {}).length])));
+  $('rk-send').onclick = async () => {
+    const ids = [...el.querySelectorAll('.rk:checked')].map(c => c.value), amt = Math.round(+$('rk-amt').value || 0), msg = $('rk-msg').value.trim() || '好久不見，想念你！';
+    if (!ids.length) return toast('請先勾選玩家'); if (amt < 1 || amt > 2000) return toast('銀幣請填 1～2000');
+    if (!confirm(`送 ${ids.length} 位玩家每人 ${amt} 銀幣？`)) return;
+    let ok = 0;
+    for (const id of ids) { try { await api.editPlayer(id, { coinAdj: amt, reason: msg }); const p = P.find(x => x._id === id); if (p) p.coins += amt; ok++; } catch (e) { } }
+    await api.log('關懷銀幣', `${ok} 位玩家`, `每人 +${amt}（${msg}）`); toast(`已送出 ${ok} 位`); renderRetention();
+  };
+}
+
+// =================== v21 活動與任務設定 ===================
+const WK_POOL = [['win5', 1, '胡牌 5 次'], ['self2', 1, '自摸 2 次'], ['rounds10', 1, '打滿 10 局'], ['win8', 2, '胡牌 8 次'], ['self4', 2, '自摸 4 次'], ['menqing2', 2, '門清胡牌 2 次'], ['pong1', 2, '胡一次碰碰胡'], ['hun1', 2, '胡一次混一色'],
+  ['dragon2', 2, '胡牌時有中發白刻子 2 次'], ['nodeal5', 2, '連續 5 局不放槍'], ['mp3', 2, '在麻將館和真人打 3 局'], ['qing1', 3, '胡一次清一色'], ['tai5', 3, '胡一把 5 台以上'], ['win12', 3, '胡牌 12 次']];
+const LV = ['', '易', '中', '難'];
+function isoWeek(d = new Date()) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day);
+  const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return `${t.getUTCFullYear()}-W${String(Math.ceil(((t - y0) / 864e5 + 1) / 7)).padStart(2, '0')}`;
+}
+function autoTasks(wk, off) {   // 與遊戲端相同的抽選規則
+  let h = 0; for (const ch of wk) h = (h * 131 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => { h = (h * 1103515245 + 12345) >>> 0; return h / 4294967296; };
+  const pickN = (lv, n) => { const pool = WK_POOL.filter(t => t[1] === lv && !off.includes(t[0])).slice(); const out = []; while (n-- > 0 && pool.length) out.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]); return out; };
+  const n = 2 + Math.floor(rnd() * 4), e = Math.min(2, Math.max(1, Math.round(n / 2))), hard = n >= 4 ? 1 : 0, mid = Math.max(0, n - e - hard);
+  const list = pickN(1, e).concat(pickN(2, mid), pickN(3, hard));
+  return list.filter((t, i) => !list.slice(0, i).some(x => x[0].replace(/\d+/, '') === t[0].replace(/\d+/, '')));
+}
+async function renderCfg() {
+  const el = $('s-cfg'); el.innerHTML = '<p>讀取中…</p>';
+  const c = Object.assign({ daily: 500, aid: 300, redpackMax: 5, redpackMul: 1, wkPrize: { 1: 30, 2: 60, 3: 100 }, wkAll: 100, wkOff: [], event: {} }, await api.getGame().catch(() => ({})));
+  c.wkPrize = Object.assign({ 1: 30, 2: 60, 3: 100 }, c.wkPrize); c.event = Object.assign({ on: false, name: '', from: '', to: '', mul: 2 }, c.event || {});
+  const wk = isoWeek(), picked = c.wkPick && c.wkPick.wk === wk ? c.wkPick.ids : null;
+  const num = (id, label, v, hint) => `<div class="field"><label>${label}</label><input id="${id}" type="number" inputmode="numeric" value="${esc(v)}">${hint ? `<small class="sub">${hint}</small>` : ''}</div>`;
+  el.innerHTML = `
+    <div class="card"><h2>🎉 限時活動</h2><p class="sub">活動期間每日銀幣、福氣紅包、週任務獎勵都乘上倍數；玩家進遊戲會看到活動提示，跑馬燈也會顯示。</p>
+      <label class="switch"><input type="checkbox" id="ev-on"> 開啟活動</label>
+      <div class="cfg-grid" style="margin-top:8px"><div class="field"><label>活動名稱</label><input id="ev-name" maxlength="16" placeholder="例如：平安夜節慶週"></div>
+        <div class="field"><label>開始日期</label><input id="ev-from" type="date"></div><div class="field"><label>結束日期</label><input id="ev-to" type="date"></div>
+        <div class="field"><label>獎勵倍數</label><select id="ev-mul"><option value="1">不加倍（只顯示活動）</option><option value="1.5">1.5 倍</option><option value="2">2 倍</option><option value="3">3 倍</option></select></div></div></div>
+    <div class="card"><h2>📅 本週任務（${wk}）</h2><p class="sub">預設每週自動抽 2～5 個；也可以自己指定這週的任務（最多 5 個，只對本週有效）。</p>
+      <div class="seg" id="pk-mode"><button data-m="auto" class="${picked ? '' : 'on'}">自動抽選</button><button data-m="pick" class="${picked ? 'on' : ''}">自己指定</button></div>
+      <p class="sub" id="pk-auto" style="margin-top:8px"></p>
+      <div class="tasks ${picked ? '' : 'hide'}" id="pk-list" style="margin-top:8px">${WK_POOL.map(t => `<label><input type="checkbox" class="pk" value="${t[0]}" ${picked && picked.includes(t[0]) ? 'checked' : ''}><span class="lv lv${t[1]}">${LV[t[1]]}</span>${esc(t[2])}</label>`).join('')}</div></div>
+    <div class="card"><h2>🗂️ 任務池</h2><p class="sub">取消勾選的任務不會被自動抽到（例如麻將館還沒人氣時，先停用「和真人打 3 局」）。</p>
+      <div class="tasks">${WK_POOL.map(t => `<label><input type="checkbox" class="on-t" value="${t[0]}" ${c.wkOff.includes(t[0]) ? '' : 'checked'}><span class="lv lv${t[1]}">${LV[t[1]]}</span>${esc(t[2])}</label>`).join('')}</div></div>
+    <div class="card"><h2>🪙 獎勵數值</h2><p class="sub">改動會影響銀幣發放速度，請搭配總覽的「銀幣發出與回收」觀察是否通膨。</p>
+      <div class="cfg-grid">${num('c-daily', '每日基本銀幣', c.daily, '預設 500')}${num('c-aid', '救濟金（銀幣低於 100）', c.aid, '預設 300')}${num('c-rpmax', '福氣紅包每天上限', c.redpackMax, '預設 5 個')}
+        <div class="field"><label>福氣紅包金額倍率</label><select id="c-rpmul">${[0.5, 1, 1.5, 2].map(v => `<option value="${v}" ${+c.redpackMul === v ? 'selected' : ''}>${v} 倍</option>`).join('')}</select></div>
+        ${num('c-w1', '週任務獎勵（易）', c.wkPrize[1])}${num('c-w2', '週任務獎勵（中）', c.wkPrize[2])}${num('c-w3', '週任務獎勵（難）', c.wkPrize[3])}${num('c-wall', '全部完成加碼', c.wkAll)}</div></div>
+    <p style="text-align:right"><button class="btn" id="c-reset">恢復預設值</button> <button class="btn pri" id="c-save">儲存並發布</button></p>`;
+  $('ev-on').checked = !!c.event.on; $('ev-name').value = c.event.name || ''; $('ev-from').value = c.event.from || ''; $('ev-to').value = c.event.to || ''; $('ev-mul').value = String(c.event.mul || 1);
+  const offNow = () => [...el.querySelectorAll('.on-t')].filter(x => !x.checked).map(x => x.value);
+  const showAuto = () => { $('pk-auto').innerHTML = '自動抽選的本週任務：' + autoTasks(wk, offNow()).map(t => `<span class="lv lv${t[1]}">${LV[t[1]]}</span> ${esc(t[2])}`).join('、'); };
+  showAuto(); el.querySelectorAll('.on-t').forEach(x => x.onchange = showAuto);
+  let mode = picked ? 'pick' : 'auto';
+  el.querySelectorAll('#pk-mode button').forEach(b => b.onclick = () => { mode = b.dataset.m; el.querySelectorAll('#pk-mode button').forEach(x => x.classList.toggle('on', x === b)); $('pk-list').classList.toggle('hide', mode !== 'pick'); $('pk-auto').classList.toggle('hide', mode === 'pick'); });
+  if (picked) $('pk-auto').classList.add('hide');
+  $('c-reset').onclick = () => { if (confirm('把獎勵數值恢復成預設值？（活動與任務設定不變）')) { $('c-daily').value = 500; $('c-aid').value = 300; $('c-rpmax').value = 5; $('c-rpmul').value = '1'; $('c-w1').value = 30; $('c-w2').value = 60; $('c-w3').value = 100; $('c-wall').value = 100; } };
+  $('c-save').onclick = async () => {
+    const n = (id, lo, hi) => { const v = Math.round(+$(id).value); if (!Number.isFinite(v) || v < lo || v > hi) throw new Error(`${$(id).previousElementSibling.textContent} 請填 ${lo}～${hi}`); return v; };
+    try {
+      const o = { daily: n('c-daily', 0, 5000), aid: n('c-aid', 0, 5000), redpackMax: n('c-rpmax', 0, 20), redpackMul: +$('c-rpmul').value,
+        wkPrize: { 1: n('c-w1', 0, 2000), 2: n('c-w2', 0, 2000), 3: n('c-w3', 0, 2000) }, wkAll: n('c-wall', 0, 2000), wkOff: offNow(),
+        event: { on: $('ev-on').checked, name: $('ev-name').value.trim(), from: $('ev-from').value, to: $('ev-to').value, mul: +$('ev-mul').value } };
+      if (o.event.on && (!o.event.name || !o.event.from || !o.event.to)) throw new Error('活動要填名稱與起訖日期');
+      if (o.event.on && o.event.from > o.event.to) throw new Error('結束日期要在開始日期之後');
+      if (mode === 'pick') { const ids = [...el.querySelectorAll('.pk:checked')].map(x => x.value); if (!ids.length || ids.length > 5) throw new Error('自己指定請勾 1～5 個任務'); o.wkPick = { wk, ids }; }
+      else o.wkPick = null;
+      if (WK_POOL.filter(t => !o.wkOff.includes(t[0]) && t[1] === 1).length === 0) throw new Error('「易」的任務至少要留一個');
+      await api.setGame(o);
+      await api.log('更新活動任務設定', '', `每日 ${o.daily}、救濟 ${o.aid}、週任務 ${o.wkPrize[1]}/${o.wkPrize[2]}/${o.wkPrize[3]}+${o.wkAll}${o.event.on ? `；活動「${o.event.name}」${o.event.from}～${o.event.to} ×${o.event.mul}` : ''}${o.wkPick ? '；指定本週任務 ' + o.wkPick.ids.join(',') : ''}`);
+      toast('已發布，玩家下次進遊戲（或在線上時）就會套用');
+    } catch (e) { toast(e.message); }
+  };
 }
 
 // ---------- 牌桌 ----------

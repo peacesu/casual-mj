@@ -771,7 +771,7 @@
         <div class="acct-row"><img class="avatar" src="assets/av${AVATARS[0]}.webp" alt=""><div><b id="acct-nick"></b><br><small>玩家編號 ${profile ? profile.playerId : ''}｜${profile ? PROVIDER_TXT[profile.provider] || '' : ''} 登入${profile && profile.phoneMasked ? '（' + profile.phoneMasked + '）' : ''}</small></div></div>
         <div class="nick-edit"><input id="nick-input" maxlength="8" aria-label="修改暱稱"><button class="btn-pass" id="btn-nick">改暱稱</button></div>
         <p class="field-err" id="nick-err"></p>
-        <div class="row-btns" style="margin-top:4px"><button class="btn-pass" id="btn-records">📒 我的紀錄</button><button class="btn-pass" id="btn-install">📲 加到桌面</button><button class="btn-pass" id="btn-logout"${running ? ' disabled' : ''}>登出</button></div>
+        <div class="row-btns" style="margin-top:4px"><button class="btn-pass" id="btn-records">📒 我的紀錄</button><button class="btn-pass" id="btn-report">🙋 客服回報</button><button class="btn-pass" id="btn-install">📲 加到桌面</button><button class="btn-pass" id="btn-logout"${running ? ' disabled' : ''}>登出</button></div>
         ${running ? '<p class="label-sm" style="color:#777">打完這局才能登出</p>' : ''}
       </div>
       <div class="set-row col"><span>我的開場語（開局時自動說）</span>
@@ -829,6 +829,7 @@
     sh.querySelector('#btn-open').addEventListener('click', () => saveOpen(oi.value));
     sh.querySelector('#btn-open-try').addEventListener('click', () => { setMyVoice(); AU.speakAs('me', oi.value || DEFAULT_OPEN, settings.voice); });
     sh.querySelector('#btn-records').addEventListener('click', () => { $('ov-settings').classList.remove('show'); showRecords(); });
+    const rpb = sh.querySelector('#btn-report'); if (rpb) rpb.addEventListener('click', () => { $('ov-settings').classList.remove('show'); openReport(); });
     sh.querySelector('#btn-install').addEventListener('click', () => { $('ov-settings').classList.remove('show'); installApp(); });
     sh.querySelector('#btn-logout').addEventListener('click', () => {
       if (running) return;
@@ -1038,8 +1039,13 @@
     if (c.patch && Acc.applyPatch(profile, c.patch)) {
       NAMES[0] = profile.nickname; game.players[0].name = profile.nickname; game.players[0].coins = profile.coins;
       const n = $('me-name'); if (n) n.textContent = profile.nickname;
-      toast(c.patch.coinAdj ? `管理員${c.patch.coinAdj > 0 ? '補發' : '調整'}銀幣 ${c.patch.coinAdj > 0 ? '+' : ''}${c.patch.coinAdj}` : '管理員更新了你的資料');
+      const why = c.patch.reason ? `（${c.patch.reason}）` : '';
+      toast(c.patch.coinAdj ? `${c.patch.coinAdj > 0 ? '🎁 收到銀幣 +' : '銀幣調整 '}${c.patch.coinAdj}${why}` : '管理員更新了你的資料');
       render && render();
+    }
+    if (c.reportReply && c.reportReply > (store.get('rpSeen') || 0)) {
+      store.set('rpSeen', c.reportReply);
+      toast('🙋 客服回覆了你的問題，到「客服回報」查看'); say('客服回覆你了');
     }
     if (c.kick && c.kick > SESSION_T) {
       toast('管理員已協助你離開牌桌，馬上帶你回銀家小鎮');
@@ -1052,8 +1058,63 @@
     if (notice && noticeShown !== notice.text) { noticeShown = notice.text; toast('📢 ' + notice.text); }
     if (n && n.maint) blockScreen('🛠️ 系統維護中', n.maintMsg || '銀家正在維護，請稍後再回來玩。', false);
   }
+  const eventText = e => `🎉 ${e.name || '限時活動'}${Acc.eventMul() > 1 ? `：每日銀幣、紅包、週任務獎勵 ×${Acc.eventMul()}` : ''}${e.to ? `（到 ${e.to.slice(5).replace('-', '/')}）` : ''}`;
+  let evShown = '';
+  function onGameCfg() {
+    applyGameCfg();
+    const e = Acc.activeEvent && Acc.activeEvent();
+    if (e && profile && evShown !== (e.name || '') + e.to) { evShown = (e.name || '') + e.to; setTimeout(() => toast(eventText(e)), 1800); }
+  }
+  // ---------- v21 客服回報 ----------
+  const RP_CATS = [['stuck', '🧊 畫面卡住'], ['net', '📶 斷線'], ['coin', '🪙 銀幣不對'], ['account', '👤 帳號問題'], ['idea', '💡 建議'], ['other', '❓ 其他']];
+  function reportContext() {
+    const scr = [...document.querySelectorAll('.screen.show')].map(e => e.id).join(',') || (game.wall.length ? 'table' : 'lobby');
+    return { screen: scr, mp: !!(window.YJMP && YJMP.active && YJMP.active()), coins: profile ? profile.coins : 0, ver: 'v21',
+      ua: navigator.userAgent.slice(0, 160), w: innerWidth + 'x' + innerHeight, hist: profile ? (profile.history || []).slice(0, 5).map(h => `${h.kind}:${h.delta}`).join(' ') : '' };
+  }
+  function openReport() {
+    let el = $('ov-report');
+    if (!el) { el = document.createElement('div'); el.id = 'ov-report'; el.className = 'ov-block'; document.body.appendChild(el); }
+    const draft = { cat: '' };
+    const form = () => {
+      el.innerHTML = `<div class="ob-card rp-form"><h2>🙋 客服回報</h2><p class="label-sm">遇到什麼問題？點一個就好</p>
+        <div class="rp-cats">${RP_CATS.map(([k, t]) => `<button data-c="${k}" class="${draft.cat === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+        <textarea id="rp-txt" maxlength="300" rows="3" placeholder="想多說一點可以寫在這裡（可以不寫）"></textarea>
+        <p class="label-sm">會一起附上目前的畫面、銀幣和裝置資訊，方便客服查問題。</p>
+        <div class="row-btns"><button class="btn-pass" id="rp-mine">📮 我的回報</button><button class="btn-pass" id="rp-x">取消</button><button class="btn-primary" id="rp-send">送出</button></div></div>`;
+      el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { draft.cat = b.dataset.c; draft.txt = el.querySelector('#rp-txt').value; form(); el.querySelector('#rp-txt').value = draft.txt || ''; });
+      el.querySelector('#rp-x').onclick = () => el.classList.remove('show');
+      el.querySelector('#rp-mine').onclick = mine;
+      el.querySelector('#rp-send').onclick = async () => {
+        if (!draft.cat) { toast('請先點選問題類型'); return; }
+        const day = Acc.today(), cnt = store.get('rpCount') || {};
+        if (cnt.d === day && cnt.n >= 5) { toast('今天已經回報 5 次了，客服會盡快處理'); return; }
+        try {
+          await Acc.submitReport({ cat: draft.cat, text: el.querySelector('#rp-txt').value.trim().slice(0, 300), nickname: profile.nickname, playerId: profile.playerId, ctx: reportContext() });
+          store.set('rpCount', { d: day, n: cnt.d === day ? cnt.n + 1 : 1 });
+          el.classList.remove('show'); toast('已送出，客服回覆時會通知你'); say('收到了，客服會盡快幫你處理');
+        } catch (e) { toast(e.message || '送出失敗，請稍後再試'); }
+      };
+    };
+    const mine = async () => {
+      el.innerHTML = `<div class="ob-card rp-form"><h2>📮 我的回報</h2><div id="rp-list"><p>讀取中…</p></div><div class="row-btns"><button class="btn-pass" id="rp-back">◀ 返回</button></div></div>`;
+      el.querySelector('#rp-back').onclick = form;
+      const L = await Acc.myReports().catch(() => []);
+      const ST = { open: '等待處理', doing: '處理中', done: '已完成' };
+      el.querySelector('#rp-list').innerHTML = L.length ? L.map(r => `<div class="rp-item"><b>${(RP_CATS.find(c => c[0] === r.cat) || ['', '其他'])[1]}</b><span class="rp-st ${r.status}">${ST[r.status] || r.status}</span>
+        <small>${new Date(r.t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</small>
+        ${r.text ? `<p class="rp-q"></p>` : ''}${r.reply ? `<p class="rp-a">💬 客服：<span></span>${r.comp ? `<br>🎁 補償銀幣 +${r.comp}` : ''}</p>` : ''}</div>`).join('') : '<p>還沒有回報紀錄</p>';
+      el.querySelectorAll('.rp-item').forEach((d, i) => { const q = d.querySelector('.rp-q'), a = d.querySelector('.rp-a span'); if (q) q.textContent = L[i].text; if (a) a.textContent = L[i].reply; });
+    };
+    if (!Acc.cloudBackend()) {
+      el.innerHTML = `<div class="ob-card"><h2>🙋 客服回報</h2><p>線上回報需要用 Google 或 LINE 登入的正式版（peacesu.github.io/casual-mj）。</p><button class="btn-primary" id="rp-x">我知道了</button></div>`;
+      el.classList.add('show'); el.querySelector('#rp-x').onclick = () => el.classList.remove('show'); return;
+    }
+    form(); el.classList.add('show');
+  }
   function enterGame(returning) {
-    if (!watching) { watching = true; Acc.watch(onCtrl, onConfig); }
+    applyGameCfg();
+    if (!watching) { watching = true; Acc.watch(onCtrl, onConfig, onGameCfg); }
     NAMES[0] = profile.nickname; game.players[0].name = profile.nickname;
     if (profile.mode && MODES[profile.mode] && profile.mode !== settings.mode) { settings.mode = profile.mode; store.set('settings', settings); }
     AU.setRate && AU.setRate(M().npcRate);
@@ -1731,7 +1792,7 @@
     s.innerHTML = `<div class="pz-top"><b class="pz-brand">銀家 EnJoy</b>
         <button class="pz-chip" id="pz-me"><img src="assets/av${settings.avatar}.webp" alt=""><span class="pz-nm"></span></button>
         <span class="pz-coins"><i class="coin"></i>${p.coins}</span>
-        ${isStandalone() ? '' : '<button class="pz-btn" id="pz-inst" aria-label="加到桌面">📲</button>'}<button class="pz-btn" id="pz-set" aria-label="設定">⚙</button></div>
+        ${isStandalone() ? '' : '<button class="pz-btn" id="pz-inst" aria-label="加到桌面">📲</button>'}<button class="pz-btn" id="pz-help" aria-label="客服回報">🙋</button><button class="pz-btn" id="pz-set" aria-label="設定">⚙</button></div>
       <div class="pz-scroll" id="pz-scroll"><div class="pz-stage" id="pz-stage">
         <img class="pz-bg" src="assets/plaza.webp" alt="銀家小鎮">
         <button class="pz-hot hot-mj" data-go="mj" aria-label="進入銀家麻將"></button>
@@ -1760,6 +1821,7 @@
     };
     s.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
     s.querySelector('#pz-set').addEventListener('click', showSettings);
+    s.querySelector('#pz-help').addEventListener('click', openReport);
     s.querySelector('#pz-me').addEventListener('click', () => showRecords('sum'));
     const ib = s.querySelector('#pz-inst'); if (ib) ib.addEventListener('click', installApp);
     s.classList.add('show');
@@ -1884,7 +1946,14 @@
     }).catch(() => { });
   }
   // ---------- 本週任務 ----------
-  const WK_PRIZE = { 1: 30, 2: 60, 3: 100 }, WK_ALL = 100;
+  const WK_PRIZE = { 1: 30, 2: 60, 3: 100 }; let WK_ALL = 100;
+  // v21 後台營運設定（config/game）：週任務獎勵、停用任務、指定任務、活動加倍
+  function applyGameCfg() {
+    const c = Acc.gameCfg ? Acc.gameCfg() : {}, mul = Acc.eventMul ? Acc.eventMul() : 1, wp = c.wkPrize || {};
+    const n = (v, d) => { v = Math.round(+v); return Number.isFinite(v) && v >= 0 && v <= 2000 ? v : d; };
+    WK_PRIZE[1] = Math.round(n(wp[1], 30) * mul); WK_PRIZE[2] = Math.round(n(wp[2], 60) * mul); WK_PRIZE[3] = Math.round(n(wp[3], 100) * mul);
+    WK_ALL = Math.round(n(c.wkAll, 100) * mul);
+  }
   const WEEKLY_POOL = [
     { id: 'win5', lv: 1, text: '胡牌 5 次', need: 5, hit: (r, c) => c.iWon },
     { id: 'self2', lv: 1, text: '自摸 2 次', need: 2, hit: (r, c) => c.iWon && r.selfDraw },
@@ -1908,10 +1977,16 @@
     return `${t.getUTCFullYear()}-W${String(Math.ceil(((t - y0) / 864e5 + 1) / 7)).padStart(2, '0')}`;
   }
   function weeklyTasks(wk = isoWeek()) {
+    const gc = Acc.gameCfg ? Acc.gameCfg() : {};
+    if (gc.wkPick && gc.wkPick.wk === wk && Array.isArray(gc.wkPick.ids)) {   // 後台指定本週任務
+      const L = gc.wkPick.ids.map(id => WEEKLY_POOL.find(t => t.id === id)).filter(Boolean).slice(0, 5);
+      if (L.length >= 1) return L;
+    }
+    const OFF = Array.isArray(gc.wkOff) ? gc.wkOff : [];
     // 全站同一週同一組任務：2～5 個（易 1–2、中 1–2、難 0–1）
     let h = 0; for (const ch of wk) h = (h * 131 + ch.charCodeAt(0)) >>> 0;
     const rnd = () => { h = (h * 1103515245 + 12345) >>> 0; return h / 4294967296; };
-    const pickN = (lv, n) => { const pool = WEEKLY_POOL.filter(t => t.lv === lv).slice(); const out = []; while (n-- > 0 && pool.length) out.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]); return out; };
+    const pickN = (lv, n) => { const pool = WEEKLY_POOL.filter(t => t.lv === lv && !OFF.includes(t.id)).slice(); const out = []; while (n-- > 0 && pool.length) out.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]); return out; };
     const n = 2 + Math.floor(rnd() * 4);   // 2..5
     const e = Math.min(2, Math.max(1, Math.round(n / 2))), hard = n >= 4 ? 1 : 0, mid = Math.max(0, n - e - hard);
     const list = pickN(1, e).concat(pickN(2, mid), pickN(3, hard));
@@ -1967,7 +2042,8 @@
     el.classList.toggle('show', playing);
     if (!playing) return;
     const w = curWeekly(), ts = weeklyTasks(w.wk).filter(t => !w.done[t.id]);
-    const items = (notice ? ['📢 ' + notice.text] : []).concat(ts.map(t => `📅 本週任務：${t.text}（${Math.min(t.need, w.prog[t.id] || 0)}/${t.need}）完成 +${WK_PRIZE[t.lv]}`)).concat(TIPS.map(t => '💡 ' + t));
+    const ev = Acc.activeEvent && Acc.activeEvent();
+    const items = (notice ? ['📢 ' + notice.text] : []).concat(ev ? [eventText(ev)] : []).concat(ts.map(t => `📅 本週任務：${t.text}（${Math.min(t.need, w.prog[t.id] || 0)}/${t.need}）完成 +${WK_PRIZE[t.lv]}`)).concat(TIPS.map(t => '💡 ' + t));
     if (!items.length) return;
     el.textContent = items[tickerI++ % items.length];
     el.classList.remove('run'); void el.offsetWidth; el.classList.add('run');

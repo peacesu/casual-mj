@@ -806,3 +806,18 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
 .ov-block.show{display:flex}
 .ob-card{background:#fffaf0;border-radius:22px;padding:24px 20px;max-width:380px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .ob-card h2{margin:0 0 10px;color:var(--brown)}.ob-card p{font-size:18px;line-height:1.6;margin:0 0 16px}
+
+/* ===== v21 客服回報 ===== */
+.rp-form{max-width:440px;width:100%;text-align:left;max-height:88vh;overflow:auto}
+.rp-form h2{text-align:center}
+.rp-cats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.rp-cats button{min-height:52px;border-radius:14px;border:3px solid #eadcbf;background:#fff;font-size:17px;font-weight:700}
+.rp-cats button.on{border-color:var(--sun-dark);background:#fff6d1}
+.rp-form textarea{width:100%;font:inherit;font-size:17px;border:2px solid #eadcbf;border-radius:12px;padding:8px;box-sizing:border-box}
+.rp-item{border-bottom:1px dashed #e4d4b4;padding:8px 0;font-size:16px}
+.rp-item small{display:block;color:#8a6d4a}
+.rp-st{margin-left:8px;font-size:13px;border-radius:6px;padding:1px 6px;background:#eee}
+.rp-st.open{background:#fff0c8}.rp-st.doing{background:#dcecff}.rp-st.done{background:#dff3e6}
+.rp-q{margin:4px 0;color:#5b4128}.rp-a{margin:4px 0;background:#eef8ea;border-radius:10px;padding:6px 8px}
+.ob-card{color:#3d2a17}
+.ob-card .label-sm{color:#7a5f3f}

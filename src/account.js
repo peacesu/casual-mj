@@ -15,8 +15,23 @@
   };
   const pad = n => String(n).padStart(2, '0');
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-  const DAILY = 500;      // 每日基本遊戲銀幣
-  const AID = 300;        // 銀幣快用完時，每天一次加碼
+  // v21 營運參數：預設值，可由後台 config/game 覆寫
+  const RULES = { daily: 500, aid: 300, redpackMax: 5, redpackMul: 1, event: null };
+  const num = (v, lo, hi, d) => { v = Math.round(+v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
+  let gameCfg = {};
+  function setRules(c) {
+    gameCfg = c && typeof c === 'object' ? c : {};
+    RULES.daily = num(gameCfg.daily, 0, 5000, 500); RULES.aid = num(gameCfg.aid, 0, 5000, 300);
+    RULES.redpackMax = num(gameCfg.redpackMax, 0, 20, 5); RULES.redpackMul = Math.max(0, Math.min(5, +gameCfg.redpackMul || 1));
+    RULES.event = gameCfg.event && gameCfg.event.on ? gameCfg.event : null;
+  }
+  // 活動加倍：在活動日期內回傳倍數（1～3），否則 1
+  function eventMul() {
+    const e = RULES.event; if (!e) return 1;
+    const d = today(); if ((e.from && d < e.from) || (e.to && d > e.to)) return 1;
+    return Math.max(1, Math.min(3, +e.mul || 1));
+  }
+  const activeEvent = () => { const e = RULES.event, d = today(); return e && (!e.from || d >= e.from) && (!e.to || d <= e.to) ? e : null; };
   const MAX_HISTORY = 200;   // 銀幣異動明細保留筆數
   const DAILY_LIMIT = 10;  // 每天最多 10 局
 
@@ -116,12 +131,13 @@
     return ctrlCache;
   }
   const watchers = [];
-  function watch(onCtrl, onConfig) {
+  function watch(onCtrl, onConfig, onGame) {
     watchers.forEach(f => { try { f(); } catch (e) { } }); watchers.length = 0;
     if (backend !== 'firebase' || cloud !== 'on' || !db) return;
     const err = e => console.warn('[後台控制]', e && e.code);
     watchers.push(docRef('ctrl/' + uid).onSnapshot(sn => onCtrl(snapData(sn)), err));
     watchers.push(docRef('config/notice').onSnapshot(sn => onConfig(snapData(sn)), err));
+    watchers.push(docRef('config/game').onSnapshot(sn => { setRules(snapData(sn)); onGame && onGame(gameCfg); }, err));
   }
   function applyPatch(p, patch) {
     if (!p || !patch || !patch.id || p.patchDone === patch.id) return false;
@@ -133,7 +149,23 @@
   }
   function dropLocal() { LS.set('profile', null); }
 
+  async function loadGameCfg() {
+    if (backend !== 'firebase' || cloud !== 'on') return;
+    try { setRules(snapData(await docRef('config/game').get())); } catch (e) { }
+  }
+  // v21 客服回報
+  async function submitReport(r) {
+    if (backend !== 'firebase' || cloud !== 'on') throw new Error('目前的版本還不能線上回報');
+    return db.collection('reports').add(Object.assign({ uid, t: Date.now(), status: 'open' }, r));
+  }
+  async function myReports() {
+    if (backend !== 'firebase' || cloud !== 'on') return [];
+    const q = await db.collection('reports').where('uid', '==', uid).limit(30).get();
+    return q.docs.map(d => Object.assign({ _id: d.id }, d.data())).sort((a, b) => b.t - a.t);
+  }
+
   async function find() {
+    await loadGameCfg();
     const ctl = await loadCtrl();
     const c = sanitize(await loadCloud());
     let l = sanitize(LS.get('profile', null));
@@ -203,17 +235,18 @@
   function grantDaily(p) {
     const d = today();
     if (p.lastDaily === d) return 0;
-    p.lastDaily = d; p.coins += DAILY; p.loginDays = (p.loginDays || 0) + 1;
-    push(p, { kind: 'daily', delta: DAILY });
-    return DAILY;
+    const amt = Math.round(RULES.daily * eventMul());
+    p.lastDaily = d; p.coins += amt; p.loginDays = (p.loginDays || 0) + 1;
+    push(p, { kind: 'daily', delta: amt });
+    return amt;
   }
 
   function grantAid(p) {
     const d = today();
     if (p.coins >= 100 || p.lastAid === d) return 0;
-    p.lastAid = d; p.coins += AID;
-    push(p, { kind: 'aid', delta: AID });
-    return AID;
+    p.lastAid = d; p.coins += RULES.aid;
+    push(p, { kind: 'aid', delta: RULES.aid });
+    return RULES.aid;
   }
 
   // kind: win | self | deal | paid | other | draw
@@ -248,11 +281,11 @@
     return true;
   }
   // 福氣紅包：每天最多 5 個
-  const REDPACK_DAILY = 5;
-  function canRedpack(p) { const d = today(); return !(p.redpackDay.date === d && p.redpackDay.n >= REDPACK_DAILY); }
+  function canRedpack(p) { const d = today(); return !(p.redpackDay.date === d && p.redpackDay.n >= RULES.redpackMax); }
   function grantRedpack(p, amt) {
     const d = today();
     if (p.redpackDay.date !== d) p.redpackDay = { date: d, n: 0 };
+    amt = Math.round(amt * RULES.redpackMul * eventMul());
     p.redpackDay.n++; p.redpacks++; p.coins += amt;
     push(p, { kind: 'redpack', delta: amt });
   }
@@ -281,7 +314,7 @@
 
   window.YJAccount = {
     roundsToday, DAILY_LIMIT, grant, logMission, leaderboard, signIn, signOut, realLogin, authUser, firebaseOn: () => fbOn, cloud: () => ({ db, fb, uid, backend, status: cloud }), backend: () => backend, MAX_HISTORY, quizDone, grantMatch, award, canRedpack, grantRedpack, academyDone, BADGE_REWARD, ACADEMY_REWARD,
-    ready, find, save, newProfile, watch, applyPatch, dropLocal, ctrl: () => ctrlCache, grantDaily, grantAid, recordRound, clean, today, DAILY, AID,
+    ready, find, save, newProfile, watch, applyPatch, dropLocal, ctrl: () => ctrlCache, grantDaily, grantAid, recordRound, clean, today, get DAILY() { return Math.round(RULES.daily * eventMul()); }, get AID() { return RULES.aid; }, setRules, eventMul, activeEvent, gameCfg: () => gameCfg, submitReport, myReports, cloudBackend: () => backend === 'firebase' && cloud === 'on',
     status: () => cloud,
     session: { get: () => LS.get('session', false), set: v => LS.set('session', !!v) },
   };
