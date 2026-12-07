@@ -821,3 +821,4 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
 .rp-q{margin:4px 0;color:#5b4128}.rp-a{margin:4px 0;background:#eef8ea;border-radius:10px;padding:6px 8px}
 .ob-card{color:#3d2a17}
 .ob-card .label-sm{color:#7a5f3f}
+.create-preview img.comp,.body-img.comp,.exit-body.comp{background:#fbf3e6;object-fit:contain;padding:6px 10px}

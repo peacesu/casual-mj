@@ -48,6 +48,41 @@
     }
     return { id: best, score: Math.floor(bs), max: Object.values(W).reduce((a, b) => a + b, 0) };
   }
+  // ---------- v22 分段組合人物：頭部／上身（含道具）／下身／鞋子 各取自含有該部件的預設造型 ----------
+  const HEAD_K = ['face', 'hair', 'color', 'head', 'deco'];
+  const presetWith = (g, k, v) => Object.keys(PRESETS).find(id => id.slice(-1) === g && PRESETS[id][k] === v);
+  function headPreset(look, last) {
+    let best = null, bs = -1;
+    for (const id in PRESETS) {
+      if (id.slice(-1) !== look.g) continue;
+      const p = PRESETS[id]; let s = 0;
+      HEAD_K.forEach(k => { if (p[k] === look[k]) s += W[k]; });
+      if (last && HEAD_K.includes(last) && p[last] === look[last]) s += 100;   // 剛改的部件一定要看得到
+      if (s > bs) { bs = s; best = id; }
+    }
+    return best;
+  }
+  function layout(look, last) {
+    const g = look.g, fb = g === 'f' ? '01f' : '01m';
+    const head = (last && HEAD_K.includes(last)) || !look.hp || look.hp.slice(-1) !== g ? headPreset(look, last) : look.hp;
+    return { head, torso: presetWith(g, 'top', look.top) || fb, legs: presetWith(g, 'bottom', look.bottom) || fb, feet: presetWith(g, 'shoes', look.shoes) || fb };
+  }
+  // 目前畫面上實際呈現的部件（頭部是整組的）
+  function shown(look, lay) {
+    const h = PRESETS[lay.head], t = PRESETS[lay.torso];
+    return { face: h.face, hair: h.hair, color: h.color, head: h.head, deco: h.deco, top: look.top, bottom: look.bottom, shoes: look.shoes, prop: t.prop };
+  }
+  const imgCache = {};
+  const loadImg = src => imgCache[src] || (imgCache[src] = new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; }));
+  const compCache = {};
+  async function compose(lay) {
+    const key = [lay.head, lay.torso, lay.legs, lay.feet].join('|');
+    if (compCache[key]) return compCache[key];
+    const ims = await Promise.all([['feet', lay.feet], ['legs', lay.legs], ['torso', lay.torso], ['head', lay.head]].map(([n, id]) => loadImg(`assets/layers/${n}-${id}.webp`)));
+    const c = document.createElement('canvas'); c.width = 300; c.height = 420;
+    const x = c.getContext('2d'); ims.forEach(i => x.drawImage(i, 0, 0));
+    return (compCache[key] = c.toDataURL('image/png'));
+  }
   const icon = (k, g, n) => k === 'color' ? `assets/parts/color-${String(n).padStart(2, '0')}.webp` : `assets/parts/${k}-${g}${n}.webp`;
   const name = (k, g, n) => k === 'color' ? COLORS[n - 1] : N[k][g][n - 1];
   const count = k => k === 'color' ? 8 : 5;
@@ -180,5 +215,5 @@
     return { face, hair, color, head, deco, top, how, rough: !!box.rough };
   }
 
-  window.YJAvatar = { CATS, PRESETS, COLORS, lookOf, match, icon, name, count, summary, analyze, preload: loadLandmarker };
+  window.YJAvatar = { layout, shown, compose, headPreset, CATS, PRESETS, COLORS, lookOf, match, icon, name, count, summary, analyze, preload: loadLandmarker };
 })();
