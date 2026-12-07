@@ -10,7 +10,7 @@
 
   const NAMES = ['我', '王阿姨', '李伯伯', '陳奶奶'];
   // 銀家 EnJoy Avatar（Q版角色）
-  const CHARS = window.YJAvatar.THEMES;   // v29：24 款預設公仔
+  const CHARS = window.YJAvatar.THEMES;   // v30：48 款預設公仔
   // 牌友：下家固定大東哥、上家固定小如姐，對家每局從三位長輩隨機
   const NPC_AV = { dong: 'dong', ru: 'ru', wang: '03f', li: '05m', chen: '04f' };
   const ELDERS = ['wang', 'li', 'chen'];
@@ -1897,7 +1897,7 @@
       </div>
       <div class="st-tabs">${AV.CATS.map(c => `<button data-tab="${c.k}" class="${c.k === cat.k ? 'on' : ''}">${c.t}</button>`).join('')}</div>
       <div class="st-grid ${cat.k === 'color' ? 'four' : ''}">${opts.join('')}</div>
-      <p class="st-hint">💡 人物會換成 24 款公仔中最像你搭配的一款，你剛選的那一項一定會出現；其他不同的地方會寫在人物下方。</p>
+      <p class="st-hint">💡 人物會換成同性別 24 款公仔中最像你搭配的一款，你剛選的那一項一定會出現；其他不同的地方會寫在人物下方。</p>
       <div class="row-btns"><button class="btn-pass" id="st-back">◀ ${draft.edit ? '取消' : '返回'}</button><button class="btn-primary btn-big" id="st-done">完成搭配 ▶</button></div>`;
     AV.compose(lay).then(u => { const im = box.querySelector('#st-img'); if (im) im.src = u; }).catch(() => { });
     box.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { draft.tab = b.dataset.tab; renderStudio(box); }));
