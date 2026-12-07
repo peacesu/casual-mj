@@ -108,9 +108,36 @@
     } catch (e) { return null; }
   }
 
+  // v20 後台控制：ctrl/<uid>（停權、踢出、刪除、修改）與 config/notice（公告、維護）
+  let ctrlCache = null;
+  async function loadCtrl() {
+    if (backend !== 'firebase' || cloud !== 'on') return null;
+    try { ctrlCache = snapData(await docRef('ctrl/' + uid).get()); } catch (e) { ctrlCache = null; }
+    return ctrlCache;
+  }
+  const watchers = [];
+  function watch(onCtrl, onConfig) {
+    watchers.forEach(f => { try { f(); } catch (e) { } }); watchers.length = 0;
+    if (backend !== 'firebase' || cloud !== 'on' || !db) return;
+    const err = e => console.warn('[後台控制]', e && e.code);
+    watchers.push(docRef('ctrl/' + uid).onSnapshot(sn => onCtrl(snapData(sn)), err));
+    watchers.push(docRef('config/notice').onSnapshot(sn => onConfig(snapData(sn)), err));
+  }
+  function applyPatch(p, patch) {
+    if (!p || !patch || !patch.id || p.patchDone === patch.id) return false;
+    if (patch.nickname) p.nickname = clean(patch.nickname) || p.nickname;
+    const adj = Math.round(patch.coinAdj || 0);
+    if (adj) { p.coins = Math.max(0, p.coins + adj); push(p, { kind: 'admin', delta: adj, note: String(patch.reason || '').slice(0, 30) }); }
+    p.patchDone = patch.id; p._lbDirty = true; save(p);
+    return true;
+  }
+  function dropLocal() { LS.set('profile', null); }
+
   async function find() {
+    const ctl = await loadCtrl();
     const c = sanitize(await loadCloud());
-    const l = sanitize(LS.get('profile', null));
+    let l = sanitize(LS.get('profile', null));
+    if (ctl && ctl.deleted && l && (l.createdAt || 0) < ctl.deleted) { dropLocal(); l = null; }   // 後台刪除過：不要用手機裡的舊資料復活
     if (c && l) return (c.updatedAt || 0) >= (l.updatedAt || 0) ? c : l;
     return c || l;
   }
@@ -162,7 +189,16 @@
     });
   }
 
-  function push(p, item) { p.history.unshift(Object.assign({ t: Date.now(), coinsAfter: p.coins }, item)); p.history.length = Math.min(p.history.length, MAX_HISTORY); }
+  function push(p, item) {
+    p.history.unshift(Object.assign({ t: Date.now(), coinsAfter: p.coins }, item)); p.history.length = Math.min(p.history.length, MAX_HISTORY);
+    // v20 每日銀幣帳：i 發出、o 回收、k 各來源淨額（後台儀表板用）
+    const v = Math.round(item.delta || 0); if (!v) return;
+    p.coinDays = p.coinDays && typeof p.coinDays === 'object' ? p.coinDays : {};
+    const d = today(), r = p.coinDays[d] = p.coinDays[d] || { i: 0, o: 0, k: {} };
+    if (v > 0) r.i += v; else r.o -= v;
+    const k = String(item.kind || 'other'); r.k[k] = (r.k[k] || 0) + v;
+    trimKeys(p.coinDays, 60);
+  }
 
   function grantDaily(p) {
     const d = today();
@@ -245,7 +281,7 @@
 
   window.YJAccount = {
     roundsToday, DAILY_LIMIT, grant, logMission, leaderboard, signIn, signOut, realLogin, authUser, firebaseOn: () => fbOn, cloud: () => ({ db, fb, uid, backend, status: cloud }), backend: () => backend, MAX_HISTORY, quizDone, grantMatch, award, canRedpack, grantRedpack, academyDone, BADGE_REWARD, ACADEMY_REWARD,
-    ready, find, save, newProfile, grantDaily, grantAid, recordRound, clean, today, DAILY, AID,
+    ready, find, save, newProfile, watch, applyPatch, dropLocal, ctrl: () => ctrlCache, grantDaily, grantAid, recordRound, clean, today, DAILY, AID,
     status: () => cloud,
     session: { get: () => LS.get('session', false), set: v => LS.set('session', !!v) },
   };

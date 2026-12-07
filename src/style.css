@@ -800,3 +800,9 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
 @media (min-width:700px){.st-grid{grid-template-columns:repeat(6,1fr)}.st-grid.four{grid-template-columns:repeat(8,1fr)}}
 .st-gender button{white-space:nowrap;font-size:15px;padding:0 4px}
 .av-g{align-items:center;margin:4px 0}.av-g span{font-weight:700;color:var(--brown);flex:none;padding:0 4px}
+
+/* ===== v20 後台控制畫面 ===== */
+.ov-block{position:fixed;inset:0;z-index:9999;background:rgba(40,25,10,.72);display:none;align-items:center;justify-content:center;padding:20px}
+.ov-block.show{display:flex}
+.ob-card{background:#fffaf0;border-radius:22px;padding:24px 20px;max-width:380px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.ob-card h2{margin:0 0 10px;color:var(--brown)}.ob-card p{font-size:18px;line-height:1.6;margin:0 0 16px}

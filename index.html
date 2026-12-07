@@ -816,6 +816,12 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
 @media (min-width:700px){.st-grid{grid-template-columns:repeat(6,1fr)}.st-grid.four{grid-template-columns:repeat(8,1fr)}}
 .st-gender button{white-space:nowrap;font-size:15px;padding:0 4px}
 .av-g{align-items:center;margin:4px 0}.av-g span{font-weight:700;color:var(--brown);flex:none;padding:0 4px}
+
+/* ===== v20 後台控制畫面 ===== */
+.ov-block{position:fixed;inset:0;z-index:9999;background:rgba(40,25,10,.72);display:none;align-items:center;justify-content:center;padding:20px}
+.ov-block.show{display:flex}
+.ob-card{background:#fffaf0;border-radius:22px;padding:24px 20px;max-width:380px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.ob-card h2{margin:0 0 10px;color:var(--brown)}.ob-card p{font-size:18px;line-height:1.6;margin:0 0 16px}
 </style>
 </head>
 <body>
@@ -1782,9 +1788,36 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
     } catch (e) { return null; }
   }
 
+  // v20 後台控制：ctrl/<uid>（停權、踢出、刪除、修改）與 config/notice（公告、維護）
+  let ctrlCache = null;
+  async function loadCtrl() {
+    if (backend !== 'firebase' || cloud !== 'on') return null;
+    try { ctrlCache = snapData(await docRef('ctrl/' + uid).get()); } catch (e) { ctrlCache = null; }
+    return ctrlCache;
+  }
+  const watchers = [];
+  function watch(onCtrl, onConfig) {
+    watchers.forEach(f => { try { f(); } catch (e) { } }); watchers.length = 0;
+    if (backend !== 'firebase' || cloud !== 'on' || !db) return;
+    const err = e => console.warn('[後台控制]', e && e.code);
+    watchers.push(docRef('ctrl/' + uid).onSnapshot(sn => onCtrl(snapData(sn)), err));
+    watchers.push(docRef('config/notice').onSnapshot(sn => onConfig(snapData(sn)), err));
+  }
+  function applyPatch(p, patch) {
+    if (!p || !patch || !patch.id || p.patchDone === patch.id) return false;
+    if (patch.nickname) p.nickname = clean(patch.nickname) || p.nickname;
+    const adj = Math.round(patch.coinAdj || 0);
+    if (adj) { p.coins = Math.max(0, p.coins + adj); push(p, { kind: 'admin', delta: adj, note: String(patch.reason || '').slice(0, 30) }); }
+    p.patchDone = patch.id; p._lbDirty = true; save(p);
+    return true;
+  }
+  function dropLocal() { LS.set('profile', null); }
+
   async function find() {
+    const ctl = await loadCtrl();
     const c = sanitize(await loadCloud());
-    const l = sanitize(LS.get('profile', null));
+    let l = sanitize(LS.get('profile', null));
+    if (ctl && ctl.deleted && l && (l.createdAt || 0) < ctl.deleted) { dropLocal(); l = null; }   // 後台刪除過：不要用手機裡的舊資料復活
     if (c && l) return (c.updatedAt || 0) >= (l.updatedAt || 0) ? c : l;
     return c || l;
   }
@@ -1836,7 +1869,16 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
     });
   }
 
-  function push(p, item) { p.history.unshift(Object.assign({ t: Date.now(), coinsAfter: p.coins }, item)); p.history.length = Math.min(p.history.length, MAX_HISTORY); }
+  function push(p, item) {
+    p.history.unshift(Object.assign({ t: Date.now(), coinsAfter: p.coins }, item)); p.history.length = Math.min(p.history.length, MAX_HISTORY);
+    // v20 每日銀幣帳：i 發出、o 回收、k 各來源淨額（後台儀表板用）
+    const v = Math.round(item.delta || 0); if (!v) return;
+    p.coinDays = p.coinDays && typeof p.coinDays === 'object' ? p.coinDays : {};
+    const d = today(), r = p.coinDays[d] = p.coinDays[d] || { i: 0, o: 0, k: {} };
+    if (v > 0) r.i += v; else r.o -= v;
+    const k = String(item.kind || 'other'); r.k[k] = (r.k[k] || 0) + v;
+    trimKeys(p.coinDays, 60);
+  }
 
   function grantDaily(p) {
     const d = today();
@@ -1919,7 +1961,7 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
 
   window.YJAccount = {
     roundsToday, DAILY_LIMIT, grant, logMission, leaderboard, signIn, signOut, realLogin, authUser, firebaseOn: () => fbOn, cloud: () => ({ db, fb, uid, backend, status: cloud }), backend: () => backend, MAX_HISTORY, quizDone, grantMatch, award, canRedpack, grantRedpack, academyDone, BADGE_REWARD, ACADEMY_REWARD,
-    ready, find, save, newProfile, grantDaily, grantAid, recordRound, clean, today, DAILY, AID,
+    ready, find, save, newProfile, watch, applyPatch, dropLocal, ctrl: () => ctrlCache, grantDaily, grantAid, recordRound, clean, today, DAILY, AID,
     status: () => cloud,
     session: { get: () => LS.get('session', false), set: v => LS.set('session', !!v) },
   };
@@ -4091,6 +4133,8 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
     Acc.session.set(true);
     const found = await Promise.race([Acc.find(), sleep(8000).then(() => null)]);
     s.classList.remove('show');
+    const ctl = Acc.ctrl();
+    if (ctl && ctl.ban) { blockScreen('🚫 帳號暫停使用', ctl.banReason || '這個帳號已被管理員暫停使用，如有疑問請洽客服。', true); return; }
     if (found) { profile = found; profile.provider = provider; enterGame(true); }
     else { startCreate(provider); if (name) draft.nickname = Acc.clean(name) || draft.nickname; renderCreate && renderCreate(); }
   }
@@ -4172,7 +4216,40 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
     });
   }
 
+  // ---------- v20 後台控制（停權、踢出、刪除、修改、公告、維護） ----------
+  const SESSION_T = Date.now();
+  let notice = null, noticeShown = '', watching = false;
+  function blockScreen(title, msg, signout) {
+    let el = $('ov-block');
+    if (!el) { el = document.createElement('div'); el.id = 'ov-block'; el.className = 'ov-block'; document.body.appendChild(el); }
+    el.innerHTML = `<div class="ob-card"><h2></h2><p></p><button class="btn-primary" id="ob-ok">${signout ? '回登入頁' : '我知道了'}</button></div>`;
+    el.querySelector('h2').textContent = title; el.querySelector('p').textContent = msg;
+    el.classList.add('show');
+    el.querySelector('#ob-ok').onclick = async () => { if (signout) { await Acc.signOut(); Acc.session.set(false); location.reload(); } else el.classList.remove('show'); };
+  }
+  function onCtrl(c) {
+    if (!c || !profile) return;
+    if (c.deleted && (profile.createdAt || 0) < c.deleted) { Acc.dropLocal(); profile = null; blockScreen('帳號已刪除', '管理員已刪除這個帳號的遊戲資料，重新登入可以建立新帳號。', true); return; }
+    if (c.ban) { blockScreen('🚫 帳號暫停使用', c.banReason || '這個帳號已被管理員暫停使用，如有疑問請洽客服。', true); return; }
+    if (c.patch && Acc.applyPatch(profile, c.patch)) {
+      NAMES[0] = profile.nickname; game.players[0].name = profile.nickname; game.players[0].coins = profile.coins;
+      const n = $('me-name'); if (n) n.textContent = profile.nickname;
+      toast(c.patch.coinAdj ? `管理員${c.patch.coinAdj > 0 ? '補發' : '調整'}銀幣 ${c.patch.coinAdj > 0 ? '+' : ''}${c.patch.coinAdj}` : '管理員更新了你的資料');
+      render && render();
+    }
+    if (c.kick && c.kick > SESSION_T) {
+      toast('管理員已協助你離開牌桌，馬上帶你回銀家小鎮');
+      try { window.YJMP && window.YJMP.leaveGame(); } catch (e) { }
+      setTimeout(() => location.reload(), 2500);
+    }
+  }
+  function onConfig(n) {
+    notice = n && n.on && n.text ? n : null;
+    if (notice && noticeShown !== notice.text) { noticeShown = notice.text; toast('📢 ' + notice.text); }
+    if (n && n.maint) blockScreen('🛠️ 系統維護中', n.maintMsg || '銀家正在維護，請稍後再回來玩。', false);
+  }
   function enterGame(returning) {
+    if (!watching) { watching = true; Acc.watch(onCtrl, onConfig); }
     NAMES[0] = profile.nickname; game.players[0].name = profile.nickname;
     if (profile.mode && MODES[profile.mode] && profile.mode !== settings.mode) { settings.mode = profile.mode; store.set('settings', settings); }
     AU.setRate && AU.setRate(M().npcRate);
@@ -5086,7 +5163,7 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
     el.classList.toggle('show', playing);
     if (!playing) return;
     const w = curWeekly(), ts = weeklyTasks(w.wk).filter(t => !w.done[t.id]);
-    const items = ts.map(t => `📅 本週任務：${t.text}（${Math.min(t.need, w.prog[t.id] || 0)}/${t.need}）完成 +${WK_PRIZE[t.lv]}`).concat(TIPS.map(t => '💡 ' + t));
+    const items = (notice ? ['📢 ' + notice.text] : []).concat(ts.map(t => `📅 本週任務：${t.text}（${Math.min(t.need, w.prog[t.id] || 0)}/${t.need}）完成 +${WK_PRIZE[t.lv]}`)).concat(TIPS.map(t => '💡 ' + t));
     if (!items.length) return;
     el.textContent = items[tickerI++ % items.length];
     el.classList.remove('run'); void el.offsetWidth; el.classList.add('run');

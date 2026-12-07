@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>銀家 EnJoy 管理後台</title>
+<script src="config.js"></script>
+<style>
+:root{--bg:#f6f3ee;--card:#fff;--ink:#2a2118;--ink2:#6b5d4f;--line:#e7dfd3;--brand:#b5762a;--brand2:#fff3df;
+  --s1:#257de0;--s2:#f47230;--s3:#00b894;--good:#0a8a3a;--bad:#d23b3b;--warn:#c98a00}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+button{font:inherit;cursor:pointer}
+.hide{display:none!important}
+header{position:sticky;top:0;z-index:5;background:#3b2a1a;color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px}
+header h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .who{font-size:12px;opacity:.85}
+header button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:4px 10px;font-size:13px}
+.demo-tag{background:#f2a600;color:#3b2a1a;border-radius:6px;padding:2px 6px;font-size:12px;font-weight:700}
+nav{display:flex;gap:4px;overflow-x:auto;background:#fff;border-bottom:1px solid var(--line);padding:6px 8px;position:sticky;top:46px;z-index:4;scrollbar-width:none}
+nav button{flex:none;border:0;background:transparent;padding:8px 14px;border-radius:999px;color:var(--ink2);font-weight:600}
+nav button.on{background:var(--brand2);color:var(--brand)}
+main{max-width:1180px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{font-size:16px;margin:0 0 4px}.card .sub{color:var(--ink2);font-size:13px;margin:0 0 10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px}
+.kpi small{display:block;color:var(--ink2);font-size:12.5px}
+.kpi b{display:block;font-size:26px;margin:2px 0;font-variant-numeric:tabular-nums}
+.kpi i{font-style:normal;font-size:12px;color:var(--ink2)}
+.grid2{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:860px){.grid2{grid-template-columns:1fr 1fr}}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.seg button{border:0;background:#fff;padding:6px 12px;color:var(--ink2)}
+.seg button.on{background:var(--brand2);color:var(--brand);font-weight:700}
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .ax{fill:var(--ink2);font-size:11px}
+.chart .grid{stroke:#eee6da;stroke-width:1}
+.legend{display:flex;gap:14px;font-size:12.5px;color:var(--ink2);margin:6px 0 0}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-right:5px;vertical-align:-1px}
+.tip{position:absolute;pointer-events:none;background:#2a2118;color:#fff;font-size:12px;padding:6px 8px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-110%);display:none;z-index:3;line-height:1.5}
+.bars{display:flex;flex-direction:column;gap:7px}
+.bars div{display:grid;grid-template-columns:96px 1fr 70px;gap:8px;align-items:center;font-size:13px}
+.bars em{display:block;height:14px;border-radius:0 4px 4px 0;background:var(--c,var(--s1));min-width:2px}
+.bars span:last-child{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink2)}
+input,select,textarea{font:inherit;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;color:var(--ink)}
+input[type=search]{flex:1;min-width:160px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 12px;color:var(--ink)}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
+.btn.red{color:var(--bad);border-color:#f0c9c9}
+.btn.sm{padding:4px 9px;font-size:13px}
+.plist{display:flex;flex-direction:column;gap:8px}
+.pl{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px;background:#fff}
+.pl img{width:44px;height:44px;border-radius:50%;background:#f3ebe0}
+.pl .nm{font-weight:700}.pl .meta{font-size:12.5px;color:var(--ink2);line-height:1.5}
+.pl .acts{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:230px}
+.badge{display:inline-block;font-size:11.5px;border-radius:6px;padding:1px 6px;margin-left:4px;font-weight:700;vertical-align:1px}
+.b-ban{background:#fde3e3;color:var(--bad)}.b-on{background:#dff3e6;color:var(--good)}.b-idle{background:#eee;color:#777}
+.tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.tb h3{margin:0 0 6px;font-size:15px}.tb .seat{display:flex;justify-content:space-between;align-items:center;border-top:1px dashed var(--line);padding:6px 0;font-size:13.5px}
+.stale{color:var(--bad);font-weight:700}
+.modal{position:fixed;inset:0;background:rgba(30,20,10,.5);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+@media(min-width:700px){.modal{align-items:center}}
+.modal .box{background:#fff;border-radius:18px 18px 0 0;max-width:620px;width:100%;max-height:88vh;overflow:auto;padding:16px}
+@media(min-width:700px){.modal .box{border-radius:18px}}
+.modal h3{margin:0 0 10px}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:14px;margin-bottom:10px}
+.kv dt{color:var(--ink2)}.kv dd{margin:0}
+table.mini{width:100%;border-collapse:collapse;font-size:13px}
+table.mini th,table.mini td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left}
+table.mini td.n{text-align:right;font-variant-numeric:tabular-nums}
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}.field label{font-size:13px;color:var(--ink2)}
+.note{background:#fff8e6;border:1px solid #f1dfb2;border-radius:10px;padding:8px 10px;font-size:13px;color:#6b5236;line-height:1.6}
+.login{max-width:420px;margin:12vh auto;text-align:center}
+.login .card{padding:26px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2a2118;color:#fff;padding:10px 16px;border-radius:12px;z-index:30;font-size:14px}
+@media(max-width:600px){.pl{grid-template-columns:44px 1fr}.pl .acts{grid-column:1/-1;justify-content:flex-start;max-width:none}}
+.switch{display:flex;align-items:center;gap:8px;font-weight:600}
+.switch input{width:20px;height:20px}
+</style>
+</head>
+<body>
+<div id="v-login" class="login">
+  <div class="card">
+    <h2>銀家 EnJoy 管理後台</h2>
+    <p class="sub">請用管理員的 Google 帳號登入</p>
+    <p><button class="btn pri" id="b-google">用 Google 登入</button></p>
+    <p><button class="btn" id="b-demo">先看示範資料</button></p>
+    <p class="note" id="login-msg" style="text-align:left">示範資料是電腦產生的假資料，只用來預覽版面，所有操作都不會寫進資料庫。</p>
+  </div>
+</div>
+
+<div id="v-app" class="hide">
+  <header><h1>銀家 EnJoy 管理後台 <span class="demo-tag hide" id="demo-tag">示範資料</span></h1><span class="who" id="who"></span><button id="b-out">登出</button></header>
+  <nav id="nav">
+    <button data-v="dash" class="on">📊 總覽</button><button data-v="acct">👥 帳號</button><button data-v="tbl">🀄 牌桌</button>
+    <button data-v="notice">📢 公告維護</button><button data-v="log">📝 操作紀錄</button><button data-v="exp">⬇️ 匯出</button>
+  </nav>
+  <main>
+    <section id="s-dash"></section>
+    <section id="s-acct" class="hide"></section>
+    <section id="s-tbl" class="hide"></section>
+    <section id="s-notice" class="hide"></section>
+    <section id="s-log" class="hide"></section>
+    <section id="s-exp" class="hide"></section>
+  </main>
+</div>
+<div id="modal-root"></div>
+
+<script>
+(function () {
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => (Math.round(n || 0)).toLocaleString('zh-TW');
+const pad = n => String(n).padStart(2, '0');
+const dkey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const dayList = n => { const a = [], t = new Date(); for (let i = n - 1; i >= 0; i--) { const d = new Date(t); d.setDate(t.getDate() - i); a.push(dkey(d)); } return a; };
+const ago = t => { if (!t) return '—'; const s = (Date.now() - t) / 1000; if (s < 90) return '剛剛'; if (s < 3600) return Math.round(s / 60) + ' 分鐘前'; if (s < 86400) return Math.round(s / 3600) + ' 小時前'; return Math.round(s / 86400) + ' 天前'; };
+const dstr = t => t ? new Date(t).toLocaleDateString('zh-TW') : '—';
+function toast(t) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 2600); }
+const PROV = { google: 'Google', line: 'LINE', phone: '手機' };
+const KIND = { daily: '每日銀幣', aid: '救濟金', badge: '徽章獎勵', redpack: '福氣紅包', quiz: '每日一題', mission: '牌型任務', weekly: '本週任務', academy: '麻將學堂', match: '陪玩獎勵', arena: '節慶擂台', admin: '管理員調整',
+  win: '牌局（胡牌）', self: '牌局（自摸）', deal: '牌局（放槍）', paid: '牌局（被自摸）', other: '牌局（他家胡）', draw: '牌局（流局）' };
+const ROUND_KINDS = ['win', 'self', 'deal', 'paid', 'other', 'draw'];
+const kindName = k => KIND[k] || k;
+
+// =================== 資料層：Firebase ／ 示範 ===================
+let api = null, me = null;
+function firebaseApi(db, fb) {
+  const all = async c => (await db.collection(c).get()).docs.map(d => Object.assign({ _id: d.id }, d.data()));
+  const now = () => Date.now();
+  return {
+    demo: false,
+    players: () => all('players'),
+    ctrls: () => all('ctrl'),
+    tables: () => all('tables'),
+    getNotice: async () => { const s = await db.doc('config/notice').get(); return s.exists ? s.data() : {}; },
+    setNotice: o => db.doc('config/notice').set(Object.assign({}, o, { updatedAt: now(), by: me.email })),
+    logs: async () => (await db.collection('adminLog').orderBy('t', 'desc').limit(150).get()).docs.map(d => d.data()),
+    log: (action, target, detail) => db.collection('adminLog').add({ t: now(), by: me.email, action, target: target || '', detail: detail || '' }),
+    async editPlayer(uid, { nickname, coinAdj, reason }) {
+      const id = 'p' + now();
+      const ref = db.doc('players/' + uid);
+      await db.runTransaction(async tx => {
+        const s = await tx.get(ref); if (!s.exists) throw new Error('找不到這個帳號');
+        const p = s.data(), upd = { patchDone: id, updatedAt: now() };
+        if (nickname) upd.nickname = nickname;
+        if (coinAdj) upd.coins = Math.max(0, (p.coins || 0) + coinAdj);
+        tx.update(ref, upd);
+        tx.set(db.doc('ctrl/' + uid), { patch: { id, nickname: nickname || '', coinAdj: coinAdj || 0, reason: reason || '' } }, { merge: true });
+      });
+      if (nickname) await db.doc('lb/' + uid).set({ nickname }, { merge: true }).catch(() => { });
+    },
+    setCtrl: (uid, o) => db.doc('ctrl/' + uid).set(o, { merge: true }),
+    async deletePlayer(uid) {
+      await db.doc('ctrl/' + uid).set({ deleted: now(), ban: false }, { merge: true });
+      await db.doc('players/' + uid).delete(); await db.doc('lb/' + uid).delete().catch(() => { });
+    },
+    clearSeat: (tid, seat) => db.doc('tables/' + tid).update({ ['seats.' + seat]: null, updatedAt: now() }),
+    async resetTable(tid, t) {
+      await db.doc('tables/' + tid).set({ no: t.no || +tid, name: t.name || '', status: 'empty', seats: { 0: null, 1: null, 2: null, 3: null }, gameNo: t.gameNo || 0, updatedAt: now() });
+      await db.doc('tables/' + tid + '/game/state').delete().catch(() => { });
+    },
+  };
+}
+function demoApi() {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const NN = ['阿明', '美玲', '阿彰', '秀英', '金龍', '麗華', '老王', '春嬌', '志明', '阿娥', '福伯', '玉蘭', '建國', '淑芬', '阿土', '月娥', '振興', '碧霞', '文雄', '素珠'];
+  const AV = ['01m', '02m', '03m', '04m', '05m', '01f', '02f', '03f', '04f', '05f'];
+  const days = dayList(60), players = [], ctrls = [];
+  for (let i = 0; i < 168; i++) {
+    const born = Math.floor(Math.pow(rnd(), 0.8) * 60), created = new Date(); created.setDate(created.getDate() - born);
+    const p = { _id: 'demo' + i, playerId: 'EJ' + (100000 + i * 37).toString(36).toUpperCase(), nickname: NN[i % NN.length] + (i >= NN.length ? Math.floor(i / NN.length) : ''),
+      avatar: AV[i % 10], provider: rnd() < 0.62 ? 'line' : 'google', createdAt: created.getTime(), coins: 0, days: {}, coinDays: {}, stats: { rounds: 0, wins: 0, selfDraws: 0, playSec: 0, byMode: { senior: { rounds: 0, wins: 0 }, general: { rounds: 0, wins: 0 } } }, history: [] };
+    const act = 0.15 + rnd() * 0.6, senior = rnd() < 0.72;
+    let coins = 0;
+    days.slice(60 - born - 1).forEach((d, j) => {
+      const c = p.coinDays[d] = { i: 0, o: 0, k: {} };
+      const add = (k, v) => { if (v > 0) c.i += v; else c.o -= v; c.k[k] = (c.k[k] || 0) + v; coins += v; };
+      if (j === 0 || rnd() < act + 0.1) add('daily', 30);
+      if (rnd() < act) {
+        const r = 1 + Math.floor(rnd() * (senior ? 6 : 10)), sec = r * (senior ? 380 + rnd() * 160 : 240 + rnd() * 120);
+        let w = 0; for (let k = 0; k < r; k++) { const won = rnd() < 0.3; if (won) w++; add(won ? (rnd() < .4 ? 'self' : 'win') : (rnd() < .3 ? 'deal' : 'other'), won ? 20 + Math.floor(rnd() * 60) : -Math.floor(rnd() * 30)); }
+        p.days[d] = { rounds: r, wins: w, net: 0, sec: Math.round(sec) };
+        p.stats.rounds += r; p.stats.wins += w; p.stats.playSec += Math.round(sec); p.stats.byMode[senior ? 'senior' : 'general'].rounds += r;
+        if (rnd() < 0.3) add('quiz', 20); if (rnd() < 0.1) add('badge', 30); if (rnd() < 0.15) add('redpack', 10 + Math.floor(rnd() * 20)); if (rnd() < .2) add('match', 10);
+      }
+      if (coins < 100 && rnd() < 0.5) add('aid', 100);
+      if (!c.i && !c.o) delete p.coinDays[d];
+    });
+    p.coins = Math.max(0, coins);
+    const last = Object.keys(p.days).sort().pop();
+    p.updatedAt = last ? new Date(last).getTime() + 3600e3 * (8 + rnd() * 12) : p.createdAt;
+    p.history = Object.keys(p.coinDays).sort().reverse().slice(0, 6).flatMap(d => Object.entries(p.coinDays[d].k).map(([k, v]) => ({ t: new Date(d).getTime(), kind: k, delta: v })));
+    players.push(p);
+  }
+  ctrls.push({ _id: 'demo5', ban: true, banReason: '示範：多次惡意快捷語洗版' });
+  const tables = [1, 2, 3, 4, 5, 6, 7, 8].map(n => ({ _id: String(n), no: n, name: '福祿壽喜財吉安康'[n - 1], status: 'empty', seats: { 0: null, 1: null, 2: null, 3: null } }));
+  const seat = (i, hb) => ({ uid: players[i]._id, nickname: players[i].nickname, playerId: players[i].playerId, joinedAt: Date.now() - 900e3, hb: Date.now() - hb });
+  Object.assign(tables[0], { status: 'playing', mode: 'senior', stake: 10, hostUid: players[3]._id, seats: { 0: seat(3, 8e3), 1: seat(12, 15e3), 2: null, 3: null } });
+  Object.assign(tables[2], { status: 'playing', mode: 'senior', stake: 20, hostUid: players[40]._id, seats: { 0: seat(40, 5e3), 1: null, 2: seat(41, 610e3), 3: null } });
+  Object.assign(tables[5], { status: 'waiting', mode: 'general', stake: 10, hostUid: players[77]._id, seats: { 0: seat(77, 12e3), 1: null, 2: null, 3: null } });
+  let notice = { on: true, text: '12/24 平安夜節慶擂台開打，連勝送雙倍銀幣！', maint: false, maintMsg: '' };
+  const logs = [{ t: Date.now() - 7200e3, by: 'demo@admin', action: '補發銀幣', target: players[9].nickname, detail: '+200（斷線補償）' }];
+  const wait = v => new Promise(r => setTimeout(() => r(v), 120));
+  return {
+    demo: true, players: () => wait(players), ctrls: () => wait(ctrls), tables: () => wait(tables),
+    getNotice: () => wait(Object.assign({}, notice)), setNotice: o => { notice = Object.assign({}, o); return wait(); },
+    logs: () => wait(logs.slice().sort((a, b) => b.t - a.t)), log: (action, target, detail) => { logs.push({ t: Date.now(), by: 'demo@admin', action, target, detail }); return wait(); },
+    editPlayer: (uid, o) => { const p = players.find(x => x._id === uid); if (o.nickname) p.nickname = o.nickname; if (o.coinAdj) p.coins = Math.max(0, p.coins + o.coinAdj); return wait(); },
+    setCtrl: (uid, o) => { let c = ctrls.find(x => x._id === uid); if (!c) ctrls.push(c = { _id: uid }); Object.assign(c, o); return wait(); },
+    deletePlayer: uid => { const i = players.findIndex(x => x._id === uid); if (i >= 0) players.splice(i, 1); return wait(); },
+    clearSeat: (tid, s) => { tables.find(t => t._id === tid).seats[s] = null; return wait(); },
+    resetTable: tid => { Object.assign(tables.find(t => t._id === tid), { status: 'empty', hostUid: '', seats: { 0: null, 1: null, 2: null, 3: null } }); return wait(); },
+  };
+}
+
+// =================== 登入 ===================
+let fbApp = null;
+async function initFirebase() {
+  const C = window.YJ_CONFIG && window.YJ_CONFIG.firebase;
+  if (!C || !C.apiKey) throw new Error('config.js 沒有 Firebase 設定');
+  const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('無法載入 ' + src)); document.head.appendChild(s); });
+  const V = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  await load(V + 'firebase-app-compat.js'); await load(V + 'firebase-auth-compat.js'); await load(V + 'firebase-firestore-compat.js');
+  fbApp = firebase.initializeApp(C);
+  return firebase;
+}
+async function googleLogin() {
+  const msg = $('login-msg');
+  try {
+    msg.textContent = '登入中…';
+    const fb = fbApp ? firebase : await initFirebase();
+    const r = await fb.auth().signInWithPopup(new fb.auth.GoogleAuthProvider());
+    const u = r.user, db = fb.firestore();
+    const adm = await db.doc('admins/' + u.uid).get().catch(() => null);
+    if (!adm || !adm.exists) {
+      msg.innerHTML = `這個帳號還不是管理員。<br>請到 Firebase 後台 → Firestore → 新增集合 <b>admins</b>，文件 ID 填：<br><code style="user-select:all;word-break:break-all">${esc(u.uid)}</code><br>欄位可加 email（字串）。建立後重新整理再登入。`;
+      await fb.auth().signOut(); return;
+    }
+    me = { email: u.email, uid: u.uid }; api = firebaseApi(db, fb); start();
+  } catch (e) { msg.textContent = '登入失敗：' + (e.code || e.message); }
+}
+$('b-google').onclick = googleLogin;
+$('b-demo').onclick = () => { me = { email: '示範管理員' }; api = demoApi(); $('demo-tag').classList.remove('hide'); start(); };
+$('b-out').onclick = async () => { if (!api.demo && window.firebase) await firebase.auth().signOut(); location.reload(); };
+
+// =================== 主程式 ===================
+let P = [], CT = {}, TB = [], range = 30, view = 'dash';
+async function reload() {
+  const [p, c, t] = await Promise.all([api.players(), api.ctrls(), api.tables().catch(() => [])]);
+  P = p; CT = Object.fromEntries(c.map(x => [x._id, x])); TB = t.sort((a, b) => (+a._id) - (+b._id));
+}
+async function start() {
+  $('v-login').classList.add('hide'); $('v-app').classList.remove('hide'); $('who').textContent = me.email;
+  $('s-dash').innerHTML = '<p>讀取資料中…</p>';
+  try { await reload(); } catch (e) { $('s-dash').innerHTML = `<div class="note">讀不到資料：${esc(e.code || e.message)}。請確認已把新版 firestore.rules 發布到 Firebase。</div>`; return; }
+  show('dash');
+}
+$('nav').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) show(b.dataset.v); });
+function show(v) {
+  view = v;
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  document.querySelectorAll('main > section').forEach(s => s.classList.toggle('hide', s.id !== 's-' + v));
+  ({ dash: renderDash, acct: renderAcct, tbl: renderTables, notice: renderNotice, log: renderLog, exp: renderExport })[v]();
+}
+
+// ---------- 統計 ----------
+function computeStats(n) {
+  const days = dayList(n), D = {}; days.forEach(d => D[d] = { nw: 0, dau: 0, rounds: 0, sec: 0, ci: 0, co: 0 });
+  const today = days[days.length - 1], mauFrom = dayList(30)[0], kinds = {};
+  let mau = 0, circ = 0, seniorR = 0, generalR = 0;
+  const holdings = [0, 0, 0, 0, 0];   // <100, 100-499, 500-1999, 2000-4999, 5000+
+  for (const p of P) {
+    const cd = dkey(new Date(p.createdAt || 0)); if (D[cd]) D[cd].nw++;
+    const dk = Object.keys(p.days || {});
+    if (dk.some(k => k >= mauFrom) || (p.updatedAt || 0) >= Date.now() - 30 * 864e5) mau++;
+    for (const k of dk) if (D[k]) { const x = p.days[k]; D[k].dau++; D[k].rounds += x.rounds || 0; D[k].sec += x.sec || 0; }
+    for (const [k, c] of Object.entries(p.coinDays || {})) if (D[k]) { D[k].ci += c.i || 0; D[k].co += c.o || 0; for (const [kk, v] of Object.entries(c.k || {})) kinds[kk] = (kinds[kk] || 0) + v; }
+    circ += p.coins || 0;
+    const c = p.coins || 0; holdings[c < 100 ? 0 : c < 500 ? 1 : c < 2000 ? 2 : c < 5000 ? 3 : 4]++;
+    const bm = (p.stats && p.stats.byMode) || {}; seniorR += (bm.senior && bm.senior.rounds) || 0; generalR += (bm.general && bm.general.rounds) || 0;
+  }
+  const S = days.map(d => D[d]), sum = k => S.reduce((a, x) => a + x[k], 0);
+  const actDays = sum('dau'), rounds = sum('rounds'), sec = sum('sec');
+  return { days, S, total: P.length, nwRange: sum('nw'), nwToday: D[today].nw, dau: D[today].dau, mau, actDays, rounds, sec, ci: sum('ci'), co: sum('co'), circ, kinds, holdings, seniorR, generalR,
+    avgRounds: actDays ? rounds / actDays : 0, avgRoundMin: rounds ? sec / rounds / 60 : 0, avgDayMin: actDays ? sec / actDays / 60 : 0, avgDau: actDays / n };
+}
+
+// ---------- 圖表（SVG，滑過顯示數值） ----------
+function chart(el, labels, series, { type = 'bar', h = 190 } = {}) {
+  const W = 640, H = h, L = 40, R = 8, T = 10, B = 24, iw = W - L - R, ih = H - T - B;
+  const max = Math.max(1, ...series.flatMap(s => s.values));
+  const nice = (() => { const raw = max / 4, m = Math.pow(10, Math.floor(Math.log10(raw))), st = [1, 2, 2.5, 5, 10].map(x => x * m).find(x => x >= raw); return Math.max(4, st * 4); })();
+  const y = v => T + ih - v / nice * ih, n = labels.length, bw = iw / n;
+  let g = '';
+  for (let i = 0; i <= 4; i++) { const v = nice * i / 4, yy = y(v); g += `<line class="grid" x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}"/><text class="ax" x="${L - 6}" y="${yy + 4}" text-anchor="end">${v >= 1000 ? (v / 1000).toFixed(v % 1000 ? 1 : 0) + 'k' : Math.round(v)}</text>`; }
+  const step = Math.ceil(n / 7);
+  labels.forEach((l, i) => { if (i % step === 0 || i === n - 1) g += `<text class="ax" x="${L + bw * (i + .5)}" y="${H - 6}" text-anchor="middle">${l.slice(5).replace('-', '/')}</text>`; });
+  let marks = '';
+  if (type === 'bar') {
+    const k = series.length, gw = Math.max(2, bw * 0.72), sw = Math.max(1.5, (gw - (k - 1) * 2) / k);
+    series.forEach((s, j) => s.values.forEach((v, i) => {
+      if (!v) return; const x = L + bw * i + (bw - gw) / 2 + j * (sw + 2), yy = y(v), hh = T + ih - yy, r = Math.min(4, sw / 2, hh);
+      marks += `<path fill="${s.color}" d="M${x},${T + ih}V${yy + r}q0,-${r} ${r},-${r}h${sw - 2 * r}q${r},0 ${r},${r}V${T + ih}Z"/>`;
+    }));
+  } else {
+    series.forEach(s => { marks += `<polyline fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" points="${s.values.map((v, i) => `${L + bw * (i + .5)},${y(v)}`).join(' ')}"/>`; });
+  }
+  const hits = labels.map((l, i) => `<rect x="${L + bw * i}" y="${T}" width="${bw}" height="${ih}" fill="transparent" data-i="${i}"/>`).join('');
+  el.innerHTML = `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img">${g}${marks}<line id="xh" class="hide" stroke="#b9ab98" stroke-dasharray="3 3"/>${hits}</svg><div class="tip"></div></div>` +
+    (series.length > 1 ? `<div class="legend">${series.map(s => `<span style="--c:${s.color}">${esc(s.name)}</span>`).join('')}</div>` : '');
+  const svg = el.querySelector('svg'), tip = el.querySelector('.tip'), xh = el.querySelector('#xh');
+  svg.querySelectorAll('rect[data-i]').forEach(r => {
+    const on = () => {
+      const i = +r.dataset.i, box = svg.getBoundingClientRect(), sc = box.width / W, cx = L + bw * (i + .5);
+      tip.innerHTML = `<b>${labels[i]}</b><br>` + series.map(s => `${esc(s.name)}：${fmt(s.values[i])}${s.unit || ''}`).join('<br>');
+      tip.style.left = cx * sc + 'px'; tip.style.top = y(Math.max(...series.map(s => s.values[i]))) * sc + 'px'; tip.style.display = 'block';
+      if (type === 'line') { xh.setAttribute('x1', cx); xh.setAttribute('x2', cx); xh.setAttribute('y1', T); xh.setAttribute('y2', T + ih); xh.classList.remove('hide'); }
+    };
+    r.addEventListener('mouseenter', on); r.addEventListener('touchstart', on, { passive: true });
+    r.addEventListener('mouseleave', () => { tip.style.display = 'none'; xh.classList.add('hide'); });
+  });
+}
+function hbars(items, color) {
+  const max = Math.max(1, ...items.map(x => Math.abs(x[1])));
+  return `<div class="bars">${items.map(([k, v]) => `<div><span>${esc(k)}</span><em style="width:${Math.abs(v) / max * 100}%;--c:${color}"></em><span>${fmt(Math.abs(v))}</span></div>`).join('') || '<p class="sub">這段期間沒有資料</p>'}</div>`;
+}
+
+// ---------- 總覽 ----------
+function renderDash() {
+  const s = computeStats(range), el = $('s-dash');
+  const kpi = (t, v, sub) => `<div class="kpi"><small>${t}</small><b>${v}</b><i>${sub || '&nbsp;'}</i></div>`;
+  const issue = Object.entries(s.kinds).filter(([k, v]) => v > 0 && !ROUND_KINDS.includes(k)).sort((a, b) => b[1] - a[1]).map(([k, v]) => [kindName(k), v]);
+  let roundIn = 0, roundOut = 0; Object.entries(s.kinds).forEach(([k, v]) => { if (ROUND_KINDS.includes(k)) { if (v > 0) roundIn += v; else roundOut -= v; } });
+  const sinks = Object.entries(s.kinds).filter(([k, v]) => v < 0).sort((a, b) => a[1] - b[1]).map(([k, v]) => [kindName(k), v]);
+  const allR = s.seniorR + s.generalR;
+  el.innerHTML = `
+    <div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="seg" id="rg">${[7, 30, 60].map(n => `<button data-n="${n}" class="${n === range ? 'on' : ''}">近 ${n} 天</button>`).join('')}</div>
+      <button class="btn sm" id="b-re">↻ 重新整理</button></div>
+    <div class="kpis">
+      ${kpi('累積帳號', fmt(s.total), `今天新增 ${fmt(s.nwToday)}`)}
+      ${kpi(`近 ${range} 天新增`, fmt(s.nwRange), `平均每天 ${(s.nwRange / range).toFixed(1)}`)}
+      ${kpi('今日活躍 DAU', fmt(s.dau), `期間平均 ${s.avgDau.toFixed(1)}`)}
+      ${kpi('月活躍 MAU', fmt(s.mau), `黏著度 DAU/MAU ${s.mau ? Math.round(s.dau / s.mau * 100) : 0}%`)}
+      ${kpi('每人每天平均局數', s.avgRounds.toFixed(1), `期間共 ${fmt(s.rounds)} 局`)}
+      ${kpi('每人每天平均遊戲時間', s.avgDayMin.toFixed(0) + ' 分', `每局約 ${s.avgRoundMin.toFixed(1)} 分`)}
+      ${kpi('銀幣流通量', fmt(s.circ), `平均每人 ${fmt(s.total ? s.circ / s.total : 0)}`)}
+      ${kpi(`近 ${range} 天發出`, fmt(s.ci), `回收 ${fmt(s.co)}・淨增 ${s.ci - s.co >= 0 ? '+' : ''}${fmt(s.ci - s.co)}`)}
+    </div>
+    <div class="grid2">
+      <div class="card"><h2>每日活躍玩家</h2><p class="sub">當天至少打一局的人數</p><div id="c-dau"></div></div>
+      <div class="card"><h2>每日新增帳號</h2><p class="sub">依建立帳號日期</p><div id="c-new"></div></div>
+      <div class="card"><h2>每日局數</h2><p class="sub">所有玩家合計（含單機與多人）</p><div id="c-rounds"></div></div>
+      <div class="card"><h2>銀幣發出與回收</h2><p class="sub">發出＝獎勵與牌局贏得；回收＝牌局輸掉與扣除</p><div id="c-coin"></div></div>
+      <div class="card"><h2>銀幣從哪裡發出</h2><p class="sub">不含牌局輸贏；牌局贏 ${fmt(roundIn)}、輸 ${fmt(roundOut)}</p>${hbars(issue, 'var(--s1)')}</div>
+      <div class="card"><h2>銀幣從哪裡回收</h2><p class="sub">負值來源合計</p>${hbars(sinks, 'var(--s2)')}</div>
+      <div class="card"><h2>玩家銀幣持有分布</h2><p class="sub">目前餘額，看貧富差距與是否通膨</p>${hbars([['少於 100', s.holdings[0]], ['100–499', s.holdings[1]], ['500–1,999', s.holdings[2]], ['2,000–4,999', s.holdings[3]], ['5,000 以上', s.holdings[4]]], 'var(--s3)')}</div>
+      <div class="card"><h2>遊戲模式占比</h2><p class="sub">累積局數</p>${hbars([['高齡模式', s.seniorR], ['一般模式', s.generalR]], 'var(--s1)')}<p class="sub" style="margin-top:8px">高齡模式占 ${allR ? Math.round(s.seniorR / allR * 100) : 0}%</p></div>
+    </div>
+    <p class="note">說明：活躍以「當天有打牌」計算；銀幣帳從 v20 版開始記錄，舊玩家的歷史銀幣不會出現在發出／回收圖表。資料直接讀取所有玩家文件，玩家超過數千人時建議改用每日排程彙總。</p>`;
+  chart($('c-dau'), s.days, [{ name: '活躍玩家', color: 'var(--s1)', values: s.S.map(x => x.dau), unit: ' 人' }], { type: 'line' });
+  chart($('c-new'), s.days, [{ name: '新增帳號', color: 'var(--s1)', values: s.S.map(x => x.nw), unit: ' 個' }]);
+  chart($('c-rounds'), s.days, [{ name: '局數', color: 'var(--s1)', values: s.S.map(x => x.rounds), unit: ' 局' }]);
+  chart($('c-coin'), s.days, [{ name: '發出', color: 'var(--s1)', values: s.S.map(x => x.ci) }, { name: '回收', color: 'var(--s2)', values: s.S.map(x => x.co) }]);
+  el.querySelectorAll('#rg button').forEach(b => b.onclick = () => { range = +b.dataset.n; renderDash(); });
+  $('b-re').onclick = async () => { await reload(); renderDash(); toast('已更新'); };
+}
+
+// ---------- 帳號 ----------
+let q = '', filt = 'all', sortBy = 'recent';
+function status(p) { const c = CT[p._id]; if (c && c.ban) return 'ban'; return (p.updatedAt || 0) > Date.now() - 864e5 ? 'on' : 'idle'; }
+function renderAcct() {
+  const el = $('s-acct');
+  el.innerHTML = `<div class="card"><div class="row">
+      <input type="search" id="q" placeholder="搜尋暱稱或玩家編號" value="${esc(q)}">
+      <select id="filt"><option value="all">全部</option><option value="on">24 小時內上線</option><option value="idle7">7 天沒上線</option><option value="ban">停權中</option><option value="poor">銀幣少於 100</option></select>
+      <select id="sort"><option value="recent">最近上線</option><option value="new">最新建立</option><option value="rounds">局數最多</option><option value="coins">銀幣最多</option></select>
+    </div><p class="sub" id="cnt" style="margin:8px 0 0"></p></div><div class="plist" id="plist"></div>`;
+  $('filt').value = filt; $('sort').value = sortBy;
+  const draw = () => {
+    let L = P.filter(p => !q || (p.nickname || '').includes(q) || (p.playerId || '').toUpperCase().includes(q.toUpperCase()));
+    L = L.filter(p => filt === 'all' || (filt === 'ban' ? status(p) === 'ban' : filt === 'on' ? status(p) === 'on' : filt === 'idle7' ? (p.updatedAt || 0) < Date.now() - 7 * 864e5 : (p.coins || 0) < 100));
+    const key = { recent: p => -(p.updatedAt || 0), new: p => -(p.createdAt || 0), rounds: p => -((p.stats && p.stats.rounds) || 0), coins: p => -(p.coins || 0) }[sortBy];
+    L.sort((a, b) => key(a) - key(b));
+    $('cnt').textContent = `共 ${L.length} 個帳號` + (L.length > 200 ? '（只顯示前 200 個，請用搜尋縮小範圍）' : '');
+    $('plist').innerHTML = L.slice(0, 200).map(p => {
+      const st = status(p), s = p.stats || {};
+      return `<div class="pl" data-uid="${esc(p._id)}"><img src="assets/av${esc(/^\w+$/.test(p.avatar || '') ? p.avatar : '02m')}.webp" alt="">
+        <div><div class="nm">${esc(p.nickname)}<span class="badge ${st === 'ban' ? 'b-ban' : st === 'on' ? 'b-on' : 'b-idle'}">${st === 'ban' ? '停權' : st === 'on' ? '近期上線' : '離線'}</span></div>
+        <div class="meta">${esc(p.playerId)}・${PROV[p.provider] || esc(p.provider)}・建立 ${dstr(p.createdAt)}<br>最後上線 ${ago(p.updatedAt)}・${fmt(s.rounds)} 局・勝率 ${s.rounds ? Math.round(s.wins / s.rounds * 100) : 0}%・🪙 ${fmt(p.coins)}</div></div>
+        <div class="acts"><button class="btn sm" data-a="info">詳情</button><button class="btn sm" data-a="edit">編輯</button><button class="btn sm" data-a="kick">踢出遊戲</button>
+          <button class="btn sm" data-a="ban">${st === 'ban' ? '解除停權' : '停權'}</button><button class="btn sm red" data-a="del">刪除</button></div></div>`;
+    }).join('');
+  };
+  draw();
+  $('q').oninput = e => { q = e.target.value.trim(); draw(); };
+  $('filt').onchange = e => { filt = e.target.value; draw(); };
+  $('sort').onchange = e => { sortBy = e.target.value; draw(); };
+  $('plist').onclick = e => {
+    const b = e.target.closest('button[data-a]'); if (!b) return;
+    const p = P.find(x => x._id === b.closest('.pl').dataset.uid); if (!p) return;
+    ({ info: playerInfo, edit: playerEdit, kick: playerKick, ban: playerBan, del: playerDel })[b.dataset.a](p);
+  };
+}
+function modal(html, bind) {
+  const root = $('modal-root');
+  root.innerHTML = `<div class="modal"><div class="box">${html}</div></div>`;
+  const close = () => { root.innerHTML = ''; };
+  root.querySelector('.modal').addEventListener('click', e => { if (e.target.classList.contains('modal') || e.target.closest('[data-close]')) close(); });
+  bind && bind(root.querySelector('.box'), close);
+}
+function playerInfo(p) {
+  const s = p.stats || {}, c = CT[p._id] || {};
+  const days = Object.entries(p.days || {}).sort((a, b) => b[0] < a[0] ? -1 : 1).slice(0, 10);
+  modal(`<h3>${esc(p.nickname)} 的資料</h3>
+    <dl class="kv"><dt>玩家編號</dt><dd>${esc(p.playerId)}</dd><dt>UID</dt><dd style="word-break:break-all;font-size:12px">${esc(p._id)}</dd>
+    <dt>登入方式</dt><dd>${PROV[p.provider] || esc(p.provider)}</dd><dt>建立／最後上線</dt><dd>${dstr(p.createdAt)}／${ago(p.updatedAt)}</dd>
+    <dt>銀幣</dt><dd>${fmt(p.coins)}</dd><dt>局數／勝場</dt><dd>${fmt(s.rounds)}／${fmt(s.wins)}（自摸 ${fmt(s.selfDraws)}）</dd>
+    <dt>累積遊戲時間</dt><dd>${fmt((s.playSec || 0) / 60)} 分鐘</dd><dt>登入天數</dt><dd>${fmt(p.loginDays)}</dd>
+    <dt>徽章</dt><dd>${Object.keys(p.badges || {}).length} 枚</dd><dt>狀態</dt><dd>${c.ban ? '停權：' + esc(c.banReason || '') : '正常'}</dd></dl>
+    <h4>最近打牌的日子</h4><table class="mini"><tr><th>日期</th><th>局數</th><th>勝</th><th>分鐘</th></tr>${days.map(([d, x]) => `<tr><td>${d}</td><td class="n">${x.rounds}</td><td class="n">${x.wins}</td><td class="n">${Math.round((x.sec || 0) / 60)}</td></tr>`).join('') || '<tr><td colspan="4">還沒有紀錄</td></tr>'}</table>
+    <h4>最近銀幣變動</h4><table class="mini"><tr><th>時間</th><th>來源</th><th>變動</th></tr>${(p.history || []).slice(0, 15).map(h => `<tr><td>${new Date(h.t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</td><td>${esc(kindName(h.kind))}</td><td class="n">${h.delta > 0 ? '+' : ''}${fmt(h.delta)}</td></tr>`).join('')}</table>
+    <p style="text-align:right"><button class="btn" data-close>關閉</button></p>`);
+}
+function playerEdit(p) {
+  modal(`<h3>編輯 ${esc(p.nickname)}</h3>
+    <div class="field"><label>暱稱（2～8 個字）</label><input id="e-nick" maxlength="8"></div>
+    <div class="field"><label>銀幣調整（正數補發、負數扣除；目前 ${fmt(p.coins)}）</label><input id="e-adj" type="number" inputmode="numeric" placeholder="例如 200 或 -50"></div>
+    <div class="field"><label>原因（必填，會寫進操作紀錄並顯示在玩家的銀幣紀錄）</label><input id="e-why" maxlength="30" placeholder="例如：斷線補償"></div>
+    <p class="note">玩家在線上時會立刻收到通知並更新；不在線上時下次登入生效。</p>
+    <div class="row" style="justify-content:flex-end"><button class="btn" data-close>取消</button><button class="btn pri" id="e-ok">儲存</button></div>`, (box, close) => {
+    box.querySelector('#e-nick').value = p.nickname || '';
+    box.querySelector('#e-ok').onclick = async () => {
+      const nick = box.querySelector('#e-nick').value.trim(), adj = Math.round(+box.querySelector('#e-adj').value || 0), why = box.querySelector('#e-why').value.trim();
+      const nickChanged = nick && nick !== p.nickname;
+      if (nickChanged && (nick.length < 2 || nick.length > 8)) return toast('暱稱要 2～8 個字');
+      if (!nickChanged && !adj) return toast('沒有要修改的內容');
+      if (!why) return toast('請填寫原因');
+      if (Math.abs(adj) > 100000) return toast('單次調整不可超過 100,000');
+      try {
+        await api.editPlayer(p._id, { nickname: nickChanged ? nick : '', coinAdj: adj, reason: why });
+        const detail = [nickChanged ? `暱稱 ${p.nickname} → ${nick}` : '', adj ? `銀幣 ${adj > 0 ? '+' : ''}${adj}` : ''].filter(Boolean).join('，') + `（${why}）`;
+        await api.log(adj > 0 && !nickChanged ? '補發銀幣' : '編輯帳號', p.nickname, detail);
+        if (nickChanged) p.nickname = nick; if (adj) p.coins = Math.max(0, (p.coins || 0) + adj);
+        close(); toast('已儲存'); renderAcct();
+      } catch (e) { toast('儲存失敗：' + (e.code || e.message)); }
+    };
+  });
+}
+function playerKick(p) {
+  const seats = TB.flatMap(t => [0, 1, 2, 3].filter(i => t.seats && t.seats[i] && t.seats[i].uid === p._id).map(i => ({ t, i })));
+  modal(`<h3>踢出遊戲：${esc(p.nickname)}</h3>
+    <p>適用玩家卡在牌桌或畫面當住時。玩家的手機會顯示提示，並自動重新整理回到銀家小鎮。</p>
+    ${seats.length ? `<p class="note">這位玩家目前坐在：${seats.map(x => `${esc(x.t.name || x.t._id)}桌 ${x.i + 1} 號位`).join('、')}，會一併移出座位。</p>` : '<p class="sub">目前不在任何牌桌座位上。</p>'}
+    <div class="row" style="justify-content:flex-end"><button class="btn" data-close>取消</button><button class="btn pri" id="k-ok">確定踢出</button></div>`, (box, close) => {
+    box.querySelector('#k-ok').onclick = async () => {
+      try {
+        await api.setCtrl(p._id, { kick: Date.now() });
+        for (const x of seats) await api.clearSeat(x.t._id, x.i);
+        await api.log('踢出遊戲', p.nickname, seats.length ? '並移出座位' : '');
+        close(); toast('已送出踢出指令'); await reload();
+      } catch (e) { toast('失敗：' + (e.code || e.message)); }
+    };
+  });
+}
+function playerBan(p) {
+  const c = CT[p._id] || {};
+  if (c.ban) {
+    modal(`<h3>解除停權：${esc(p.nickname)}</h3><p>原因：${esc(c.banReason || '—')}</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>取消</button><button class="btn pri" id="b-ok">解除停權</button></div>`, (box, close) => {
+      box.querySelector('#b-ok').onclick = async () => { await api.setCtrl(p._id, { ban: false, banReason: '' }); CT[p._id] = Object.assign(c, { ban: false }); await api.log('解除停權', p.nickname, ''); close(); toast('已解除'); renderAcct(); };
+    });
+    return;
+  }
+  modal(`<h3>停權：${esc(p.nickname)}</h3><div class="field"><label>原因（會顯示給玩家看）</label><input id="b-why" maxlength="60" placeholder="例如：多次使用不當快捷語"></div>
+    <p class="note">停權後玩家會被登出，之後登入只會看到停權說明。資料會保留，可隨時解除。</p>
+    <div class="row" style="justify-content:flex-end"><button class="btn" data-close>取消</button><button class="btn pri" id="b-ok">確定停權</button></div>`, (box, close) => {
+    box.querySelector('#b-ok').onclick = async () => {
+      const why = box.querySelector('#b-why').value.trim(); if (!why) return toast('請填寫原因');
+      await api.setCtrl(p._id, { ban: true, banReason: why, banAt: Date.now() }); CT[p._id] = Object.assign(c, { _id: p._id, ban: true, banReason: why });
+      await api.log('停權', p.nickname, why); close(); toast('已停權'); renderAcct();
+    };
+  });
+}
+function playerDel(p) {
+  modal(`<h3>刪除帳號：${esc(p.nickname)}</h3>
+    <p>會刪除這位玩家的遊戲資料（銀幣、戰績、徽章）與排行榜紀錄，<b>無法復原</b>。</p>
+    <p class="note">Google／LINE 的登入身分本身要到 Firebase 後台 → Authentication 另外刪除；只刪遊戲資料的話，玩家重新登入會從頭建立新角色。</p>
+    <div class="field"><label>請輸入暱稱「${esc(p.nickname)}」確認</label><input id="d-nick"></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn" data-close>取消</button><button class="btn red" id="d-ok">永久刪除</button></div>`, (box, close) => {
+    box.querySelector('#d-ok').onclick = async () => {
+      if (box.querySelector('#d-nick').value.trim() !== p.nickname) return toast('暱稱不符');
+      try { await api.deletePlayer(p._id); await api.log('刪除帳號', p.nickname, p.playerId); P = P.filter(x => x !== p); close(); toast('已刪除'); renderAcct(); }
+      catch (e) { toast('刪除失敗：' + (e.code || e.message)); }
+    };
+  });
+}
+
+// ---------- 牌桌 ----------
+function renderTables() {
+  const el = $('s-tbl'), STX = { empty: '空桌', waiting: '等人中', playing: '對局中' };
+  el.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:10px"><p class="sub" style="margin:0">心跳超過 90 秒沒更新的座位標紅，通常是玩家斷線或卡住。</p><button class="btn sm" id="t-re">↻ 重新整理</button></div>
+    <div class="tables">${TB.map(t => {
+      const seats = [0, 1, 2, 3].map(i => {
+        const x = t.seats && t.seats[i];
+        if (!x) return `<div class="seat"><span>${i + 1} 號位：<span class="sub">空</span></span></div>`;
+        const stale = x.hb && Date.now() - x.hb > 90000;
+        return `<div class="seat"><span>${i + 1} 號位：<b>${esc(x.nickname)}</b>${x.uid === t.hostUid ? '（桌長）' : ''}<br><small class="${stale ? 'stale' : 'sub'}">心跳 ${ago(x.hb)}</small></span><button class="btn sm" data-t="${esc(t._id)}" data-s="${i}">移出座位</button></div>`;
+      }).join('');
+      return `<div class="card tb"><h3>${esc(t.name || '')}桌（${esc(t._id)}）<span class="badge ${t.status === 'playing' ? 'b-on' : 'b-idle'}">${STX[t.status] || esc(t.status || '空桌')}</span></h3>
+        <p class="sub">${t.mode ? (t.mode === 'senior' ? '高齡' : '一般') + '・籌碼 ' + esc(t.stake) : '尚未開桌'}</p>${seats}
+        <p style="text-align:right;margin:8px 0 0"><button class="btn sm red" data-reset="${esc(t._id)}">重置整桌</button></p></div>`;
+    }).join('') || '<p class="sub">還沒有任何牌桌資料（玩家第一次進麻將館後才會建立）。</p>'}</div>`;
+  $('t-re').onclick = async () => { await reload(); renderTables(); };
+  el.querySelectorAll('[data-s]').forEach(b => b.onclick = async () => {
+    const t = TB.find(x => x._id === b.dataset.t), x = t.seats[b.dataset.s];
+    if (!confirm(`把 ${x.nickname} 移出 ${t.name}桌？對局中的話，他的位置會由電腦代打。`)) return;
+    await api.clearSeat(t._id, +b.dataset.s); await api.setCtrl(x.uid, { kick: Date.now() }); await api.log('移出座位', x.nickname, `${t.name}桌 ${+b.dataset.s + 1} 號位`);
+    await reload(); renderTables(); toast('已移出');
+  });
+  el.querySelectorAll('[data-reset]').forEach(b => b.onclick = async () => {
+    const t = TB.find(x => x._id === b.dataset.reset);
+    if (!confirm(`重置 ${t.name}桌？桌上所有玩家都會被請離，正在進行的牌局直接結束、不結算。`)) return;
+    await api.resetTable(t._id, t); await api.log('重置牌桌', `${t.name}桌`, ''); await reload(); renderTables(); toast('已重置');
+  });
+}
+
+// ---------- 公告與維護 ----------
+async function renderNotice() {
+  const el = $('s-notice'); el.innerHTML = '<p>讀取中…</p>';
+  const n = await api.getNotice().catch(() => ({}));
+  el.innerHTML = `<div class="card"><h2>📢 公告</h2><p class="sub">玩家進入遊戲時跳出一次，牌局中也會出現在跑馬燈。</p>
+      <label class="switch"><input type="checkbox" id="n-on"> 顯示公告</label>
+      <div class="field" style="margin-top:8px"><textarea id="n-text" rows="3" maxlength="60" placeholder="例如：12/24 平安夜節慶擂台開打！"></textarea></div></div>
+    <div class="card"><h2>🛠️ 維護模式</h2><p class="sub">開啟後，所有玩家都會看到維護畫面，無法開始遊戲。更新資料庫或修正嚴重問題時使用。</p>
+      <label class="switch"><input type="checkbox" id="n-maint"> 開啟維護模式</label>
+      <div class="field" style="margin-top:8px"><input id="n-mmsg" maxlength="60" placeholder="例如：今晚 22:00–23:00 系統更新，請稍後再來"></div></div>
+    <p style="text-align:right"><button class="btn pri" id="n-save">儲存並發布</button></p>`;
+  $('n-on').checked = !!n.on; $('n-text').value = n.text || ''; $('n-maint').checked = !!n.maint; $('n-mmsg').value = n.maintMsg || '';
+  $('n-save').onclick = async () => {
+    const o = { on: $('n-on').checked, text: $('n-text').value.trim(), maint: $('n-maint').checked, maintMsg: $('n-mmsg').value.trim() };
+    if (o.maint && !confirm('確定開啟維護模式？所有玩家會立刻被擋在維護畫面。')) return;
+    await api.setNotice(o); await api.log('更新公告／維護', '', `${o.on ? '公告：' + o.text : '公告關閉'}；維護${o.maint ? '開啟' : '關閉'}`); toast('已發布');
+  };
+}
+
+// ---------- 操作紀錄 ----------
+async function renderLog() {
+  const el = $('s-log'); el.innerHTML = '<p>讀取中…</p>';
+  const L = await api.logs().catch(e => { el.innerHTML = `<div class="note">${esc(e.message)}</div>`; return null; }); if (!L) return;
+  el.innerHTML = `<div class="card"><h2>操作紀錄</h2><p class="sub">最近 150 筆，所有管理員的動作都會留下紀錄，無法從後台刪除。</p>
+    <table class="mini"><tr><th>時間</th><th>管理員</th><th>動作</th><th>對象</th><th>內容</th></tr>${L.map(x => `<tr><td>${new Date(x.t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</td><td>${esc(x.by)}</td><td>${esc(x.action)}</td><td>${esc(x.target)}</td><td>${esc(x.detail)}</td></tr>`).join('') || '<tr><td colspan="5">還沒有紀錄</td></tr>'}</table></div>`;
+}
+
+// ---------- 匯出 ----------
+function download(name, rows) {
+  const csv = '﻿' + rows.map(r => r.map(v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function sha(s) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('yinjia-research:' + s)); return [...new Uint8Array(b)].slice(0, 6).map(x => x.toString(16).padStart(2, '0')).join(''); }
+function renderExport() {
+  $('s-exp').innerHTML = `<div class="card"><h2>帳號清單（營運用）</h2><p class="sub">含暱稱與玩家編號，請妥善保管、勿外流。</p><button class="btn pri" id="x-acct">下載 CSV</button></div>
+    <div class="card"><h2>研究用匿名資料</h2><p class="sub">不含暱稱、UID、登入方式；玩家以不可回推的代碼表示，每人每天一列。適合論文分析使用頻率、遊戲時間與留存。</p><button class="btn pri" id="x-res">下載 CSV</button></div>
+    <p class="note">提醒：若要把資料用在論文，請先確認研究倫理審查（IRB）與玩家同意書的範圍。</p>`;
+  $('x-acct').onclick = async () => {
+    const rows = [['玩家編號', '暱稱', '登入方式', '建立日期', '最後上線', '銀幣', '局數', '勝場', '自摸', '遊戲分鐘', '登入天數', '徽章數', '停權']];
+    P.forEach(p => { const s = p.stats || {}; rows.push([p.playerId, p.nickname, PROV[p.provider] || p.provider, dstr(p.createdAt), p.updatedAt ? new Date(p.updatedAt).toLocaleString('zh-TW') : '', p.coins, s.rounds, s.wins, s.selfDraws, Math.round((s.playSec || 0) / 60), p.loginDays || 0, Object.keys(p.badges || {}).length, (CT[p._id] || {}).ban ? '是' : '']); });
+    download(`銀家帳號清單_${dkey(new Date())}.csv`, rows); await api.log('匯出', '帳號清單', `${P.length} 筆`);
+  };
+  $('x-res').onclick = async () => {
+    const rows = [['玩家代碼', '建立週次', '日期', '局數', '勝場', '遊戲分鐘', '主要模式']];
+    for (const p of P) {
+      const id = await sha(p._id), bm = (p.stats && p.stats.byMode) || {}, mode = ((bm.general && bm.general.rounds) || 0) > ((bm.senior && bm.senior.rounds) || 0) ? '一般' : '高齡';
+      const c = new Date(p.createdAt || 0), wk = `${c.getFullYear()}-W${pad(Math.ceil(((c - new Date(c.getFullYear(), 0, 1)) / 864e5 + 1) / 7))}`;
+      Object.entries(p.days || {}).sort().forEach(([d, x]) => rows.push([id, wk, d, x.rounds, x.wins, Math.round((x.sec || 0) / 60), mode]));
+    }
+    download(`銀家研究匿名資料_${dkey(new Date())}.csv`, rows); await api.log('匯出', '研究匿名資料', `${rows.length - 1} 列`);
+  };
+}
+})();
+</script>
+</body>
+</html>

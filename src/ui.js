@@ -937,6 +937,8 @@
     Acc.session.set(true);
     const found = await Promise.race([Acc.find(), sleep(8000).then(() => null)]);
     s.classList.remove('show');
+    const ctl = Acc.ctrl();
+    if (ctl && ctl.ban) { blockScreen('🚫 帳號暫停使用', ctl.banReason || '這個帳號已被管理員暫停使用，如有疑問請洽客服。', true); return; }
     if (found) { profile = found; profile.provider = provider; enterGame(true); }
     else { startCreate(provider); if (name) draft.nickname = Acc.clean(name) || draft.nickname; renderCreate && renderCreate(); }
   }
@@ -1018,7 +1020,40 @@
     });
   }
 
+  // ---------- v20 後台控制（停權、踢出、刪除、修改、公告、維護） ----------
+  const SESSION_T = Date.now();
+  let notice = null, noticeShown = '', watching = false;
+  function blockScreen(title, msg, signout) {
+    let el = $('ov-block');
+    if (!el) { el = document.createElement('div'); el.id = 'ov-block'; el.className = 'ov-block'; document.body.appendChild(el); }
+    el.innerHTML = `<div class="ob-card"><h2></h2><p></p><button class="btn-primary" id="ob-ok">${signout ? '回登入頁' : '我知道了'}</button></div>`;
+    el.querySelector('h2').textContent = title; el.querySelector('p').textContent = msg;
+    el.classList.add('show');
+    el.querySelector('#ob-ok').onclick = async () => { if (signout) { await Acc.signOut(); Acc.session.set(false); location.reload(); } else el.classList.remove('show'); };
+  }
+  function onCtrl(c) {
+    if (!c || !profile) return;
+    if (c.deleted && (profile.createdAt || 0) < c.deleted) { Acc.dropLocal(); profile = null; blockScreen('帳號已刪除', '管理員已刪除這個帳號的遊戲資料，重新登入可以建立新帳號。', true); return; }
+    if (c.ban) { blockScreen('🚫 帳號暫停使用', c.banReason || '這個帳號已被管理員暫停使用，如有疑問請洽客服。', true); return; }
+    if (c.patch && Acc.applyPatch(profile, c.patch)) {
+      NAMES[0] = profile.nickname; game.players[0].name = profile.nickname; game.players[0].coins = profile.coins;
+      const n = $('me-name'); if (n) n.textContent = profile.nickname;
+      toast(c.patch.coinAdj ? `管理員${c.patch.coinAdj > 0 ? '補發' : '調整'}銀幣 ${c.patch.coinAdj > 0 ? '+' : ''}${c.patch.coinAdj}` : '管理員更新了你的資料');
+      render && render();
+    }
+    if (c.kick && c.kick > SESSION_T) {
+      toast('管理員已協助你離開牌桌，馬上帶你回銀家小鎮');
+      try { window.YJMP && window.YJMP.leaveGame(); } catch (e) { }
+      setTimeout(() => location.reload(), 2500);
+    }
+  }
+  function onConfig(n) {
+    notice = n && n.on && n.text ? n : null;
+    if (notice && noticeShown !== notice.text) { noticeShown = notice.text; toast('📢 ' + notice.text); }
+    if (n && n.maint) blockScreen('🛠️ 系統維護中', n.maintMsg || '銀家正在維護，請稍後再回來玩。', false);
+  }
   function enterGame(returning) {
+    if (!watching) { watching = true; Acc.watch(onCtrl, onConfig); }
     NAMES[0] = profile.nickname; game.players[0].name = profile.nickname;
     if (profile.mode && MODES[profile.mode] && profile.mode !== settings.mode) { settings.mode = profile.mode; store.set('settings', settings); }
     AU.setRate && AU.setRate(M().npcRate);
@@ -1932,7 +1967,7 @@
     el.classList.toggle('show', playing);
     if (!playing) return;
     const w = curWeekly(), ts = weeklyTasks(w.wk).filter(t => !w.done[t.id]);
-    const items = ts.map(t => `📅 本週任務：${t.text}（${Math.min(t.need, w.prog[t.id] || 0)}/${t.need}）完成 +${WK_PRIZE[t.lv]}`).concat(TIPS.map(t => '💡 ' + t));
+    const items = (notice ? ['📢 ' + notice.text] : []).concat(ts.map(t => `📅 本週任務：${t.text}（${Math.min(t.need, w.prog[t.id] || 0)}/${t.need}）完成 +${WK_PRIZE[t.lv]}`)).concat(TIPS.map(t => '💡 ' + t));
     if (!items.length) return;
     el.textContent = items[tickerI++ % items.length];
     el.classList.remove('run'); void el.offsetWidth; el.classList.add('run');

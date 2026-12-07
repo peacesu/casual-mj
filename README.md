@@ -56,3 +56,10 @@ https://peacesu.github.io/casual-mj/
 - 9 類部件：臉型、髮型、髮色、頭飾、臉部裝飾、上衣、下著、鞋子、身體道具（男女各 5 款、髮色 8 款）
 - 人物圖暫以加權比對換成最接近的預設造型（方案 C）；部件選擇存在 `profile.look`，未來分層美術（方案 A）可直接沿用
 - 規格書：`docs/銀家麻將_Avatar分層美術規格書.docx`
+
+## v20 管理後台（admin.html）
+- 網址：https://peacesu.github.io/casual-mj/admin.html（可先按「先看示範資料」預覽）
+- 開通管理員：用 Google 登入一次取得 UID → Firebase 後台 Firestore 建立 `admins/<UID>` 文件
+- 需發布新版 `firestore.rules`（新增 admins、ctrl、config、adminLog 規則）
+- 功能：總覽儀表板（帳號、DAU/MAU、局數、遊戲時間、銀幣發出／回收／流通）、帳號管理（搜尋、詳情、編輯暱稱、補發扣除銀幣、停權、踢出、刪除）、牌桌監控（移出座位、重置整桌）、公告與維護模式、操作紀錄、CSV 匯出（含研究用匿名資料）
+- 遊戲端：玩家資料新增 `coinDays` 每日銀幣帳；即時監聽 `ctrl/<uid>` 與 `config/notice`
