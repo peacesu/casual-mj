@@ -842,6 +842,13 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
 .create-preview img.comp,.body-img.comp,.exit-body.comp{background:#fbf3e6;object-fit:contain;padding:6px 10px}
 .pz-logo{height:1.6em;width:auto;border-radius:22%;vertical-align:middle;margin-right:5px}
 @media (max-width:480px){.pz-brand{font-size:0!important;flex:none!important}.pz-logo{height:32px;margin:0}}
+/* v26 小鎮頂列：按鈕固定圓形、名字區自動縮 */
+.pz-top{overflow:hidden}
+.pz-btn{flex:none!important;padding:0!important;min-height:0!important;min-width:0!important;display:flex;align-items:center;justify-content:center;line-height:1;box-sizing:border-box}
+.pz-chip{flex:1 1 auto!important;min-width:0!important}
+.pz-chip .pz-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pz-brand{flex:none!important}
+@media (max-width:480px){.pz-top{gap:4px;padding:6px 6px}.pz-btn{width:36px!important;height:36px!important;font-size:18px!important}.pz-coins{font-size:15px!important;padding:3px 7px}.pz-chip{font-size:15px}.pz-logo{height:30px}}
 </style>
 </head>
 <body>
