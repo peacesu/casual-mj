@@ -53,13 +53,20 @@
   }
   // LIFF：在 LINE 裡開遊戲時，直接拿 LINE 的身分憑證登入 Firebase，不用輸入帳號密碼
   let liffOk = false;
+  // 診斷：把 LIFF／Firebase 的錯誤直接顯示在畫面上（手機看不到主控台）
+  function diag(msg) {
+    console.warn('[LIFF 診斷]', msg);
+    let d = document.getElementById('liff-diag');
+    if (!d) { d = document.createElement('div'); d.id = 'liff-diag'; d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#fff3cd;color:#5c3c00;border:2px solid #e0a800;border-radius:10px;padding:10px;font-size:15px;line-height:1.5;word-break:break-all'; d.onclick = () => d.remove(); document.body.appendChild(d); }
+    d.textContent = '【LINE 登入診斷，請截圖給開發者】' + msg + '（點一下關閉）';
+  }
   async function initLiff() {
     try {
       await loadScript('https://static.line-scdn.net/liff/edge/2/sdk.js');
       await window.liff.init({ liffId: CFG.liffId });
       liffOk = true;
       if (!fbUser && window.liff.isLoggedIn()) await liffSignIn();
-    } catch (e) { console.warn('[LIFF]', e && (e.code || e.message)); }
+    } catch (e) { diag(`${liffOk ? 'Firebase 登入失敗' : 'LIFF 初始化失敗'}：${e && e.code || ''} ${e && e.message || e}｜inClient=${window.liff && window.liff.isInClient && window.liff.isInClient()}`); }
   }
   async function liffSignIn() {
     const idToken = window.liff.getIDToken();
@@ -93,7 +100,8 @@
       if (L.isInClient() || L.isLoggedIn()) {
         if (!L.isLoggedIn()) { L.login(); return null; }
         try { if (await liffSignIn()) { uid = fbUser.uid; cloud = 'on'; return { uid, name: fbUser.displayName || '', photo: fbUser.photoURL || '' }; } }
-        catch (e) { console.warn('[LIFF 登入]', e && e.code); }
+        catch (e) { diag(`Firebase 登入失敗：${e && e.code || ''} ${e && e.message || e}`); throw Object.assign(new Error('LINE 登入失敗'), { code: 'LINE 登入失敗，請截圖畫面下方的訊息' }); }
+        diag('LINE 沒有給登入憑證（ID token 是空的），請確認 LIFF 範圍有勾 openid'); return null;
       } else if (CFG.liffOpenInLine !== false) {
         location.href = 'https://liff.line.me/' + CFG.liffId;   // 一般瀏覽器：跳到 LINE App 裡開遊戲，一鍵登入
         return null;
