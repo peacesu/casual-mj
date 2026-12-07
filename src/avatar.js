@@ -26,17 +26,25 @@
     'head-m1': '#3e5d62', 'head-m2': '#7c7549', 'head-m3': '#605956', 'head-m4': '#373d51', 'head-m5': '#e5bd8a',
     'head-f1': '#e1ad7e', 'head-f2': '#80343e', 'head-f3': '#dcc7c0', 'head-f4': '#697484', 'head-f5': '#a98b9c',
   };
-  // 10 個預設造型的部件組成（1～5 對應同性別的第幾款；color 為 1～8）
+  // 24 個預設公仔的部件組成（1～5 對應同性別的第幾款；0＝不戴／不要／不帶；color 為 1～8）
   const P = (face, hair, color, head, deco, top, bottom, shoes, prop) => ({ face, hair, color, head, deco, top, bottom, shoes, prop });
   const PRESETS = {
-    '01m': P(1, 2, 1, 1, 1, 2, 2, 3, 2), '02m': P(2, 3, 1, 2, 2, 1, 4, 4, 1), '03m': P(3, 4, 5, 3, 3, 5, 1, 1, 5),
-    '04m': P(4, 1, 6, 4, 5, 4, 3, 2, 3), '05m': P(5, 5, 7, 5, 4, 3, 5, 5, 4),
-    '01f': P(1, 2, 2, 5, 1, 1, 4, 4, 2), '02f': P(2, 1, 5, 3, 4, 5, 5, 2, 5), '03f': P(3, 3, 2, 4, 3, 3, 2, 3, 3),
-    '04f': P(4, 4, 8, 2, 2, 4, 3, 5, 1), '05f': P(5, 5, 4, 1, 5, 2, 1, 1, 4),
+    '01m': P(1, 2, 5, 0, 1, 2, 2, 3, 2), '02m': P(2, 1, 7, 1, 0, 4, 3, 2, 0), '03m': P(5, 5, 8, 5, 4, 3, 5, 5, 4), '04m': P(3, 4, 6, 3, 3, 5, 1, 1, 5),
+    '05m': P(4, 3, 1, 2, 2, 1, 4, 4, 1), '06m': P(1, 5, 7, 0, 4, 5, 2, 3, 0), '07m': P(2, 2, 2, 4, 1, 4, 1, 2, 2), '08m': P(5, 1, 6, 2, 0, 2, 4, 4, 3),
+    '09m': P(3, 4, 3, 1, 5, 1, 3, 1, 1), '10m': P(4, 3, 5, 0, 2, 3, 1, 5, 4), '11m': P(1, 2, 4, 3, 3, 3, 2, 3, 3), '12m': P(2, 1, 8, 0, 1, 4, 5, 2, 5),
+    '01f': P(2, 2, 8, 0, 1, 3, 4, 4, 2), '02f': P(3, 3, 6, 2, 0, 2, 2, 3, 3), '03f': P(5, 5, 7, 3, 4, 5, 5, 2, 5), '04f': P(1, 1, 5, 1, 2, 1, 3, 5, 4),
+    '05f': P(4, 4, 2, 5, 5, 4, 1, 1, 1), '06f': P(2, 3, 7, 0, 0, 1, 2, 1, 0), '07f': P(3, 2, 4, 4, 1, 4, 4, 4, 3), '08f': P(5, 1, 8, 3, 2, 5, 1, 2, 1),
+    '09f': P(1, 5, 3, 5, 3, 2, 5, 5, 5), '10f': P(4, 4, 6, 0, 5, 3, 3, 3, 2), '11f': P(2, 3, 1, 1, 3, 1, 4, 5, 4), '12f': P(3, 1, 5, 2, 4, 3, 2, 1, 0),
+  };
+  const THEMES = {
+    '01m': '退休教師', '02m': '晨跑阿伯', '03m': '海邊散步', '04m': '賞鳥達人', '05m': '登山客', '06m': '書房爺爺',
+    '07m': '冬日出門', '08m': '健行社長', '09m': '球場應援', '10m': '時髦大叔', '11m': '老派紳士', '12m': '公園健走',
+    '01f': '圖書館志工', '02f': '藝文散步', '03f': '健走隊長', '04f': '南國度假', '05f': '市集逛街', '06f': '社區媽媽',
+    '07f': '下午茶', '08f': '公園晨操', '09f': '花園派對', '10f': '文青奶奶', '11f': '賞花去', '12f': '冬日暖陽',
   };
   const W = { face: 4, head: 4, deco: 4, hair: 3, color: 2, top: 2, bottom: 1, shoes: 1, prop: 1 };
 
-  const lookOf = id => { const p = PRESETS[id] || PRESETS['02m']; return Object.assign({ g: id.slice(-1) === 'f' ? 'f' : 'm' }, p); };
+  const lookOf = id => { const p = PRESETS[id] || PRESETS['01m']; return Object.assign({ g: id.slice(-1) === 'f' ? 'f' : 'm' }, p); };
   function match(look, last) {
     let best = null, bs = -1;
     for (const id in PRESETS) {
@@ -48,44 +56,25 @@
     }
     return { id: best, score: Math.floor(bs), max: Object.values(W).reduce((a, b) => a + b, 0) };
   }
-  // ---------- v22 分段組合人物：頭部／上身（含道具）／下身／鞋子 各取自含有該部件的預設造型 ----------
-  const HEAD_K = ['face', 'hair', 'color', 'head', 'deco'];
-  const presetWith = (g, k, v) => Object.keys(PRESETS).find(id => id.slice(-1) === g && PRESETS[id][k] === v);
-  function headPreset(look, last) {
+  // ---------- v29 對應到最接近的預設公仔（剛改的那一項一定要符合） ----------
+  function layout(look, last) {
+    const MAX = Object.values(W).reduce((a, b) => a + b, 0);
+    if (!last && look.hp && PRESETS[look.hp] && look.hp.slice(-1) === look.g) {
+      const p = PRESETS[look.hp]; let s = 0; for (const k in W) if ((p[k] || 0) === (look[k] || 0)) s += W[k];
+      return { head: look.hp, score: s, max: MAX };
+    }
     let best = null, bs = -1;
     for (const id in PRESETS) {
       if (id.slice(-1) !== look.g) continue;
       const p = PRESETS[id]; let s = 0;
-      HEAD_K.forEach(k => { if (p[k] === look[k]) s += W[k]; });
-      if (last && HEAD_K.includes(last) && p[last] === look[last]) s += 100;   // 剛改的部件一定要看得到
+      for (const k in W) if ((p[k] || 0) === (look[k] || 0)) s += W[k];
+      if (last && (p[last] || 0) === (look[last] || 0)) s += 100;
       if (s > bs) { bs = s; best = id; }
     }
-    return best;
+    return { head: best, score: bs % 100, max: Object.values(W).reduce((a, b) => a + b, 0) };
   }
-  function layout(look, last) {
-    const g = look.g, fb = g === 'f' ? '01f' : '01m';
-    const head = (last && HEAD_K.includes(last)) || !look.hp || look.hp.slice(-1) !== g ? headPreset(look, last) : look.hp;
-    return { head, torso: presetWith(g, 'top', look.top) || fb, legs: presetWith(g, 'bottom', look.bottom) || fb, feet: presetWith(g, 'shoes', look.shoes) || fb, prop: look.prop ? g + look.prop : '' };
-  }
-  // 目前畫面上實際呈現的部件（頭部是整組的）
-  function shown(look, lay) {
-    const h = PRESETS[lay.head];
-    return { face: h.face, hair: h.hair, color: h.color, head: h.head, deco: h.deco, top: look.top, bottom: look.bottom, shoes: look.shoes, prop: look.prop || 0 };
-  }
-  const PROP_BACK = { m1: true, f1: true, m4: true, f4: true };
-  const imgCache = {};
-  const loadImg = src => imgCache[src] || (imgCache[src] = new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; }));
-  const compCache = {};
-  async function compose(lay) {
-    const key = [lay.head, lay.torso, lay.legs, lay.feet, lay.prop].join('|');
-    if (compCache[key]) return compCache[key];
-    const back = PROP_BACK[lay.prop], seq = [['feet', lay.feet], ['legs', lay.legs], ['torso', lay.torso], ['head', lay.head]];
-    if (lay.prop) seq.splice(back ? 0 : 3, 0, ['prop', lay.prop]);   // 背包、雨傘在身後；其他在身前
-    const ims = await Promise.all(seq.map(([n, id]) => loadImg(`assets/layers/${n}-${id}.webp`)));
-    const c = document.createElement('canvas'); c.width = 300; c.height = 420;
-    const x = c.getContext('2d'); ims.forEach(i => x.drawImage(i, 0, 0));
-    return (compCache[key] = c.toDataURL('image/png'));
-  }
+  const shown = (look, lay) => Object.assign({}, PRESETS[lay.head]);
+  const compose = lay => Promise.resolve(`assets/fig${lay.head}.webp`);
   const icon = (k, g, n) => k === 'color' ? `assets/parts/color-${String(n).padStart(2, '0')}.webp` : `assets/parts/${k}-${g}${n}.webp`;
   const name = (k, g, n) => k === 'color' ? COLORS[n - 1] : N[k][g][n - 1];
   const count = k => k === 'color' ? 8 : 5;
@@ -218,5 +207,5 @@
     return { face, hair, color, head, deco, top, how, rough: !!box.rough };
   }
 
-  window.YJAvatar = { layout, shown, compose, headPreset, CATS, PRESETS, COLORS, lookOf, match, icon, name, count, summary, analyze, preload: loadLandmarker };
+  window.YJAvatar = { layout, shown, compose, THEMES, CATS, PRESETS, COLORS, lookOf, match, icon, name, count, summary, analyze, preload: loadLandmarker };
 })();

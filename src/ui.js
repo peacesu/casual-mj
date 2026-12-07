@@ -10,13 +10,7 @@
 
   const NAMES = ['我', '王阿姨', '李伯伯', '陳奶奶'];
   // 銀家 EnJoy Avatar（Q版角色）
-  const CHARS = {
-    '01m': '棒球帽・方框眼鏡', '01f': '交叉髮帶・圓框眼鏡',
-    '02m': '漁夫帽・飛行墨鏡', '02f': '運動空頂帽・星星彩繪',
-    '03m': '報童帽・八字鬍', '03f': '鐘形帽・花瓣彩繪',
-    '04m': '針織毛帽・應援彩繪', '04f': '貝雷帽・貓眼墨鏡',
-    '05m': '巴拿馬草帽・灰鬍', '05f': '寬簷草帽・雀斑',
-  };
+  const CHARS = window.YJAvatar.THEMES;   // v29：24 款預設公仔
   // 牌友：下家固定大東哥、上家固定小如姐，對家每局從三位長輩隨機
   const NPC_AV = { dong: 'dong', ru: 'ru', wang: '03f', li: '05m', chen: '04f' };
   const ELDERS = ['wang', 'li', 'chen'];
@@ -974,7 +968,7 @@
         </div>
         <input type="file" accept="image/*" capture="user" id="c-cam-in" hidden><input type="file" accept="image/*" id="c-up-in" hidden>
         <p class="av-or">或直接挑一款現成造型</p>
-        <div class="av-pick big">${Object.keys(CHARS).map(id => `<button class="${draft.avatar === id ? 'on' : ''}" data-av="${id}" aria-label="${CHARS[id]}"><img src="assets/av${id}.webp" alt=""></button>`).join('')}</div>
+        <div class="av-pick big">${Object.keys(CHARS).filter(id => id.slice(-1) === draft.look.g).map(id => `<button class="${draft.avatar === id ? 'on' : ''}" data-av="${id}" aria-label="${CHARS[id]}"><img src="assets/av${id}.webp" alt=""></button>`).join('')}</div>
         <div class="row-btns"><button class="btn-primary btn-big" id="c-next">下一步 ▶</button></div>`;
     } else if (draft.step === 2) {
       html += `<h2>② 幫自己取個暱稱</h2>
@@ -1884,8 +1878,7 @@
     const L = draft.look, g = L.g, lay = AV.layout(L, draft.last); L.hp = lay.head; draft.avatar = lay.head;
     const sh = AV.shown(L, lay);
     // 頭部是整組換：其他頭部部件跟著畫面同步（保留剛選的那一項）；換上衣時道具也同步
-    if (['face', 'hair', 'color', 'head', 'deco'].includes(draft.last)) ['face', 'hair', 'color', 'head', 'deco'].forEach(k => { if (k !== draft.last) L[k] = sh[k]; });
-    const diff = AV.CATS.filter(c => c.k !== 'top' && c.k !== 'bottom' && c.k !== 'shoes' && c.k !== 'prop' && (sh[c.k] || 0) !== (L[c.k] || 0));
+    const diff = AV.CATS.filter(c => (sh[c.k] || 0) !== (L[c.k] || 0));
     const cat = AV.CATS.find(c => c.k === draft.tab) || AV.CATS[0];
     const optional = { head: '不戴', deco: '不要', prop: '不帶' };
     const opts = [];
@@ -1895,7 +1888,7 @@
     box.innerHTML = `<h2>🎨 我的造型</h2>
       ${draft.note ? `<p class="st-note">${draft.note}</p>` : ''}
       <div class="st-top">
-        <div class="st-fig"><img id="st-img" src="assets/fig${lay.head}.webp" alt="造型預覽"><small>${diff.length ? '畫面還無法呈現：' + diff.map(c => c.t).join('、') : '✅ 全部照你的選擇呈現'}</small></div>
+        <div class="st-fig"><img id="st-img" src="assets/fig${lay.head}.webp" alt="造型預覽"><small>${CHARS[lay.head]}${diff.length ? '・和你選的不同：' + diff.map(c => c.t).join('、') : '・✅ 完全符合'}</small></div>
         <div class="st-side">
           <div class="st-gender"><button data-g="m" class="${g === 'm' ? 'on' : ''}">👨 男生</button><button data-g="f" class="${g === 'f' ? 'on' : ''}">👩 女生</button></div>
           <div class="st-chips">${chosen}</div>
@@ -1904,7 +1897,7 @@
       </div>
       <div class="st-tabs">${AV.CATS.map(c => `<button data-tab="${c.k}" class="${c.k === cat.k ? 'on' : ''}">${c.t}</button>`).join('')}</div>
       <div class="st-grid ${cat.k === 'color' ? 'four' : ''}">${opts.join('')}</div>
-      <p class="st-hint">💡 上衣、下著、鞋子、身體道具會完全照你的選擇；臉型、髮型、髮色、頭飾、臉部裝飾目前是整組頭部，會換成含有你剛選部件的那一組；之後推出分層美術就能每一項都單獨呈現。</p>
+      <p class="st-hint">💡 人物會換成 24 款公仔中最像你搭配的一款，你剛選的那一項一定會出現；其他不同的地方會寫在人物下方。</p>
       <div class="row-btns"><button class="btn-pass" id="st-back">◀ ${draft.edit ? '取消' : '返回'}</button><button class="btn-primary btn-big" id="st-done">完成搭配 ▶</button></div>`;
     AV.compose(lay).then(u => { const im = box.querySelector('#st-img'); if (im) im.src = u; }).catch(() => { });
     box.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { draft.tab = b.dataset.tab; renderStudio(box); }));
