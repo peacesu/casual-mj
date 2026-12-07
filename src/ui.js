@@ -1879,8 +1879,7 @@
     const sh = AV.shown(L, lay);
     // 頭部是整組換：其他頭部部件跟著畫面同步（保留剛選的那一項）；換上衣時道具也同步
     if (['face', 'hair', 'color', 'head', 'deco'].includes(draft.last)) ['face', 'hair', 'color', 'head', 'deco'].forEach(k => { if (k !== draft.last) L[k] = sh[k]; });
-    if (draft.last === 'top') L.prop = sh.prop;
-    const diff = AV.CATS.filter(c => c.k !== 'top' && c.k !== 'bottom' && c.k !== 'shoes' && (sh[c.k] || 0) !== (L[c.k] || 0));
+    const diff = AV.CATS.filter(c => c.k !== 'top' && c.k !== 'bottom' && c.k !== 'shoes' && c.k !== 'prop' && (sh[c.k] || 0) !== (L[c.k] || 0));
     const cat = AV.CATS.find(c => c.k === draft.tab) || AV.CATS[0];
     const optional = { head: '不戴', deco: '不要', prop: '不帶' };
     const opts = [];
@@ -1899,7 +1898,7 @@
       </div>
       <div class="st-tabs">${AV.CATS.map(c => `<button data-tab="${c.k}" class="${c.k === cat.k ? 'on' : ''}">${c.t}</button>`).join('')}</div>
       <div class="st-grid ${cat.k === 'color' ? 'four' : ''}">${opts.join('')}</div>
-      <p class="st-hint">💡 上衣、下著、鞋子會完全照你的選擇；臉型、髮型、髮色、頭飾、臉部裝飾目前是整組頭部，會換成含有你剛選部件的那一組；身體道具跟著上衣。之後推出分層美術就能每一項都單獨呈現。</p>
+      <p class="st-hint">💡 上衣、下著、鞋子、身體道具會完全照你的選擇；臉型、髮型、髮色、頭飾、臉部裝飾目前是整組頭部，會換成含有你剛選部件的那一組；之後推出分層美術就能每一項都單獨呈現。</p>
       <div class="row-btns"><button class="btn-pass" id="st-back">◀ ${draft.edit ? '取消' : '返回'}</button><button class="btn-primary btn-big" id="st-done">完成搭配 ▶</button></div>`;
     AV.compose(lay).then(u => { const im = box.querySelector('#st-img'); if (im) im.src = u; }).catch(() => { });
     box.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { draft.tab = b.dataset.tab; renderStudio(box); }));

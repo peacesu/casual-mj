@@ -3136,20 +3136,23 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
   function layout(look, last) {
     const g = look.g, fb = g === 'f' ? '01f' : '01m';
     const head = (last && HEAD_K.includes(last)) || !look.hp || look.hp.slice(-1) !== g ? headPreset(look, last) : look.hp;
-    return { head, torso: presetWith(g, 'top', look.top) || fb, legs: presetWith(g, 'bottom', look.bottom) || fb, feet: presetWith(g, 'shoes', look.shoes) || fb };
+    return { head, torso: presetWith(g, 'top', look.top) || fb, legs: presetWith(g, 'bottom', look.bottom) || fb, feet: presetWith(g, 'shoes', look.shoes) || fb, prop: look.prop ? g + look.prop : '' };
   }
   // 目前畫面上實際呈現的部件（頭部是整組的）
   function shown(look, lay) {
-    const h = PRESETS[lay.head], t = PRESETS[lay.torso];
-    return { face: h.face, hair: h.hair, color: h.color, head: h.head, deco: h.deco, top: look.top, bottom: look.bottom, shoes: look.shoes, prop: t.prop };
+    const h = PRESETS[lay.head];
+    return { face: h.face, hair: h.hair, color: h.color, head: h.head, deco: h.deco, top: look.top, bottom: look.bottom, shoes: look.shoes, prop: look.prop || 0 };
   }
+  const PROP_BACK = { m1: true, f1: true, m4: true, f4: true };
   const imgCache = {};
   const loadImg = src => imgCache[src] || (imgCache[src] = new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; }));
   const compCache = {};
   async function compose(lay) {
-    const key = [lay.head, lay.torso, lay.legs, lay.feet].join('|');
+    const key = [lay.head, lay.torso, lay.legs, lay.feet, lay.prop].join('|');
     if (compCache[key]) return compCache[key];
-    const ims = await Promise.all([['feet', lay.feet], ['legs', lay.legs], ['torso', lay.torso], ['head', lay.head]].map(([n, id]) => loadImg(`assets/layers/${n}-${id}.webp`)));
+    const back = PROP_BACK[lay.prop], seq = [['feet', lay.feet], ['legs', lay.legs], ['torso', lay.torso], ['head', lay.head]];
+    if (lay.prop) seq.splice(back ? 0 : 3, 0, ['prop', lay.prop]);   // 背包、雨傘在身後；其他在身前
+    const ims = await Promise.all(seq.map(([n, id]) => loadImg(`assets/layers/${n}-${id}.webp`)));
     const c = document.createElement('canvas'); c.width = 300; c.height = 420;
     const x = c.getContext('2d'); ims.forEach(i => x.drawImage(i, 0, 0));
     return (compCache[key] = c.toDataURL('image/png'));
@@ -5170,8 +5173,7 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
     const sh = AV.shown(L, lay);
     // 頭部是整組換：其他頭部部件跟著畫面同步（保留剛選的那一項）；換上衣時道具也同步
     if (['face', 'hair', 'color', 'head', 'deco'].includes(draft.last)) ['face', 'hair', 'color', 'head', 'deco'].forEach(k => { if (k !== draft.last) L[k] = sh[k]; });
-    if (draft.last === 'top') L.prop = sh.prop;
-    const diff = AV.CATS.filter(c => c.k !== 'top' && c.k !== 'bottom' && c.k !== 'shoes' && (sh[c.k] || 0) !== (L[c.k] || 0));
+    const diff = AV.CATS.filter(c => c.k !== 'top' && c.k !== 'bottom' && c.k !== 'shoes' && c.k !== 'prop' && (sh[c.k] || 0) !== (L[c.k] || 0));
     const cat = AV.CATS.find(c => c.k === draft.tab) || AV.CATS[0];
     const optional = { head: '不戴', deco: '不要', prop: '不帶' };
     const opts = [];
@@ -5190,7 +5192,7 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
       </div>
       <div class="st-tabs">${AV.CATS.map(c => `<button data-tab="${c.k}" class="${c.k === cat.k ? 'on' : ''}">${c.t}</button>`).join('')}</div>
       <div class="st-grid ${cat.k === 'color' ? 'four' : ''}">${opts.join('')}</div>
-      <p class="st-hint">💡 上衣、下著、鞋子會完全照你的選擇；臉型、髮型、髮色、頭飾、臉部裝飾目前是整組頭部，會換成含有你剛選部件的那一組；身體道具跟著上衣。之後推出分層美術就能每一項都單獨呈現。</p>
+      <p class="st-hint">💡 上衣、下著、鞋子、身體道具會完全照你的選擇；臉型、髮型、髮色、頭飾、臉部裝飾目前是整組頭部，會換成含有你剛選部件的那一組；之後推出分層美術就能每一項都單獨呈現。</p>
       <div class="row-btns"><button class="btn-pass" id="st-back">◀ ${draft.edit ? '取消' : '返回'}</button><button class="btn-primary btn-big" id="st-done">完成搭配 ▶</button></div>`;
     AV.compose(lay).then(u => { const im = box.querySelector('#st-img'); if (im) im.src = u; }).catch(() => { });
     box.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { draft.tab = b.dataset.tab; renderStudio(box); }));

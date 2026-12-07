@@ -65,20 +65,23 @@
   function layout(look, last) {
     const g = look.g, fb = g === 'f' ? '01f' : '01m';
     const head = (last && HEAD_K.includes(last)) || !look.hp || look.hp.slice(-1) !== g ? headPreset(look, last) : look.hp;
-    return { head, torso: presetWith(g, 'top', look.top) || fb, legs: presetWith(g, 'bottom', look.bottom) || fb, feet: presetWith(g, 'shoes', look.shoes) || fb };
+    return { head, torso: presetWith(g, 'top', look.top) || fb, legs: presetWith(g, 'bottom', look.bottom) || fb, feet: presetWith(g, 'shoes', look.shoes) || fb, prop: look.prop ? g + look.prop : '' };
   }
   // 目前畫面上實際呈現的部件（頭部是整組的）
   function shown(look, lay) {
-    const h = PRESETS[lay.head], t = PRESETS[lay.torso];
-    return { face: h.face, hair: h.hair, color: h.color, head: h.head, deco: h.deco, top: look.top, bottom: look.bottom, shoes: look.shoes, prop: t.prop };
+    const h = PRESETS[lay.head];
+    return { face: h.face, hair: h.hair, color: h.color, head: h.head, deco: h.deco, top: look.top, bottom: look.bottom, shoes: look.shoes, prop: look.prop || 0 };
   }
+  const PROP_BACK = { m1: true, f1: true, m4: true, f4: true };
   const imgCache = {};
   const loadImg = src => imgCache[src] || (imgCache[src] = new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; }));
   const compCache = {};
   async function compose(lay) {
-    const key = [lay.head, lay.torso, lay.legs, lay.feet].join('|');
+    const key = [lay.head, lay.torso, lay.legs, lay.feet, lay.prop].join('|');
     if (compCache[key]) return compCache[key];
-    const ims = await Promise.all([['feet', lay.feet], ['legs', lay.legs], ['torso', lay.torso], ['head', lay.head]].map(([n, id]) => loadImg(`assets/layers/${n}-${id}.webp`)));
+    const back = PROP_BACK[lay.prop], seq = [['feet', lay.feet], ['legs', lay.legs], ['torso', lay.torso], ['head', lay.head]];
+    if (lay.prop) seq.splice(back ? 0 : 3, 0, ['prop', lay.prop]);   // 背包、雨傘在身後；其他在身前
+    const ims = await Promise.all(seq.map(([n, id]) => loadImg(`assets/layers/${n}-${id}.webp`)));
     const c = document.createElement('canvas'); c.width = 300; c.height = 420;
     const x = c.getContext('2d'); ims.forEach(i => x.drawImage(i, 0, 0));
     return (compCache[key] = c.toDataURL('image/png'));
