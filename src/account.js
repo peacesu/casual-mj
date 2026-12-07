@@ -71,7 +71,12 @@
     await ready;
     if (!fb) throw Object.assign(new Error('雲端連線失敗'), { code: '雲端連線失敗，請檢查網路' });
     const pv = provider === 'google' ? new fb.auth.GoogleAuthProvider() : new fb.auth.OAuthProvider(CFG.lineProviderId);
-    if (provider === 'line') { pv.addScope('openid'); pv.addScope('profile'); }
+    if (provider === 'line') {
+      pv.addScope('openid'); pv.addScope('profile');
+      // 手機上 LINE 預設「自動登入」會跳到 LINE App，再從 App 開新分頁回來，原分頁的登入狀態（sessionStorage）就不見了，
+      // 出現 missing initial state。關掉自動登入，讓整個登入留在同一個瀏覽器視窗裡完成。
+      if (CFG.lineNoAutoLogin !== false) pv.setCustomParameters({ disable_auto_login: 'true' });
+    }
     // 一律用彈出視窗：網站在 github.io、登入頁在 firebaseapp.com，整頁跳轉回來時會被瀏覽器的
     // 「第三方儲存空間隔離」擋掉登入結果（Firebase 官方建議改用 popup）。只有彈窗被擋才退回整頁跳轉。
     let r;
