@@ -956,6 +956,7 @@
     const box = $('create-card');
     const dots = [1, 2, 3].map(n => `<span class="${n === draft.step ? 'on' : n < draft.step ? 'done' : ''}">${n}</span>`).join('');
     let html = `<div class="steps">${dots}</div>`;
+    if (draft.recoView) { renderReco(box); return; }
     if (draft.studio) { renderStudio(box); return; }
     if (draft.step === 1) {
       html += `<h2>① 建立你的造型</h2>
@@ -968,7 +969,8 @@
         </div>
         <input type="file" accept="image/*" capture="user" id="c-cam-in" hidden><input type="file" accept="image/*" id="c-up-in" hidden>
         <p class="av-or">或直接挑一款現成造型</p>
-        <div class="av-pick big">${Object.keys(CHARS).filter(id => id.slice(-1) === draft.look.g).map(id => `<button class="${draft.avatar === id ? 'on' : ''}" data-av="${id}" aria-label="${CHARS[id]}"><img src="assets/av${id}.webp" alt=""></button>`).join('')}</div>
+        <div class="av-filters">${AV_FILTERS.filter(f => !f.g || f.g === draft.look.g).map(f => `<button data-flt="${f.k}" class="${(draft.flt || []).includes(f.k) ? 'on' : ''}">${f.t}</button>`).join('')}</div>
+        <div class="av-pick big">${avList().map(id => `<button class="${draft.avatar === id ? 'on' : ''}" data-av="${id}" aria-label="${CHARS[id]}"><img src="assets/av${id}.webp" alt=""></button>`).join('')}</div>
         <div class="row-btns"><button class="btn-primary btn-big" id="c-next">下一步 ▶</button></div>`;
     } else if (draft.step === 2) {
       html += `<h2>② 幫自己取個暱稱</h2>
@@ -988,6 +990,13 @@
     if (draft.look && draft.look.custom) { const im = box.querySelector('.dfig'); if (im) { im.classList.add('comp'); AV.compose(AV.layout(draft.look)).then(u => { im.src = u; }).catch(() => { }); } }
     box.querySelectorAll('[data-av]').forEach(b => b.addEventListener('click', () => { draft.avatar = b.dataset.av; draft.look = AV.lookOf(draft.avatar); tick(700, .04); renderCreate(); }));
     if (draft.step === 1) bindPhoto(box);
+    box.querySelectorAll('[data-flt]').forEach(b => b.addEventListener('click', () => {
+      const k = b.dataset.flt, F = draft.flt = draft.flt || [];
+      const i = F.indexOf(k);
+      if (i >= 0) F.splice(i, 1);
+      else { const opp = { hat: 'nohat', nohat: 'hat', glasses: 'shades', shades: 'glasses' }[k]; if (opp && F.includes(opp)) F.splice(F.indexOf(opp), 1); F.push(k); }
+      tick(700, .04); renderCreate();
+    }));
     box.querySelectorAll('.av-g [data-g]').forEach(b => b.addEventListener('click', () => {
       if (draft.look.g === b.dataset.g) return;
       draft.avatar = (b.dataset.g === 'f' ? '01f' : '01m'); draft.look = AV.lookOf(draft.avatar); tick(700, .04); renderCreate();
@@ -1845,6 +1854,36 @@
   }
 
   // ---------- Avatar 造型工作室 ----------
+  // ---------- v31 造型篩選與照片推薦 ----------
+  const AV_FILTERS = [
+    { k: 'nohat', t: '🙆 不戴帽', f: p => !p.head }, { k: 'hat', t: '🧢 戴帽子', f: p => p.head > 0 },
+    { k: 'gray', t: '👴 灰白髮', f: p => p.color >= 5 }, { k: 'glasses', t: '👓 戴眼鏡', f: p => p.deco === 1 },
+    { k: 'shades', t: '🕶️ 墨鏡', f: p => p.deco === 2 }, { k: 'beard', t: '🧔 有鬍子', g: 'm', f: p => p.deco === 3 || p.deco === 4 },
+    { k: 'skirt', t: '👗 穿裙子', g: 'f', f: p => p.bottom === 3 || p.bottom === 4 },
+  ];
+  function avList() {
+    const fl = (draft.flt || []).map(k => AV_FILTERS.find(f => f.k === k)).filter(Boolean);
+    return Object.keys(CHARS).filter(id => id.slice(-1) === draft.look.g && fl.every(f => f.f(AV.PRESETS[id])));
+  }
+  function renderReco(box) {
+    const g = draft.look.g, cur = draft.avatar, list = draft.reco || [cur];
+    box.innerHTML = `<h2>📷 最像你的造型</h2>
+      ${draft.note ? `<p class="st-note">${draft.note}</p>` : ''}
+      <div class="create-preview"><img src="assets/body${cur}.webp" alt=""><p>${CHARS[cur]}${cur === list[0] ? '　⭐ 最推薦' : ''}</p></div>
+      <p class="av-or">其他也很像你的造型（點一下看看）</p>
+      <div class="av-pick reco">${list.map((id, i) => `<button class="${cur === id ? 'on' : ''}" data-reco="${id}"><img src="assets/av${id}.webp" alt="${CHARS[id]}"><small>${i === 0 ? '⭐ ' : ''}${CHARS[id]}</small></button>`).join('')}</div>
+      <button class="btn-primary btn-big" id="rc-ok">就用這個 ▶</button>
+      <div class="row-btns rc-more"><button class="btn-pass" id="rc-diy">🎨 自己微調</button><button class="btn-pass" id="rc-all">📋 看全部造型</button><button class="btn-pass" id="rc-again">📷 換張照片</button></div>`;
+    box.querySelectorAll('[data-reco]').forEach(b => b.addEventListener('click', () => { draft.avatar = b.dataset.reco; tick(700, .04); renderReco(box); }));
+    box.querySelector('#rc-ok').addEventListener('click', () => {
+      draft.recoView = false; draft.look = Object.assign(AV.lookOf(draft.avatar), { hp: draft.avatar });
+      if (draft.edit) { draft.step = 3; renderCreate(); say('這樣搭配好看'); return; }
+      draft.step = 2; renderCreate(); say('幫自己取個暱稱');
+    });
+    box.querySelector('#rc-diy').addEventListener('click', () => { draft.recoView = false; draft.look.hp = draft.avatar; draft.studio = true; draft.tab = 'face'; draft.last = null; renderCreate(); });
+    box.querySelector('#rc-all').addEventListener('click', () => { draft.recoView = false; draft.step = 1; draft.look = Object.assign(AV.lookOf(draft.avatar), { hp: draft.avatar }); renderCreate(); });
+    box.querySelector('#rc-again').addEventListener('click', () => { draft.recoView = false; draft.step = 1; renderCreate(); const c = $('create-card').querySelector('#c-cam-in'); AV.preload(); c && c.click(); });
+  }
   function bindPhoto(box) {
     const run = async file => {
       if (!file) return;
@@ -1855,12 +1894,12 @@
         const look = Object.assign({}, draft.look, { custom: true });
         ['face', 'hair', 'color', 'head', 'deco'].forEach(k => { look[k] = r[k]; });
         if (r.top) look.top = r.top;
-        draft.look = look; look.hp = AV.layout(look).head; draft.avatar = look.hp;
+        draft.look = look; draft.reco = AV.rank(look).slice(0, 6).map(x => x.id); look.hp = draft.reco[0]; draft.avatar = look.hp;
         const parts = [AV.name('face', g, look.face), AV.name('hair', g, look.hair), AV.name('color', g, look.color)];
         if (look.head) parts.push(AV.name('head', g, look.head)); if (look.deco) parts.push(AV.name('deco', g, look.deco));
-        draft.note = `📷 依照片幫你選了：${parts.join('、')}${r.rough ? '（照片不夠清楚，結果僅供參考）' : ''}。不像的地方可以自己改。`;
-        draft.studio = true; draft.tab = 'face'; tick(880, .05); renderCreate();
-        say('照片分析好了，看看像不像');
+        draft.note = `📷 從照片看出：${parts.join('、')}${r.rough ? '（照片不夠清楚，結果僅供參考）' : ''}`;
+        draft.recoView = true; draft.studio = false; tick(880, .05); renderCreate();
+        say('幫你找到最像的造型了，看看喜不喜歡');
       } catch (e) {
         toast(e.message || '分析失敗，請換一張照片'); renderCreate();
       }

@@ -84,6 +84,17 @@
     }
     return { head: best, score: bs % 100, max: Object.values(W).reduce((a, b) => a + b, 0) };
   }
+  // 依相似度排序同性別的所有公仔
+  function rank(look) {
+    const out = [];
+    for (const id in PRESETS) {
+      if (id.slice(-1) !== look.g) continue;
+      const p = PRESETS[id]; let s = 0;
+      for (const k in W) if ((p[k] || 0) === (look[k] || 0)) s += W[k];
+      out.push({ id, score: s });
+    }
+    return out.sort((a, b) => b.score - a.score);
+  }
   const shown = (look, lay) => Object.assign({}, PRESETS[lay.head]);
   const compose = lay => Promise.resolve(`assets/fig${lay.head}.webp`);
   const icon = (k, g, n) => k === 'color' ? `assets/parts/color-${String(n).padStart(2, '0')}.webp` : `assets/parts/${k}-${g}${n}.webp`;
@@ -218,5 +229,5 @@
     return { face, hair, color, head, deco, top, how, rough: !!box.rough };
   }
 
-  window.YJAvatar = { layout, shown, compose, THEMES, CATS, PRESETS, COLORS, lookOf, match, icon, name, count, summary, analyze, preload: loadLandmarker };
+  window.YJAvatar = { rank, layout, shown, compose, THEMES, CATS, PRESETS, COLORS, lookOf, match, icon, name, count, summary, analyze, preload: loadLandmarker };
 })();

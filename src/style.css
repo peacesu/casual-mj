@@ -839,3 +839,14 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
 .acct-big{width:72px!important;height:72px!important}
 @media (max-width:480px){.pz-icon{height:40px;width:40px}.pz-me img{width:46px;height:46px}.pz-me .pz-nm{font-size:15px;max-width:24vw}}
 .acct-btns{flex-wrap:wrap!important;overflow:visible!important}.acct-btns button{flex:1 1 40%}
+/* v31 造型篩選、照片推薦 */
+.av-filters{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px;justify-content:center}
+.av-filters button{min-height:38px;padding:0 12px;border-radius:19px;border:2px solid #eadcbf;background:#fff;font-size:15px;font-weight:700;color:#5b4128}
+.av-filters button.on{background:#fff6d1;border-color:var(--sun-dark)}
+.av-pick.reco{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.av-pick.reco button{display:flex;flex-direction:column;align-items:center;padding:6px 2px;border-radius:14px;border:3px solid #eadcbf;background:#fff;min-height:0}
+.av-pick.reco button.on{border-color:var(--sun-dark);background:#fff6d1}
+.av-pick.reco img{width:64px;height:64px;border-radius:50%}
+.av-pick.reco small{font-size:13px;font-weight:700;color:#5b4128;margin-top:2px}
+.rc-more{flex-wrap:wrap}.rc-more button{flex:1 1 30%;font-size:15px}
+.av-pick.reco small{display:block!important}.rc-more{display:grid!important;grid-template-columns:repeat(3,1fr);gap:6px}.rc-more button{min-width:0;padding:0 4px;font-size:14px}
