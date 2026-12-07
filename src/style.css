@@ -831,3 +831,11 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
 .pz-chip .pz-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .pz-brand{flex:none!important}
 @media (max-width:480px){.pz-top{gap:4px;padding:6px 6px}.pz-btn{width:36px!important;height:36px!important;font-size:18px!important}.pz-coins{font-size:15px!important;padding:3px 7px}.pz-chip{font-size:15px}.pz-logo{height:30px}}
+/* v28 小鎮頂列：左邊框底 Logo；右邊名字＋大頭像 */
+.pz-icon{height:46px;width:46px;border-radius:22%;box-shadow:0 2px 6px rgba(11,29,54,.35);flex:none;margin-right:auto}
+.pz-me{display:flex;align-items:center;gap:8px;background:#fff;border:3px solid #e9c46a;border-radius:999px;padding:2px 2px 2px 12px;min-height:0;flex:0 1 auto;min-width:0;cursor:pointer}
+.pz-me img{width:52px;height:52px;border-radius:50%;flex:none;background:#fbf3e6}
+.pz-me .pz-nm{font-weight:800;font-size:17px;color:var(--brown);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:30vw}
+.acct-big{width:72px!important;height:72px!important}
+@media (max-width:480px){.pz-icon{height:40px;width:40px}.pz-me img{width:46px;height:46px}.pz-me .pz-nm{font-size:15px;max-width:24vw}}
+.acct-btns{flex-wrap:wrap!important;overflow:visible!important}.acct-btns button{flex:1 1 40%}

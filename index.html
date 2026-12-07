@@ -849,6 +849,14 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
 .pz-chip .pz-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .pz-brand{flex:none!important}
 @media (max-width:480px){.pz-top{gap:4px;padding:6px 6px}.pz-btn{width:36px!important;height:36px!important;font-size:18px!important}.pz-coins{font-size:15px!important;padding:3px 7px}.pz-chip{font-size:15px}.pz-logo{height:30px}}
+/* v28 小鎮頂列：左邊框底 Logo；右邊名字＋大頭像 */
+.pz-icon{height:46px;width:46px;border-radius:22%;box-shadow:0 2px 6px rgba(11,29,54,.35);flex:none;margin-right:auto}
+.pz-me{display:flex;align-items:center;gap:8px;background:#fff;border:3px solid #e9c46a;border-radius:999px;padding:2px 2px 2px 12px;min-height:0;flex:0 1 auto;min-width:0;cursor:pointer}
+.pz-me img{width:52px;height:52px;border-radius:50%;flex:none;background:#fbf3e6}
+.pz-me .pz-nm{font-weight:800;font-size:17px;color:var(--brown);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:30vw}
+.acct-big{width:72px!important;height:72px!important}
+@media (max-width:480px){.pz-icon{height:40px;width:40px}.pz-me img{width:46px;height:46px}.pz-me .pz-nm{font-size:15px;max-width:24vw}}
+.acct-btns{flex-wrap:wrap!important;overflow:visible!important}.acct-btns button{flex:1 1 40%}
 </style>
 </head>
 <body>
@@ -4057,37 +4065,43 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
   }
 
   // ---------- 設定 ----------
-  function showSettings() {
+  // v28 設定分兩種：platform＝平台（帳號、字體、聲音）；mj＝麻將遊戲設定（麻將館、牌桌裡）
+  let setScope = 'mj';
+  function showSettings(scope) {
+    if (scope === 'platform' || scope === 'mj') setScope = scope;
+    const P = setScope === 'platform';
     const sh = $('settings-sheet');
     const seg = (key, opts) => `<div class="seg" data-key="${key}">${opts.map(([v, l]) => `<button data-v='${JSON.stringify(v)}' class="${settings[key] === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-    sh.innerHTML = `<h2>設定</h2>
+    sh.innerHTML = P ? `<h2>👤 玩家資料與設定</h2>
       <div class="set-row col"><span>我的帳號</span>
-        <div class="acct-row"><img class="avatar" src="assets/av${AVATARS[0]}.webp" alt=""><div><b id="acct-nick"></b><br><small>玩家編號 ${profile ? profile.playerId : ''}｜${profile ? PROVIDER_TXT[profile.provider] || '' : ''} 登入${profile && profile.phoneMasked ? '（' + profile.phoneMasked + '）' : ''}</small></div></div>
+        <div class="acct-row"><img class="avatar acct-big" src="assets/av${AVATARS[0]}.webp" alt=""><div><b id="acct-nick"></b><br><small>玩家編號 ${profile ? profile.playerId : ''}｜${profile ? PROVIDER_TXT[profile.provider] || '' : ''} 登入${profile && profile.phoneMasked ? '（' + profile.phoneMasked + '）' : ''}</small></div></div>
         <div class="nick-edit"><input id="nick-input" maxlength="8" aria-label="修改暱稱"><button class="btn-pass" id="btn-nick">改暱稱</button></div>
         <p class="field-err" id="nick-err"></p>
-        <div class="row-btns" style="margin-top:4px"><button class="btn-pass" id="btn-records">📒 我的紀錄</button><button class="btn-pass" id="btn-report">🙋 客服回報</button><button class="btn-pass" id="btn-install">📲 加到桌面</button><button class="btn-pass" id="btn-logout"${running ? ' disabled' : ''}>登出</button></div>
+        <div class="row-btns acct-btns" style="margin-top:4px"><button class="btn-pass" id="btn-records">📒 我的紀錄</button><button class="btn-pass" id="btn-report">🙋 客服回報</button><button class="btn-pass" id="btn-install">📲 加到桌面</button><button class="btn-pass" id="btn-logout"${running ? ' disabled' : ''}>登出</button></div>
         ${running ? '<p class="label-sm" style="color:#777">打完這局才能登出</p>' : ''}
       </div>
+      <div class="set-row"><span>字的大小</span>${seg('font', [['normal', '標準'], ['big', '大'], ['xbig', '特大']])}</div>
+      <div class="set-row"><span>背景音樂</span>${seg('bgm', [[true, '開'], [false, '關']])}</div>
+      <div class="set-row"><span>語音與音效</span>${seg('voice', [[true, '開'], [false, '關']])}</div>
+      <div class="set-row"><span>畫面動畫</span>${seg('anim', [[true, '開'], [false, '關']])}</div>
+      <p class="label-sm" style="color:#555">換造型請到銀家小鎮下方的「我的造型」；麻將的遊戲設定在麻將館的「⚙ 麻將設定」。</p>
+      <div class="row-btns"><button class="btn-primary" id="btn-close-set">好了</button></div>`
+    : `<h2>🀄 麻將設定</h2>
       <div class="set-row col"><span>我的開場語（開局時自動說）</span>
         <div class="nick-edit"><input id="open-input" maxlength="20" aria-label="開場語"><button class="btn-pass" id="btn-open-try">試聽</button><button class="btn-pass" id="btn-open">儲存</button></div>
         <div class="chips">${OPEN_PRESETS.map(t => `<button class="chip-btn" data-open="${t}">${t}</button>`).join('')}</div>
         <p class="field-err" id="open-err"></p>
       </div>
-      <div class="set-row col"><span>我的造型</span><div class="av-pick">${Object.entries(CHARS).map(([id, label]) =>
-        `<button class="${settings.avatar === id ? 'on' : ''}" data-av="${id}" aria-label="${label}"><img src="assets/av${id}.webp" alt=""><small>${label}</small></button>`).join('')}</div></div>
       <div class="set-row"><span>AI 輔助（整局建議出牌、吃碰）</span>${seg('aiAssist', [[true, '開'], [false, '關']])}</div>
       <div class="set-row col"><span>遊戲模式</span>${modeHTML()}</div>
-      <div class="set-row"><span>字和牌的大小</span>${seg('font', [['normal', '標準'], ['big', '大'], ['xbig', '特大']])}</div>
       <div class="set-row"><span>電腦出牌速度</span>${seg('speed', [['slow', '慢慢來'], ['normal', '一般']])}</div>
       <div class="set-row"><span>電腦對手</span>${seg('difficulty', [['easy', '輕鬆（練習）'], ['normal', '標準']])}</div>
       <div class="set-row"><span>宣告聽牌（聽牌後自動摸打）</span>${seg('declare', [[true, '開'], [false, '關']])}</div>
       <div class="set-row"><span>聽牌與出牌提示</span>${seg('hints', [[true, '開'], [false, '關']])}</div>
       <div class="set-row"><span>牌友趣味語音</span>${seg('npcVoice', [[true, '開'], [false, '關']])}</div>
-      <div class="set-row"><span>背景音樂</span>${seg('bgm', [[true, '開'], [false, '關']])}</div>
-      <div class="set-row"><span>語音與音效</span>${seg('voice', [[true, '開'], [false, '關']])}</div>
       <div class="set-row"><span>唸出每張打出的牌</span>${seg('sayTiles', [[true, '開'], [false, '關']])}</div>
-      <div class="set-row"><span>畫面動畫</span>${seg('anim', [[true, '開'], [false, '關']])}</div>
       <p class="label-sm" style="color:#555">「輕鬆」模式：電腦不吃牌、只碰字牌，也不會胡你打出的牌，適合剛開始熟悉。</p>
+      <div class="set-row"><span>字和牌的大小</span>${seg('font', [['normal', '標準'], ['big', '大'], ['xbig', '特大']])}</div>
       <div class="row-btns"><button class="btn-ghost" style="color:#333;border-color:#ccc" id="btn-tut">看教學</button><button class="btn-ghost" style="color:#333;border-color:#ccc" id="btn-acad"${running ? ' disabled' : ''}>麻將學堂</button><button class="btn-primary" id="btn-close-set">好了</button></div>
       <p class="credit">原型改寫自開源專案 chiisen/mahjang-game（MIT 授權）</p>`;
     sh.querySelectorAll('.seg').forEach(g => g.addEventListener('click', e => {
@@ -4102,16 +4116,16 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
       if (profile) { profile.avatar = settings.avatar; Acc.save(profile); }
       applySettings(); showSettings();
     }));
-    if (profile) { sh.querySelector('#acct-nick').textContent = profile.nickname; sh.querySelector('#nick-input').value = profile.nickname; }
-    sh.querySelector('#btn-nick').addEventListener('click', () => {
+    if (profile && P) { sh.querySelector('#acct-nick').textContent = profile.nickname; sh.querySelector('#nick-input').value = profile.nickname; }
+    sh.querySelector('#btn-nick')?.addEventListener('click', () => {
       const v = sh.querySelector('#nick-input').value, err = checkNick(v);
       sh.querySelector('#nick-err').textContent = err;
       if (err || !profile) return;
       profile.nickname = Acc.clean(v); NAMES[0] = profile.nickname; game.players[0].name = profile.nickname;
       Acc.save(profile); toast('暱稱已更新'); showSettings();
     });
-    sh.querySelector('#nick-input').addEventListener('input', () => { sh.querySelector('#nick-err').textContent = ''; });
-    const oi = sh.querySelector('#open-input');
+    sh.querySelector('#nick-input')?.addEventListener('input', () => { sh.querySelector('#nick-err').textContent = ''; });
+    const oi = sh.querySelector('#open-input') || { value: '' };
     oi.value = (profile && profile.openLine) || DEFAULT_OPEN;
     const saveOpen = v => {
       const t = String(v || '').replace(/[<>&"'`\\]/g, '').trim().slice(0, 20);
@@ -4120,18 +4134,18 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
       oi.value = t; sh.querySelector('#open-err').textContent = ''; toast('開場語已儲存'); return t;
     };
     sh.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { const t = saveOpen(b.dataset.open); if (t) { setMyVoice(); AU.speakAs('me', t, settings.voice); } }));
-    sh.querySelector('#btn-open').addEventListener('click', () => saveOpen(oi.value));
-    sh.querySelector('#btn-open-try').addEventListener('click', () => { setMyVoice(); AU.speakAs('me', oi.value || DEFAULT_OPEN, settings.voice); });
-    sh.querySelector('#btn-records').addEventListener('click', () => { $('ov-settings').classList.remove('show'); showRecords(); });
+    sh.querySelector('#btn-open')?.addEventListener('click', () => saveOpen(oi.value));
+    sh.querySelector('#btn-open-try')?.addEventListener('click', () => { setMyVoice(); AU.speakAs('me', oi.value || DEFAULT_OPEN, settings.voice); });
+    sh.querySelector('#btn-records')?.addEventListener('click', () => { $('ov-settings').classList.remove('show'); showRecords(); });
     const rpb = sh.querySelector('#btn-report'); if (rpb) rpb.addEventListener('click', () => { $('ov-settings').classList.remove('show'); openReport(); });
-    sh.querySelector('#btn-install').addEventListener('click', () => { $('ov-settings').classList.remove('show'); installApp(); });
-    sh.querySelector('#btn-logout').addEventListener('click', () => {
+    sh.querySelector('#btn-install')?.addEventListener('click', () => { $('ov-settings').classList.remove('show'); installApp(); });
+    sh.querySelector('#btn-logout')?.addEventListener('click', () => {
       if (running) return;
       Acc.session.set(false); Acc.signOut(); profile = null; $('ov-settings').classList.remove('show'); showLogin();
     });
     sh.querySelector('#btn-close-set').addEventListener('click', () => $('ov-settings').classList.remove('show'));
-    sh.querySelector('#btn-tut').addEventListener('click', () => { $('ov-settings').classList.remove('show'); showTutorial(0); });
-    sh.querySelector('#btn-acad').addEventListener('click', () => { if (running) return; $('ov-settings').classList.remove('show'); openAcademy(); });
+    sh.querySelector('#btn-tut')?.addEventListener('click', () => { $('ov-settings').classList.remove('show'); showTutorial(0); });
+    sh.querySelector('#btn-acad')?.addEventListener('click', () => { if (running) return; $('ov-settings').classList.remove('show'); openAcademy(); });
     $('ov-settings').classList.add('show');
   }
 
@@ -5092,10 +5106,10 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
     const s = mkScreen('scr-plaza', 'plaza-screen');
     ['scr-mjhome', 'scr-hall'].forEach(id => { const e = $(id); if (e) e.classList.remove('show'); });
     const p = profile;
-    s.innerHTML = `<div class="pz-top"><b class="pz-brand"><img class="pz-logo" src="assets/logo-mark.webp" alt="">銀家 EnJoy</b>
-        <button class="pz-chip" id="pz-me"><img src="assets/av${settings.avatar}.webp" alt=""><span class="pz-nm"></span></button>
+    s.innerHTML = `<div class="pz-top"><img class="pz-icon" src="assets/icon-192.png" alt="銀家 EnJoy">
         <span class="pz-coins"><i class="coin"></i>${p.coins}</span>
-        ${isStandalone() ? '' : '<button class="pz-btn" id="pz-inst" aria-label="加到桌面">📲</button>'}<button class="pz-btn" id="pz-help" aria-label="客服回報">🙋</button><button class="pz-btn" id="pz-set" aria-label="設定">⚙</button></div>
+        ${isStandalone() ? '' : '<button class="pz-btn" id="pz-inst" aria-label="加到桌面">📲</button>'}<button class="pz-btn" id="pz-help" aria-label="客服回報">🙋</button>
+        <button class="pz-me" id="pz-me" aria-label="玩家資料與設定"><span class="pz-nm"></span><img src="assets/av${settings.avatar}.webp" alt=""></button></div>
       <div class="pz-scroll" id="pz-scroll"><div class="pz-stage" id="pz-stage">
         <img class="pz-bg" src="assets/plaza.webp" alt="銀家小鎮">
         <button class="pz-hot hot-mj" data-go="mj" aria-label="進入銀家麻將"></button>
@@ -5123,9 +5137,9 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
       if (k === 'me') return editLook();
     };
     s.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
-    s.querySelector('#pz-set').addEventListener('click', showSettings);
+
     s.querySelector('#pz-help').addEventListener('click', openReport);
-    s.querySelector('#pz-me').addEventListener('click', () => showRecords('sum'));
+    s.querySelector('#pz-me').addEventListener('click', () => showSettings('platform'));
     const ib = s.querySelector('#pz-inst'); if (ib) ib.addEventListener('click', installApp);
     s.classList.add('show');
     // 預設把銀家麻將和自己的角色放在畫面中間
@@ -5224,7 +5238,7 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
     const s = mkScreen('scr-mjhome', 'mjhome-screen');
     const p = profile, st = p.stats, wk = curWeekly();
     const tasks = weeklyTasks();
-    s.innerHTML = `<div class="mh-top"><button class="icon-btn" id="mh-back">← 銀家小鎮</button><h2>🀄 銀家麻將</h2><button class="icon-btn" id="mh-set">⚙ 設定</button></div>
+    s.innerHTML = `<div class="mh-top"><button class="icon-btn" id="mh-back">← 銀家小鎮</button><h2>🀄 銀家麻將</h2><button class="icon-btn" id="mh-set">⚙ 麻將設定</button></div>
       <div class="mh-card mh-me"><img class="avatar lg" src="assets/av${settings.avatar}.webp" alt="">
         <div class="mh-id"><b class="mh-nick"></b><small>玩家編號 ${esc(p.playerId)}</small><span class="mh-coin"><i class="coin"></i>${p.coins} 銀幣</span></div>
         <div class="mh-stats"><div><b>${st.rounds}</b>局數</div><div><b>${pct(st.wins, st.rounds)}</b>勝率</div><div><b>${Object.keys(p.badges).length}/${BADGES.length}</b>勳章</div><div><b id="mh-rank">—</b>本月排名</div></div>
@@ -5238,7 +5252,7 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
         <button class="mh-card mh-acad" id="mh-acad"><span class="dc-ic g">學</span><span><b>麻將學堂</b><small>大東哥、小如姐教你打</small></span></button></div>`;
     s.querySelector('.mh-nick').textContent = p.nickname;
     s.querySelector('#mh-back').addEventListener('click', () => { s.classList.remove('show'); showPlaza(); });
-    s.querySelector('#mh-set').addEventListener('click', showSettings);
+    s.querySelector('#mh-set').addEventListener('click', () => showSettings('mj'));
     s.querySelector('#mh-rec').addEventListener('click', () => showRecords('sum'));
     s.querySelector('#mh-lb').addEventListener('click', () => showRecords('lb'));
     s.querySelector('#mh-mp').addEventListener('click', () => { if (window.YJMP && window.YJMP.available()) { s.classList.remove('show'); window.YJMP.openHall(); } else window.YJMP && window.YJMP.openHall(); });
@@ -5455,7 +5469,7 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
     finally { running = false; }
   }
 
-  $('btn-settings').addEventListener('click', showSettings);
+  $('btn-settings').addEventListener('click', () => showSettings('mj'));
   function autoTurn() {
     if (ui.mode !== 'myTurn' || !ui.resolveTurn) return;
     const act = game.aiTurn(game.players[0], ui.turnOpts);
