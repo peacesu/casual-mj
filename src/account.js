@@ -102,11 +102,11 @@
         try { if (await liffSignIn()) { uid = fbUser.uid; cloud = 'on'; return { uid, name: fbUser.displayName || '', photo: fbUser.photoURL || '' }; } }
         catch (e) { diag(`Firebase 登入失敗：${e && e.code || ''} ${e && e.message || e}`); throw Object.assign(new Error('LINE 登入失敗'), { code: 'LINE 登入失敗，請截圖畫面下方的訊息' }); }
         diag('LINE 沒有給登入憑證（ID token 是空的），請確認 LIFF 範圍有勾 openid'); return null;
-      } else if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && CFG.liffOpenInLine !== false) {
+      } else if (CFG.liffOpenInLine === true && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
         location.href = 'https://liff.line.me/' + CFG.liffId;   // 手機瀏覽器：跳到 LINE App 裡開遊戲，一鍵登入
         return null;
       } else {
-        L.login({ redirectUri: location.href.split('#')[0] });   // 電腦：走 LINE 網頁登入（可用 LINE 電腦版或掃 QR），回來後自動登入
+        L.login({ redirectUri: location.href.split('#')[0] });   // 一般瀏覽器（手機、電腦）：LINE 標準登入，手機會跳 LINE App 按同意再回到瀏覽器；電腦已登入過 LINE 就一鍵
         return null;
       }
     }
@@ -115,7 +115,7 @@
       pv.addScope('openid'); pv.addScope('profile');
       // 手機上 LINE 預設「自動登入」會跳到 LINE App，再從 App 開新分頁回來，原分頁的登入狀態（sessionStorage）就不見了，
       // 出現 missing initial state。關掉自動登入，讓整個登入留在同一個瀏覽器視窗裡完成。
-      if (CFG.lineNoAutoLogin !== false) pv.setCustomParameters({ disable_auto_login: 'true' });
+      if (CFG.lineNoAutoLogin === true) pv.setCustomParameters({ disable_auto_login: 'true' });
     }
     // 一律用彈出視窗：網站在 github.io、登入頁在 firebaseapp.com，整頁跳轉回來時會被瀏覽器的
     // 「第三方儲存空間隔離」擋掉登入結果（Firebase 官方建議改用 popup）。只有彈窗被擋才退回整頁跳轉。

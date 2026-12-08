@@ -21,6 +21,6 @@ window.YJ_CONFIG = {
   // },
   lineProviderId: 'oidc.line', // Firebase 後台建立的 LINE 供應商 ID，例如 'oidc.line'；留空則 LINE 按鈕維持模擬
   liffId: '2013047300-doCE9vlg',              // LINE Developers 的 LIFF ID（公開編號），填了就啟用「在 LINE 裡一鍵登入」
-  lineNoAutoLogin: true,   // true：LINE 不跳 App，在瀏覽器裡登入（避免 missing initial state）
+  lineNoAutoLogin: false,   // true：LINE 不跳 App，在瀏覽器裡登入（避免 missing initial state）
   forcePopup: true         // 保留欄位：目前一律用彈出視窗登入
 };
