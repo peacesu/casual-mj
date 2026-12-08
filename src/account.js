@@ -102,8 +102,11 @@
         try { if (await liffSignIn()) { uid = fbUser.uid; cloud = 'on'; return { uid, name: fbUser.displayName || '', photo: fbUser.photoURL || '' }; } }
         catch (e) { diag(`Firebase 登入失敗：${e && e.code || ''} ${e && e.message || e}`); throw Object.assign(new Error('LINE 登入失敗'), { code: 'LINE 登入失敗，請截圖畫面下方的訊息' }); }
         diag('LINE 沒有給登入憑證（ID token 是空的），請確認 LIFF 範圍有勾 openid'); return null;
-      } else if (CFG.liffOpenInLine !== false) {
-        location.href = 'https://liff.line.me/' + CFG.liffId;   // 一般瀏覽器：跳到 LINE App 裡開遊戲，一鍵登入
+      } else if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && CFG.liffOpenInLine !== false) {
+        location.href = 'https://liff.line.me/' + CFG.liffId;   // 手機瀏覽器：跳到 LINE App 裡開遊戲，一鍵登入
+        return null;
+      } else {
+        L.login({ redirectUri: location.href.split('#')[0] });   // 電腦：走 LINE 網頁登入（可用 LINE 電腦版或掃 QR），回來後自動登入
         return null;
       }
     }
