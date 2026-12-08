@@ -216,7 +216,7 @@
   const Acc = window.YJAccount;
   let profile = null;
   game.players[0].coins = 0;
-  const KIND_TXT = { quiz: '每日一題', mission: '牌型任務', arena: '節慶擂台過關', match: '一圈賽名次獎勵', badge: '勳章獎勵', redpack: '福氣紅包', academy: '學堂獎勵', newbie: '新手禮', daily: '每日基本銀幣', aid: '加碼補助', win: '胡牌', self: '自摸', deal: '放槍', paid: '被自摸', other: '別家胡', draw: '流局' };
+  const KIND_TXT = { quiz: '每日一題', mission: '牌型任務', arena: '節慶擂台過關', match: '一圈賽名次獎勵', badge: '勳章獎勵', redpack: '福氣紅包', academy: '學堂獎勵', newbie: '新手禮', m3: '消消花市', daily: '每日基本銀幣', aid: '加碼補助', win: '胡牌', self: '自摸', deal: '放槍', paid: '被自摸', other: '別家胡', draw: '流局' };
 
   // ---------- 事件 ----------
   function onEvent(type, d) {
@@ -1945,6 +1945,23 @@
     }));
   }
 
+
+  // ================= v33 消消花市 =================
+  function openFlower() {
+    if (!window.YJMatch || !profile) return;
+    $('scr-plaza').classList.remove('show');
+    AU.speakAs('ru', '歡迎來到消消花市！三朵一樣的花排一直線就會消掉喔。', settings.voice, true);
+    window.YJMatch.open({
+      profile,
+      toast,
+      today: () => Acc.today(),
+      grant: amt => { Acc.grant(profile, amt, 'm3'); P0sync(); Acc.save(profile); },
+      save: () => Acc.save(profile),
+      speak: (who, text) => AU.speakAs(who, text, settings.voice, false),
+      sound: (kind, combo) => { if (kind === 'pop') tick(520 + Math.min(combo || 1, 5) * 90, .08); else if (kind === 'no') tick(220, .06); else tick(700, .03); },
+      onExit: () => showPlaza(),
+    });
+  }
   // ================= v18：平台首頁（銀家樂活小鎮）＋麻將首頁＋本週任務 =================
   const SITE_DAILY = 'https://peacesu.github.io/ltc-daily/', SITE_MAP = 'https://peacesu.github.io/ltc-map/';
   const mkScreen = (id, cls) => { let s = $(id); if (!s) { s = document.createElement('section'); s.id = id; s.className = cls; document.body.appendChild(s); } return s; };
@@ -1979,7 +1996,8 @@
       if (k === 'mj') return openMahjong();
       if (k === 'daily') return window.open(SITE_DAILY, '_blank', 'noopener');
       if (k === 'map') return window.open(SITE_MAP, '_blank', 'noopener');
-      if (k === 'match' || k === 'apt' || k === 'guild') { toast('即將開放，敬請期待'); return say('這裡即將開放，敬請期待'); }
+      if (k === 'match') return openFlower();
+      if (k === 'apt' || k === 'guild') { toast('即將開放，敬請期待'); return say('這裡即將開放，敬請期待'); }
       if (k === 'week') return showWeekly();
       if (k === 'rank') return showRecords('lb');
       if (k === 'me') return editLook();
