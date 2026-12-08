@@ -432,13 +432,38 @@
 
   // 手機直式（寬 ≤ 640 且直立）用總覽牌桌版面
   // v34：手機橫拿（高度 ≤ 560）用橫版牌桌；直拿維持直版
-  function isLand() { return window.innerWidth > window.innerHeight && window.innerHeight <= 560; }
-  function isCompact() { return (window.innerWidth <= 640 && window.innerHeight > window.innerWidth) || isLand(); }
-  window.addEventListener('resize', () => { if (isCompact() !== document.body.classList.contains('compact') || isLand() !== document.body.classList.contains('land')) render(); else if (game.wall.length) render(); });
+  // v36 麻將茶館預設橫向：手機直拿時把整個畫面轉 90 度（iPhone、LINE 內都適用）；Android 先試全螢幕鎖定橫向
+  let inMj = false;
+  const wantLand = () => inMj && (settings.orient || 'land') === 'land' && window.innerHeight > window.innerWidth && window.innerWidth <= 640;
+  function applyOrient() {
+    const f = wantLand(), h = document.documentElement;
+    h.classList.toggle('force-land', f);
+    if (f) { h.style.setProperty('--fw', window.innerHeight + 'px'); h.style.setProperty('--fh', window.innerWidth + 'px'); h.style.setProperty('--vhx', window.innerWidth / 100 + 'px'); }
+    else h.style.removeProperty('--vhx');
+    document.body.classList.toggle('land', isLand()); document.body.classList.toggle('compact', isCompact());
+  }
+  const VW = () => document.documentElement.classList.contains('force-land') ? window.innerHeight : window.innerWidth;
+  const VH = () => document.documentElement.classList.contains('force-land') ? window.innerWidth : window.innerHeight;
+  function enterMjOrient() {
+    inMj = true;
+    if ((settings.orient || 'land') === 'land' && window.innerHeight > window.innerWidth && /Android/i.test(navigator.userAgent) && document.documentElement.requestFullscreen && screen.orientation && screen.orientation.lock) {
+      document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation.lock('landscape')).then(() => setTimeout(() => { applyOrient(); render(); }, 300)).catch(() => {});
+    }
+    applyOrient();
+    if (wantLand() && !store.get('rotHint')) { store.set('rotHint', 1); setTimeout(() => { toast('📱 請把手機轉橫拿，牌會更大'); AU.speakAs('ru', '請把手機轉橫拿，牌會比較大喔。', settings.voice, false); }, 700); }
+  }
+  function leaveMjOrient() {
+    if (!inMj) return; inMj = false; applyOrient();
+    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  }
+  function isLand() { return VW() > VH() && VH() <= 560; }
+  function isCompact() { return (VW() <= 640 && VH() > VW()) || isLand(); }
+  window.addEventListener('resize', () => { applyOrient(); if (isCompact() !== document.body.classList.contains('compact') || isLand() !== document.body.classList.contains('land')) render(); else if (game.wall.length) render(); });
 
   function sizeTiles(n) {
     const hand = $('hand');
-    const W = hand.clientWidth || window.innerWidth - 16;
+    const W = hand.clientWidth || VW() - 16;
     const cp = isCompact() && game.wall.length;
     const minW = settings.font === 'xbig' ? 58 : settings.font === 'big' ? (cp ? 48 : 52) : settings.mode === 'general' ? (cp ? 30 : 38) : (cp ? 42 : 46);
     const maxW = 76;
@@ -448,14 +473,14 @@
     const per = Math.ceil(n / rows);
     let tw = Math.max(36, Math.min(maxW, Math.floor((W - minW * .3) / per) - gap));
     if (isLand() && game.wall.length) {   // 橫版：手牌排成一列，牌高最多約螢幕 2 成
-      rows = 1; tw = Math.max(28, Math.min(64, Math.floor((W - 12) / (n + .4)) - 3, Math.floor(window.innerHeight * .2 / 1.36)));
+      rows = 1; tw = Math.max(28, Math.min(64, Math.floor((W - 12) / (n + .4)) - 3, Math.floor(VH() * .2 / 1.36)));
       document.documentElement.style.setProperty('--tw', tw + 'px');
-      document.documentElement.style.setProperty('--rw', Math.max(16, Math.min(24, Math.floor(window.innerHeight / 20))) + 'px');
+      document.documentElement.style.setProperty('--rw', Math.max(16, Math.min(24, Math.floor(VH() / 20))) + 'px');
       return;
     }
-    if (cp) tw = Math.max(30, Math.min(tw, settings.mode === 'general' ? 40 : 99, Math.floor((window.innerHeight * .33 / rows - 8) / 1.36)));   // 手機：手牌最多佔螢幕約 3 成高
+    if (cp) tw = Math.max(30, Math.min(tw, settings.mode === 'general' ? 40 : 99, Math.floor((VH() * .33 / rows - 8) / 1.36)));   // 手機：手牌最多佔螢幕約 3 成高
     document.documentElement.style.setProperty('--tw', tw + 'px');
-    const rw = isCompact() && game.wall.length ? Math.max(15, Math.min(20, Math.floor((window.innerWidth - 160) / 13))) : window.innerWidth < 640 ? 26 : window.innerWidth < 900 ? 30 : 34;
+    const rw = isCompact() && game.wall.length ? Math.max(15, Math.min(20, Math.floor((VW() - 160) / 13))) : VW() < 640 ? 26 : VW() < 900 ? 30 : 34;
     document.documentElement.style.setProperty('--rw', rw + 'px');
   }
 
@@ -646,7 +671,7 @@
   // ---------- 結算 ----------
   function showResult(r) {
     const P = game.players;
-    const sh = $('result-sheet');
+    const sh = $('result-sheet'); sh.classList.remove('pz-panel');
     let html = '';
     const before = P.map(p => p.coins);
     const delta = [0, 0, 0, 0];
@@ -786,23 +811,30 @@
   // v28 設定分兩種：platform＝平台（帳號、字體、聲音）；mj＝麻將遊戲設定（麻將館、牌桌裡）
   let setScope = 'mj';
   function showSettings(scope) {
-    if (scope === 'platform' || scope === 'mj') setScope = scope;
+    if (scope === 'platform' || scope === 'mj' || scope === 'm3') setScope = scope;
     const P = setScope === 'platform';
     const sh = $('settings-sheet');
     const seg = (key, opts) => `<div class="seg" data-key="${key}">${opts.map(([v, l]) => `<button data-v='${JSON.stringify(v)}' class="${settings[key] === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-    sh.innerHTML = P ? `<h2>👤 玩家資料與設定</h2>${lvPanelHTML()}
-      <div class="set-row col"><span>我的帳號</span>
-        <div class="acct-row"><img class="avatar acct-big" src="assets/av${AVATARS[0]}.webp" alt=""><div><b id="acct-nick"></b><br><small>玩家編號 ${profile ? profile.playerId : ''}｜${profile ? PROVIDER_TXT[profile.provider] || '' : ''} 登入${profile && profile.phoneMasked ? '（' + profile.phoneMasked + '）' : ''}</small></div></div>
-        <div class="nick-edit"><input id="nick-input" maxlength="8" aria-label="修改暱稱"><button class="btn-pass" id="btn-nick">改暱稱</button></div>
-        <p class="field-err" id="nick-err"></p>
-        <div class="row-btns acct-btns" style="margin-top:4px"><button class="btn-pass" id="btn-records">📒 我的紀錄</button><button class="btn-pass" id="btn-report">🙋 客服回報</button><button class="btn-pass" id="btn-install">📲 加到桌面</button><button class="btn-pass" id="btn-logout"${running ? ' disabled' : ''}>登出</button></div>
-        ${running ? '<p class="label-sm" style="color:#777">打完這局才能登出</p>' : ''}
+    const M3S = setScope === 'm3';
+    sh.classList.toggle('pz-panel', P);
+    sh.innerHTML = P ? `<div class="pz-phead"><h2>👤 玩家資料</h2>${fontBtnHTML()}</div>
+      <div class="acct-top">
+        <button class="acct-av" id="acct-av" aria-label="換造型"><img class="avatar acct-big" src="assets/av${AVATARS[0]}.webp" alt=""><span>換造型</span></button>
+        <div class="acct-info"><button class="acct-nickbtn" id="acct-nickbtn" aria-label="改暱稱"><b id="acct-nick"></b> ✏️</button>
+          <div class="nick-edit" id="nick-box" hidden><input id="nick-input" maxlength="8" aria-label="修改暱稱"><button class="btn-pass" id="btn-nick">儲存</button></div>
+          <p class="field-err" id="nick-err"></p>
+          <small>玩家編號 ${profile ? profile.playerId : ''}｜${profile ? PROVIDER_TXT[profile.provider] || '' : ''} 登入</small>
+          <span class="acct-coins"><i class="coin"></i>${profile ? profile.coins : 0}</span></div>
       </div>
+      ${lvPanelHTML()}
+      <div class="acct-2btn"><button class="btn-pass" id="btn-records">📒 我的紀錄</button><button class="btn-pass" id="btn-report">🙋 客服回報</button></div>
+      <div class="row-btns"><button class="btn-primary" id="btn-close-set">回到小鎮</button></div>
+      <button class="acct-switch" id="btn-logout"${running ? ' disabled' : ''}>切換帳號</button>`
+    : M3S ? `<h2>🌸 花市設定</h2>
       <div class="set-row"><span>字的大小</span>${seg('font', [['normal', '標準'], ['big', '大'], ['xbig', '特大']])}</div>
       <div class="set-row"><span>背景音樂</span>${seg('bgm', [[true, '開'], [false, '關']])}</div>
       <div class="set-row"><span>語音與音效</span>${seg('voice', [[true, '開'], [false, '關']])}</div>
       <div class="set-row"><span>畫面動畫</span>${seg('anim', [[true, '開'], [false, '關']])}</div>
-      <p class="label-sm" style="color:#555">換造型請到銀家樂活小鎮下方的「我的造型」；麻將的遊戲設定在麻將茶館的「⚙ 麻將設定」。</p>
       <div class="row-btns"><button class="btn-primary" id="btn-close-set">好了</button></div>`
     : `<h2>🀄 麻將設定</h2>
       <div class="set-row col"><span>我的開場語（開局時自動說）</span>
@@ -820,12 +852,16 @@
       <div class="set-row"><span>唸出每張打出的牌</span>${seg('sayTiles', [[true, '開'], [false, '關']])}</div>
       <p class="label-sm" style="color:#555">「輕鬆」模式：電腦不吃牌、只碰字牌，也不會胡你打出的牌，適合剛開始熟悉。</p>
       <div class="set-row"><span>字和牌的大小</span>${seg('font', [['normal', '標準'], ['big', '大'], ['xbig', '特大']])}</div>
+      <div class="set-row"><span>牌桌方向（手機）</span>${seg('orient', [['land', '橫向'], ['auto', '跟著手機轉']])}</div>
+      <div class="set-row"><span>背景音樂</span>${seg('bgm', [[true, '開'], [false, '關']])}</div>
+      <div class="set-row"><span>語音與音效</span>${seg('voice', [[true, '開'], [false, '關']])}</div>
+      <div class="set-row"><span>畫面動畫</span>${seg('anim', [[true, '開'], [false, '關']])}</div>
       <div class="row-btns"><button class="btn-ghost" style="color:#333;border-color:#ccc" id="btn-tut">看教學</button><button class="btn-ghost" style="color:#333;border-color:#ccc" id="btn-acad"${running ? ' disabled' : ''}>麻將學堂</button><button class="btn-primary" id="btn-close-set">好了</button></div>
       <p class="credit">原型改寫自開源專案 chiisen/mahjang-game（MIT 授權）</p>`;
     sh.querySelectorAll('.seg').forEach(g => g.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       settings[g.dataset.key] = JSON.parse(b.dataset.v);
-      store.set('settings', settings); applySettings(); showSettings();
+      store.set('settings', settings); applySettings(); applyOrient(); render(); showSettings();
       if (g.dataset.key === 'bgm') { if (settings.bgm) AU.bgm.start(); else AU.bgm.stop(); }
     }));
     bindMode(sh, () => showSettings());
@@ -834,7 +870,12 @@
       if (profile) { profile.avatar = settings.avatar; Acc.save(profile); }
       applySettings(); showSettings();
     }));
-    if (profile && P) { sh.querySelector('#acct-nick').textContent = profile.nickname; sh.querySelector('#nick-input').value = profile.nickname; }
+    if (profile && P) {
+      sh.querySelector('#acct-nick').textContent = profile.nickname; sh.querySelector('#nick-input').value = profile.nickname;
+      sh.querySelector('#acct-nickbtn').addEventListener('click', () => { const b = sh.querySelector('#nick-box'); b.hidden = !b.hidden; if (!b.hidden) sh.querySelector('#nick-input').focus(); });
+      sh.querySelector('#acct-av').addEventListener('click', () => { $('ov-settings').classList.remove('show'); editLook(); });
+      bindFontBtn(sh);
+    }
     sh.querySelector('#btn-nick')?.addEventListener('click', () => {
       const v = sh.querySelector('#nick-input').value, err = checkNick(v);
       sh.querySelector('#nick-err').textContent = err;
@@ -859,7 +900,8 @@
     sh.querySelector('#btn-install')?.addEventListener('click', () => { $('ov-settings').classList.remove('show'); installApp(); });
     sh.querySelector('#btn-logout')?.addEventListener('click', () => {
       if (running) return;
-      Acc.session.set(false); Acc.signOut(); profile = null; $('ov-settings').classList.remove('show'); showLogin();
+      if (!confirm('要切換到其他帳號嗎？')) return;
+      Acc.session.set(false); Acc.signOut(); profile = null; $('ov-settings').classList.remove('show'); const pz = $('scr-plaza'); if (pz) pz.classList.remove('show'); showLogin();
     });
     sh.querySelector('#btn-close-set').addEventListener('click', () => $('ov-settings').classList.remove('show'));
     sh.querySelector('#btn-tut')?.addEventListener('click', () => { $('ov-settings').classList.remove('show'); showTutorial(0); });
@@ -1188,13 +1230,13 @@
     if (profile) { const n = nb(); n.rec = n.rec || Date.now(); if (tab === 'lb') n.sawLb = n.sawLb || Date.now(); }
     if (!profile) return;
     if (tab) recTab = tab;
-    const sh = $('result-sheet');
-    sh.innerHTML = `<h2>📒 我的紀錄</h2>
+    const sh = $('result-sheet'); sh.classList.add('pz-panel');
+    sh.innerHTML = `<div class="pz-phead"><h2>📒 我的紀錄</h2>${fontBtnHTML()}</div>
       <div class="rec-tabs">${REC_TABS.map(([id, n]) => `<button data-rt="${id}" class="${recTab === id ? 'on' : ''}">${n}</button>`).join('')}</div>
       <div class="rec-body" id="rec-body"></div>
       <p class="label-sm" style="color:#777;text-align:center">${storageNote()}</p>
       <div class="row-btns"><button class="btn-primary" id="rec-close">好了</button></div>`;
-    sh.querySelectorAll('[data-rt]').forEach(b => b.addEventListener('click', () => { recTab = b.dataset.rt; tick(600, .04); showRecords(); }));
+    sh.querySelectorAll('[data-rt]').forEach(b => b.addEventListener('click', () => { recTab = b.dataset.rt; tick(600, .04); showRecords(); })); bindFontBtn(sh);
     sh.querySelector('#rec-close').addEventListener('click', () => $('ov-result').classList.remove('show'));
     renderRecTab($('rec-body'));
     $('ov-result').classList.add('show');
@@ -1319,7 +1361,7 @@
     const steps = ios ? ['用 <b>Safari</b> 開啟這個網站', '點下方的「分享」按鈕 <span class="ic-share">⬆</span>', '往下找到「<b>加入主畫面</b>」', '按右上角「新增」，桌面就會出現「休閒電競」圖示']
       : android ? ['用 <b>Chrome</b> 開啟這個網站', '點右上角「⋮」選單', '選「<b>加到主畫面</b>」或「安裝應用程式」', '按「新增」，桌面就會出現「休閒電競」圖示']
       : ['用 <b>Chrome</b> 或 <b>Edge</b> 開啟這個網站', '點網址列右邊的「安裝」圖示 ⊕（或選單裡的「安裝休閒電競」）', '按「安裝」，桌面和開始選單就會有「休閒電競」'];
-    const sh = $('result-sheet');
+    const sh = $('result-sheet'); sh.classList.remove('pz-panel');
     sh.innerHTML = `<h2>📲 把休閒電競加到桌面</h2>
       <p class="label-sm" style="text-align:center">加到桌面後，點圖示就能直接進遊戲，不用再找網址。</p>
       ${inApp || offSite ? `<div class="inst-warn">${inApp ? '你現在是在 LINE 等 App 裡面開的網頁，' : '這裡是預覽版，'}請先用${ios ? ' Safari' : ' Chrome'} 開啟正式網址：<br><b class="inst-url">${SITE_URL}</b><br><button class="btn-pass" id="inst-copy">複製網址</button></div>` : ''}
@@ -1888,6 +1930,7 @@
   }
   function refreshCoins() { const c = document.querySelector('.pz-coins'); if (c) c.innerHTML = `<i class="coin"></i>${profile.coins}`; }
   function startLesson1() {
+    enterMjOrient();
     ['scr-plaza', 'scr-mjhome', 'scr-hall'].forEach(id => { const e = $(id); if (e) e.classList.remove('show'); });
     soloMode = true;
     ui.match = { n: 0, total: [0, 0, 0, 0], startDealer: 0, tut: { assist: settings.aiAssist } };
@@ -1985,6 +2028,7 @@
         P0sync(); Acc.save(profile);
         return html;
       },
+      settings: () => showSettings('m3'),
       onExit: () => showPlaza(),
     });
   }
@@ -2061,19 +2105,26 @@
       <small class="lv-note">經驗只會增加不會減少；輸牌也有資歷，來玩就會進步。</small></div>`;
   }
 
+  // ================= v36 小鎮面板大字（點一下大、再點特大、再點回原本） =================
+  const UIF = ['', 'uif-1', 'uif-2'], UIF_TXT = ['A+ 大字', 'A++ 特大', 'A 原本大小'];
+  function applyUiFont() { const k = store.get('uiFont', 0); UIF.forEach(c => c && document.body.classList.remove(c)); if (UIF[k]) document.body.classList.add(UIF[k]); }
+  const fontBtnHTML = () => `<button class="uif-btn" data-uif>${UIF_TXT[store.get('uiFont', 0)]}</button>`;
+  function bindFontBtn(root) { root.querySelectorAll('[data-uif]').forEach(b => b.addEventListener('click', () => { const k = (store.get('uiFont', 0) + 1) % 3; store.set('uiFont', k); applyUiFont(); root.querySelectorAll('[data-uif]').forEach(x => x.textContent = UIF_TXT[k]); tick(700, .04); })); }
+  applyUiFont();
+
   // ================= v18：平台首頁（銀家樂活小鎮）＋麻將首頁＋本週任務 =================
   const SITE_DAILY = 'https://peacesu.github.io/ltc-daily/', SITE_MAP = 'https://peacesu.github.io/ltc-map/';
   const mkScreen = (id, cls) => { let s = $(id); if (!s) { s = document.createElement('section'); s.id = id; s.className = cls; document.body.appendChild(s); } return s; };
   let soloMode = false;   // 在「自己玩」設定頁（牌桌畫面的大廳）
   // ---------- 平台首頁 ----------
   function showPlaza() {
+    leaveMjOrient();
     const s = mkScreen('scr-plaza', 'plaza-screen');
     ['scr-mjhome', 'scr-hall'].forEach(id => { const e = $(id); if (e) e.classList.remove('show'); });
     const p = profile;
     s.innerHTML = `<div class="pz-top"><img class="pz-icon" src="assets/icon-192.png" alt="銀家 EnJoy">
-        <span class="pz-coins"><i class="coin"></i>${p.coins}</span>
-        ${isStandalone() ? '' : '<button class="pz-btn" id="pz-inst" aria-label="加到桌面">📲</button>'}<button class="pz-btn" id="pz-help" aria-label="客服回報">🙋</button>
-        <button class="pz-me" id="pz-me" aria-label="玩家資料與設定"><span class="pz-nmw"><span class="pz-nm"></span><span class="pz-lv">${lvChipHTML()}</span></span><img src="assets/av${settings.avatar}.webp" alt=""></button></div>
+        <div class="pz-mid">${isStandalone() ? '' : '<button class="pz-inst" id="pz-inst">📲 加到桌面</button>'}</div>
+        <button class="pz-me" id="pz-me" aria-label="玩家資料"><span class="pz-nmw"><span class="pz-nm"></span><span class="pz-lv">${lvChipHTML()}</span><span class="pz-coins"><i class="coin"></i>${p.coins}</span></span><img src="assets/av${settings.avatar}.webp" alt=""></button></div>
       <div class="pz-scroll" id="pz-scroll"><div class="pz-stage" id="pz-stage">
         <img class="pz-bg" src="assets/plaza.webp" alt="銀家樂活小鎮">
         <button class="pz-hot hot-mj" data-go="mj" aria-label="進入麻將茶館"></button>
@@ -2084,11 +2135,11 @@
         <button class="pz-fig" data-go="me" aria-label="我的造型"><img src="${myFigSrc()}" alt=""></button>
       </div></div>
       <nav class="pz-bar">
-        <button data-go="apt" class="off"><span>🏠</span>銀家公寓</button>
-        <button data-go="week"><span>📅</span>本週任務</button>
+        <button data-go="apt" class="off"><span>🏠</span>公寓</button>
+        <button data-go="week"><span>📅</span>任務</button>
         <button data-go="guild" class="off"><span>👥</span>公會</button>
-        <button data-go="rank"><span>🏆</span>排行榜</button>
-        <button data-go="me"><span>👕</span>我的造型</button></nav>`;
+        <button data-go="rank"><span>🏆</span>排行</button>
+        <button data-go="shop" class="off"><span>🛍️</span>商店<i class="soon">敬請期待</i></button></nav>`;
     s.querySelector('.pz-nm').textContent = p.nickname; refreshLvChip();
     const go = k => {
       tick(640, .05);
@@ -2096,14 +2147,13 @@
       if (k === 'daily') return window.open(SITE_DAILY, '_blank', 'noopener');
       if (k === 'map') return window.open(SITE_MAP, '_blank', 'noopener');
       if (k === 'match') return openFlower();
-      if (k === 'apt' || k === 'guild') { toast('即將開放，敬請期待'); return say('這裡即將開放，敬請期待'); }
+      if (k === 'apt' || k === 'guild' || k === 'shop') { toast('即將開放，敬請期待'); return say('這裡即將開放，敬請期待'); }
       if (k === 'week') return showWeekly();
       if (k === 'rank') return showRecords('lb');
       if (k === 'me') return editLook();
     };
     s.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
 
-    s.querySelector('#pz-help').addEventListener('click', openReport);
     s.querySelector('#pz-me').addEventListener('click', () => showSettings('platform'));
     const ib = s.querySelector('#pz-inst'); if (ib) ib.addEventListener('click', installApp);
     s.classList.add('show');
@@ -2223,6 +2273,7 @@
   }
   // ---------- 麻將首頁 ----------
   function openMahjong() {
+    enterMjOrient();
     if (profile && nb().intro && !store.get('tut')) store.set('tut', true);
     $('scr-plaza') && $('scr-plaza').classList.remove('show');
     showMjHome();
@@ -2349,12 +2400,12 @@
   }
   function showWeekly() {
     const w = curWeekly(), tasks = weeklyTasks(w.wk);
-    const sh = $('result-sheet');
-    sh.innerHTML = `<h2>📅 本週任務</h2>${newbieHTML()}<p class="label-sm" style="text-align:center">${w.wk.replace('-W', ' 年第 ')} 週・在麻將茶館打牌、在消消花市過關都會累計</p>
+    const sh = $('result-sheet'); sh.classList.add('pz-panel');
+    sh.innerHTML = `<div class="pz-phead"><h2>📅 任務</h2>${fontBtnHTML()}</div>${newbieHTML()}<p class="label-sm" style="text-align:center">${w.wk.replace('-W', ' 年第 ')} 週・在麻將茶館打牌、在消消花市過關都會累計</p>
       ${tasks.map(t => { const n = Math.min(t.need, w.prog[t.id] || 0), done = !!w.done[t.id]; return `<div class="wk-row ${done ? 'done' : ''}"><span class="wk-lv lv${t.lv}">${['', '易', '中', '難'][t.lv]}</span><span class="wk-txt">${t.text}</span><span class="wk-bar"><i style="width:${Math.round(n / t.need * 100)}%"></i></span><span class="wk-n">${done ? '🏅 完成' : `${n}/${t.need}`}</span><span class="wk-pz">+${WK_PRIZE[t.lv]}</span></div>`; }).join('')}
       <p class="label-sm">全部完成再送 ${WK_ALL} 銀幣與「週任務達人」勳章。累計完成 ${w.total || 0} 個週任務。</p>
       <div class="row-btns"><button class="btn-pass" id="wk-close">好了</button><button class="btn-primary" id="wk-go">去打牌</button></div>`;
-    bindNewbie(sh, showWeekly);
+    bindNewbie(sh, showWeekly); bindFontBtn(sh);
     sh.querySelector('#wk-close').addEventListener('click', () => $('ov-result').classList.remove('show'));
     sh.querySelector('#wk-go').addEventListener('click', () => { $('ov-result').classList.remove('show'); openMahjong(); });
     $('ov-result').classList.add('show');

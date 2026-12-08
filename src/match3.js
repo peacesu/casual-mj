@@ -225,13 +225,14 @@
   function ensureRoot() {
     if (root) return root;
     root = document.createElement('div'); root.id = 'scr-m3'; root.className = 'm3-scr';
-    root.innerHTML = `<div class="m3-top"><button class="m3-back" id="m3-back">← 樂活小鎮</button><div class="m3-title">🌸 消消花市</div><div class="m3-coins" id="m3-coins"></div></div>
+    root.innerHTML = `<div class="m3-top"><button class="m3-back" id="m3-back">← 樂活小鎮</button><div class="m3-title">🌸 消消花市</div><div class="m3-coins" id="m3-coins"></div><button class="m3-set" id="m3-set" aria-label="花市設定">⚙</button></div>
       <div class="m3-hud"><div class="m3-lv" id="m3-lv"></div><div class="m3-moves"><small>剩下步數</small><b id="m3-moves"></b></div><div class="m3-goals" id="m3-goals"></div></div>
       <div class="m3-board-wrap"><div class="m3-board" id="m3-board"></div></div>
       <div class="m3-tools"><button class="btn-pass" id="m3-hint">💡 提示</button><button class="btn-pass" id="m3-shuf">🌱 換一盤</button></div>
       <div class="m3-ov" id="m3-ov"></div>`;
     document.body.appendChild(root);
     root.querySelector('#m3-back').onclick = () => close();
+    root.querySelector('#m3-set').onclick = () => ctx.settings && ctx.settings();
     root.querySelector('#m3-hint').onclick = () => { const sc = scene(); if (sc && sc.canMove) sc.showHint(); };
     root.querySelector('#m3-shuf').onclick = () => { const sc = scene(); if (!sc || !sc.canMove) return; if (st.shuf <= 0) return ctx.toast('這一關的換盤用完了'); st.shuf--; sc.reshuffle(true); hud(); };
     return root;
