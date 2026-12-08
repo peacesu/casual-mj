@@ -914,3 +914,5 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
 .m3-card .row-btns button{flex:1;min-height:52px;min-width:120px}
 .m3-card .label-sm{color:#6b5236;font-size:calc(var(--fs,18px)*.95)}
 .m3-tools button{white-space:nowrap}
+.m3-notes{text-align:left;margin-top:6px}
+.m3-notes .mission-note{margin:4px 0;font-size:calc(var(--fs,18px)*.95)}

@@ -301,10 +301,11 @@
     let coins = 20 + stars * 10 + (first ? 30 : 0);
     coins = Math.max(0, Math.min(coins, DAY_CAP - d.earned)); d.earned += coins;
     if (coins > 0) ctx.grant(coins); else ctx.save();
+    const notes = ctx.onWin ? ctx.onWin({ lv, stars, first }) || '' : '';
     ctx.speak('dong', stars === 3 ? '三顆星！你是花市高手！' : '過關囉！');
     hud();
     intro(`<h2>過關！</h2><div class="m3-stars">${'★'.repeat(stars)}<span>${'★'.repeat(3 - stars)}</span></div>
-      <p class="m3-big">${coins > 0 ? `獲得 <b>${coins}</b> 銀幣${first ? '（首次過關 +30）' : ''}` : `今天花市的銀幣已經領滿 ${DAY_CAP} 了，明天再來`}</p>`,
+      <p class="m3-big">${coins > 0 ? `獲得 <b>${coins}</b> 銀幣${first ? '（首次過關 +30）' : ''}` : `今天花市的銀幣已經領滿 ${DAY_CAP} 了，明天再來`}</p>${notes ? `<div class="m3-notes">${notes}</div>` : ''}`,
       [['town', '回樂活小鎮'], ['next', `第 ${lv + 1} 關 ▶`]]).then(k => k === 'next' ? startLevel(lv + 1) : close());
   }
   function intro(html, btns) {
