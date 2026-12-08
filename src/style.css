@@ -996,3 +996,29 @@ body.land .win-av img.avatar.lg{width:72px;height:72px}
 body.land #result-sheet h2{margin:4px 0}
 body.land .overlay.middle{align-items:center;padding:6px}
 body.land.playing .rv,body.land.playing #my-river{align-content:flex-end}
+/* v35 等級 */
+.pz-nmw{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}
+.pz-lv{display:flex;align-items:center;gap:4px;margin-top:2px}
+.lv-chip{background:linear-gradient(#ffd54f,#f2a900);color:#5c3c00;font-weight:900;font-size:12px;border-radius:9px;padding:0 6px;box-shadow:0 1px 0 #b07f00}
+.lv-bar{display:inline-block;width:56px;height:7px;border-radius:4px;background:#e8dcc4;overflow:hidden;vertical-align:middle}
+.lv-bar i{display:block;height:100%;background:linear-gradient(90deg,#8bc34a,#43a047)}
+.lv-bar.big{width:100%;height:12px;border-radius:6px;margin:4px 0}
+.lv-bar.mj i{background:linear-gradient(90deg,#4fc3f7,#1e88e5)}
+.lv-panel{background:#fff8e7;border:2px solid #f0d9a0;border-radius:16px;padding:10px 12px}
+.lv-row{display:flex;gap:10px;align-items:center;width:100%;margin-bottom:6px}
+.lv-big{flex:none;width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(#ffd54f,#f2a900);color:#5c3c00;font-weight:900;font-size:20px;box-shadow:0 2px 0 #b07f00}
+.lv-big.mj{background:linear-gradient(#b3e5fc,#4fc3f7);font-size:28px;box-shadow:0 2px 0 #1e88e5}
+.lv-info{flex:1;min-width:0;display:flex;flex-direction:column}
+.lv-info small{color:#6b5236}
+.lv-note{color:#8a7356}
+.lv-gain{text-align:center;color:#2e5d1f;font-weight:700;margin:6px 0}
+.ov-lvup{position:fixed;inset:0;z-index:980;display:none;align-items:center;justify-content:center;background:rgba(40,25,5,.5)}
+.ov-lvup.show{display:flex}
+.lvup-card{background:#fffaf0;border:4px solid #f2b705;border-radius:24px;padding:18px 22px;text-align:center;max-width:360px;width:90%;animation:pop .35s ease-out;color:#3d2a17}
+.lvup-burst{width:110px;height:110px;margin:-70px auto 6px;border-radius:50%;background:radial-gradient(#fff3b0,#f2b705);display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:900;color:#7a4b00;box-shadow:0 0 0 6px #fff,0 6px 18px rgba(0,0,0,.25)}
+.lvup-title{font-size:1.2em;font-weight:900;color:#b03a5b}
+.lvup-card button{min-height:52px;width:100%;margin-top:8px}
+img.fr-wood{box-shadow:0 0 0 4px #a0703c,0 0 0 6px #6b4423!important}
+img.fr-flower{box-shadow:0 0 0 4px #f48fb1,0 0 0 7px #fff,0 0 0 9px #ec407a!important}
+img.fr-gold{box-shadow:0 0 0 4px #ffd54f,0 0 0 7px #f2a900,0 0 10px 4px rgba(255,200,0,.6)!important}
+img.fr-rainbow{box-shadow:0 0 0 3px #e53935,0 0 0 6px #fb8c00,0 0 0 9px #fdd835,0 0 0 12px #43a047,0 0 0 15px #1e88e5!important}

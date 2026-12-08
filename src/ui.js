@@ -216,7 +216,7 @@
   const Acc = window.YJAccount;
   let profile = null;
   game.players[0].coins = 0;
-  const KIND_TXT = { quiz: '每日一題', mission: '牌型任務', arena: '節慶擂台過關', match: '一圈賽名次獎勵', badge: '勳章獎勵', redpack: '福氣紅包', academy: '學堂獎勵', newbie: '新手禮', m3: '消消花市', daily: '每日基本銀幣', aid: '加碼補助', win: '胡牌', self: '自摸', deal: '放槍', paid: '被自摸', other: '別家胡', draw: '流局' };
+  const KIND_TXT = { quiz: '每日一題', mission: '牌型任務', arena: '節慶擂台過關', match: '一圈賽名次獎勵', badge: '勳章獎勵', redpack: '福氣紅包', academy: '學堂獎勵', newbie: '新手禮', m3: '消消花市', lvup: '升級禮', daily: '每日基本銀幣', aid: '加碼補助', win: '胡牌', self: '自摸', deal: '放槍', paid: '被自摸', other: '別家胡', draw: '流局' };
 
   // ---------- 事件 ----------
   function onEvent(type, d) {
@@ -702,6 +702,10 @@
       const nb = roundBadges(r, myTai).concat(ui.pendingBadges || []); ui.pendingBadges = [];
       const ms = weeklyProgress(r, { kind, myTai, iWon: r.type === 'win' && r.seat === 0, mp: MPON });
       if (ms) html += ms;
+      { const won = r.type === 'win' && r.seat === 0, self = won && r.selfDraw;
+        const gx = addXP(10 + (won ? 5 : 0) + (self ? 5 : 0) + (MPON ? 5 : 0), true);
+        const t = addMJR(10 + (won ? 10 : 0) + (self ? 5 : 0) + (won && myTai >= 5 ? 10 : 0) + (MPON ? 5 : 0));
+        html += `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}　🀄 茶館資歷 ${profile.mjr}（${t.name}）</p>`; }
       if (ui.lastRedpack) { html += `<p style="text-align:center;color:#c62828;font-weight:800">🧧 這局還拿到福氣紅包 +${ui.lastRedpack} 銀幣</p>`; ui.lastRedpack = 0; }
       if (nb.length) html += badgeGainHTML(nb);
       const aid = Acc.grantAid(profile);
@@ -786,7 +790,7 @@
     const P = setScope === 'platform';
     const sh = $('settings-sheet');
     const seg = (key, opts) => `<div class="seg" data-key="${key}">${opts.map(([v, l]) => `<button data-v='${JSON.stringify(v)}' class="${settings[key] === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-    sh.innerHTML = P ? `<h2>👤 玩家資料與設定</h2>
+    sh.innerHTML = P ? `<h2>👤 玩家資料與設定</h2>${lvPanelHTML()}
       <div class="set-row col"><span>我的帳號</span>
         <div class="acct-row"><img class="avatar acct-big" src="assets/av${AVATARS[0]}.webp" alt=""><div><b id="acct-nick"></b><br><small>玩家編號 ${profile ? profile.playerId : ''}｜${profile ? PROVIDER_TXT[profile.provider] || '' : ''} 登入${profile && profile.phoneMasked ? '（' + profile.phoneMasked + '）' : ''}</small></div></div>
         <div class="nick-edit"><input id="nick-input" maxlength="8" aria-label="修改暱稱"><button class="btn-pass" id="btn-nick">改暱稱</button></div>
@@ -860,7 +864,7 @@
     sh.querySelector('#btn-close-set').addEventListener('click', () => $('ov-settings').classList.remove('show'));
     sh.querySelector('#btn-tut')?.addEventListener('click', () => { $('ov-settings').classList.remove('show'); showTutorial(0); });
     sh.querySelector('#btn-acad')?.addEventListener('click', () => { if (running) return; $('ov-settings').classList.remove('show'); openAcademy(); });
-    $('ov-settings').classList.add('show');
+    $('ov-settings').classList.add('show'); refreshLvChip();
   }
 
   function applySettings() {
@@ -1161,6 +1165,7 @@
     if (CHARS[profile.avatar]) { settings.avatar = profile.avatar; store.set('settings', settings); }
     assignAvatars();
     const got = Acc.grantDaily(profile);
+    lvData(); if (got) addXP(20, false);
     game.players[0].coins = profile.coins;
     Acc.save(profile);
     $('me-name').textContent = profile.nickname;
@@ -1467,7 +1472,7 @@
   function badgeGainHTML(list) {
     return `<div class="badge-gain"><div class="bg-title">🏅 獲得新勳章！每個 +${Acc.BADGE_REWARD} 銀幣</div><div class="badge-wall">${list.map(b => medalHTML(b, true)).join('')}</div></div>`;
   }
-  function tryAward(id, out) { if (profile && Acc.award(profile, id)) out.push(BADGE_BY_ID[id]); }
+  function tryAward(id, out) { if (profile && Acc.award(profile, id)) { out.push(BADGE_BY_ID[id]); addXP(20, false); } }
   function roundBadges(r, myTai) {
     const out = [];
     if (!profile) return out;
@@ -1657,6 +1662,7 @@
       if (reward) Acc.logMission(profile, `麻將學堂「${L.name}」過關`, reward);
       if (LESSONS.every(l => profile.academy.passed[l.id])) tryAward('student', nb);
       if (c === L.n) tryAward('perfect', nb);
+      if (c >= L.pass) addXP(10, true);
       if (c >= L.pass && !NB().l2) { NB().l2 = Date.now(); Acc.grant(profile, 300, 'newbie'); setTimeout(() => { toast('🎓 第二課完成！新手獎勵 +300 銀幣'); AU.speakAs('dong', '第二課完成！回小鎮，我帶你認識一下環境。', settings.voice, false); }, 1200); }
       P0sync(); Acc.save(profile);
     }
@@ -1702,6 +1708,7 @@
     const lv = quiz.lesson.daily, Q = QUIZ_LV[lv], ok = quiz.correct > 0;
     const nb = [];
     const got = Acc.quizDone(profile, ok, Q.prize, lv);
+    addXP(ok ? 10 : 5, false);
     if (ok) Acc.logMission(profile, `每日一題（${Q.name}）答對`, got);
     if (ok && profile.quiz.right >= 7) tryAward('quiz7', nb);
     const up = ok && profile.quiz.streak % 3 === 0 && lv < 3;
@@ -1946,7 +1953,7 @@
   function bindNewbie(root, rerender) {
     root.querySelectorAll('.nb-claim').forEach(btn => btn.addEventListener('click', () => {
       const n = nb(), k = btn.dataset.k; if (n.claimed[k]) return;
-      n.claimed[k] = Date.now(); Acc.grant(profile, NB_REWARD, 'newbie'); tick(880, .06);
+      n.claimed[k] = Date.now(); Acc.grant(profile, NB_REWARD, 'newbie'); addXP(10, false); tick(880, .06);
       const total = NB_DAYS.reduce((a, t) => a + t.length, 0);
       const out = [];
       if (Object.keys(n.claimed).length >= total) { n.done = Date.now(); tryAward('newbie7', out); }
@@ -1971,7 +1978,8 @@
       speak: (who, text) => AU.speakAs(who, text, settings.voice, false),
       sound: (kind, combo) => { if (kind === 'pop') tick(520 + Math.min(combo || 1, 5) * 90, .08); else if (kind === 'no') tick(220, .06); else tick(700, .03); },
       onWin: ({ lv, stars, first }) => {
-        const html = weeklyProgress({}, { m3: true, lv, stars, first });
+        const gx = addXP(8 + (stars >= 3 ? 4 : 0), true);
+        const html = weeklyProgress({}, { m3: true, lv, stars, first }) + `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>`;
         const n = profile.newbie;
         if (n && nbActive && nbActive()) { const b = n.base || {}; const d = Math.min(6, nbDay()); if (NB_DAYS.slice(0, d + 1).some((ts, di) => ts.some(([t, fn], ti) => /花市/.test(t) && !n.claimed[`d${di}t${ti}`] && fn(n, profile, b)))) setTimeout(() => toast('🌱 新手任務完成了，到「本週任務」領 100 銀幣'), 2600); }
         P0sync(); Acc.save(profile);
@@ -1980,6 +1988,79 @@
       onExit: () => showPlaza(),
     });
   }
+
+  // ================= v35 等級制度：樂活等級（平台）＋茶館稱號（麻將） =================
+  const LV_DAY_CAP = 300;
+  const LV_TIERS = [[1, '新鄰居'], [5, '小鎮居民'], [10, '熱心鄰居'], [15, '樂活達人'], [20, '小鎮之光'], [25, '小鎮名人'], [30, '樂活大使'], [40, '小鎮傳奇']];
+  const LV_PERKS = { 5: '頭像框「木框」', 10: '頭像框「花框」', 15: '小鎮裝飾：門口盆栽', 20: '頭像框「金框」', 25: '名牌特效', 30: '頭像框「彩虹框」', 40: '小鎮立牌' };
+  const MJ_TIERS = [[0, '初入茶館'], [300, '茶館常客'], [1200, '牌桌熟手'], [3000, '牌桌好手'], [6000, '茶館高手'], [12000, '茶館雀聖'], [25000, '茶館雀神']];
+  const lvNeed = L => 60 + 40 * Math.min(L, 30);
+  function lvOf(xp) { let L = 1, cur = xp; while (cur >= lvNeed(L)) { cur -= lvNeed(L); L++; } return { L, cur, need: lvNeed(L) }; }
+  const lvTitle = L => LV_TIERS.filter(([n]) => L >= n).pop()[1];
+  const nextPerk = L => { const k = Object.keys(LV_PERKS).map(Number).find(n => n > L); return k ? [k, LV_PERKS[k]] : null; };
+  function mjTier(pts) { let i = 0; MJ_TIERS.forEach(([n], k) => { if (pts >= n) i = k; }); const nx = MJ_TIERS[i + 1]; return { i, name: MJ_TIERS[i][1], next: nx ? nx[1] : null, nextAt: nx ? nx[0] : null, base: MJ_TIERS[i][0] }; }
+  function lvData() {
+    const p = profile; if (!p) return null;
+    if (!p.lv || typeof p.lv !== 'object') {   // 老玩家：依過去紀錄回推一次，不從零開始、不補發升級銀幣
+      const st = p.stats || {}, xp = (st.rounds || 0) * 12 + (st.wins || 0) * 5 + Object.keys(p.badges || {}).length * 20 + Object.keys((p.academy && p.academy.passed) || {}).length * 10 + Math.max(0, (p.loginDays || 0) - 1) * 20;
+      p.lv = { xp, day: '', dayXp: 0, paid: lvOf(xp).L };
+      if (p.mjr == null) p.mjr = (st.rounds || 0) * 10 + (st.wins || 0) * 10 + (st.selfDraws || 0) * 5;
+    }
+    if (p.mjr == null) p.mjr = 0;
+    return p.lv;
+  }
+  // 加經驗：play=true 的算遊戲類（每天上限 300）；回傳實際加到的經驗
+  function addXP(n, play) {
+    const d = lvData(); if (!d || n <= 0) return 0;
+    const td = Acc.today(); if (d.day !== td) { d.day = td; d.dayXp = 0; }
+    if (play) { n = Math.max(0, Math.min(n, LV_DAY_CAP - d.dayXp)); d.dayXp += n; }
+    if (!n) return 0;
+    d.xp += n;
+    const L = lvOf(d.xp).L;
+    if (L > (d.paid || 1)) {
+      const ups = []; for (let k = (d.paid || 1) + 1; k <= L; k++) ups.push(k);
+      d.paid = L;
+      const coins = ups.reduce((a, k) => a + 50 + 10 * k, 0);
+      Acc.grant(profile, coins, 'lvup');
+      if (game.players && game.players[0]) game.players[0].coins = profile.coins;
+      setTimeout(() => lvUpShow(L, coins, ups), 900);
+    }
+    refreshLvChip();
+    return n;
+  }
+  function addMJR(n) {
+    lvData(); const before = mjTier(profile.mjr).i; profile.mjr += n; const t = mjTier(profile.mjr);
+    if (t.i > before) setTimeout(() => { toast(`🀄 茶館稱號晉升：「${t.name}」！`); AU.speakAs('ru', `恭喜你，晉升為${t.name}！`, settings.voice, false); }, 1600);
+    return t;
+  }
+  function lvUpShow(L, coins, ups) {
+    const tier = LV_TIERS.find(([n]) => ups.includes(n)), perk = ups.map(k => LV_PERKS[k]).filter(Boolean);
+    let el = $('ov-lvup');
+    if (!el) { el = document.createElement('div'); el.id = 'ov-lvup'; el.className = 'ov-lvup'; document.body.appendChild(el); }
+    el.innerHTML = `<div class="lvup-card"><div class="lvup-burst">Lv${L}</div><h2>升級了！</h2>
+      ${tier ? `<p class="lvup-title">新稱號「${tier[1]}」</p>` : ''}<p>升級禮 <b>+${coins}</b> 銀幣</p>${perk.length ? `<p>解鎖：${perk.join('、')}</p>` : ''}
+      <button class="btn-primary" id="lvup-ok">太好了！</button></div>`;
+    el.classList.add('show'); tick(880, .08);
+    AU.speakAs('dong', tier ? `恭喜升到${L}級，你現在是${tier[1]}了！` : `恭喜升到${L}級！`, settings.voice, false);
+    el.querySelector('#lvup-ok').onclick = () => { el.classList.remove('show'); refreshCoinsAll(); };
+  }
+  function refreshCoinsAll() { const c = document.querySelector('.pz-coins'); if (c && profile) c.innerHTML = `<i class="coin"></i>${profile.coins}`; }
+  function lvChipHTML() { const d = lvData(); if (!d) return ''; const o = lvOf(d.xp); return `<span class="lv-chip">Lv${o.L}</span><span class="lv-bar"><i style="width:${Math.round(o.cur / o.need * 100)}%"></i></span>`; }
+  const lvFrame = L => L >= 30 ? 'fr-rainbow' : L >= 20 ? 'fr-gold' : L >= 10 ? 'fr-flower' : L >= 5 ? 'fr-wood' : '';
+  function refreshLvChip() { const b = document.querySelector('#pz-me .pz-lv'); if (b) b.innerHTML = lvChipHTML(); const d = profile && profile.lv; const f = d ? lvFrame(lvOf(d.xp).L) : ''; document.querySelectorAll('#pz-me img, .acct-big').forEach(im => { im.classList.remove('fr-wood', 'fr-flower', 'fr-gold', 'fr-rainbow'); if (f) im.classList.add(f); }); }
+  function lvPanelHTML() {
+    const d = lvData(); if (!d) return '';
+    const o = lvOf(d.xp), np = nextPerk(o.L), t = mjTier(profile.mjr);
+    const mjPct = t.nextAt ? Math.round((profile.mjr - t.base) / (t.nextAt - t.base) * 100) : 100;
+    return `<div class="set-row col lv-panel">
+      <div class="lv-row"><span class="lv-big">Lv${o.L}</span><div class="lv-info"><b>樂活稱號：${lvTitle(o.L)}</b>
+        <span class="lv-bar big"><i style="width:${Math.round(o.cur / o.need * 100)}%"></i></span><small>經驗 ${o.cur} / ${o.need}　今天已得遊戲經驗 ${d.day === Acc.today() ? d.dayXp : 0} / ${LV_DAY_CAP}</small>
+        ${np ? `<small>Lv${np[0]} 解鎖：${np[1]}</small>` : ''}</div></div>
+      <div class="lv-row"><span class="lv-big mj">🀄</span><div class="lv-info"><b>茶館稱號：${t.name}</b>
+        <span class="lv-bar big mj"><i style="width:${mjPct}%"></i></span><small>${t.next ? `茶館資歷 ${profile.mjr}，再 ${t.nextAt - profile.mjr} 點升為「${t.next}」` : `茶館資歷 ${profile.mjr}，已是最高稱號`}</small></div></div>
+      <small class="lv-note">經驗只會增加不會減少；輸牌也有資歷，來玩就會進步。</small></div>`;
+  }
+
   // ================= v18：平台首頁（銀家樂活小鎮）＋麻將首頁＋本週任務 =================
   const SITE_DAILY = 'https://peacesu.github.io/ltc-daily/', SITE_MAP = 'https://peacesu.github.io/ltc-map/';
   const mkScreen = (id, cls) => { let s = $(id); if (!s) { s = document.createElement('section'); s.id = id; s.className = cls; document.body.appendChild(s); } return s; };
@@ -1992,7 +2073,7 @@
     s.innerHTML = `<div class="pz-top"><img class="pz-icon" src="assets/icon-192.png" alt="銀家 EnJoy">
         <span class="pz-coins"><i class="coin"></i>${p.coins}</span>
         ${isStandalone() ? '' : '<button class="pz-btn" id="pz-inst" aria-label="加到桌面">📲</button>'}<button class="pz-btn" id="pz-help" aria-label="客服回報">🙋</button>
-        <button class="pz-me" id="pz-me" aria-label="玩家資料與設定"><span class="pz-nm"></span><img src="assets/av${settings.avatar}.webp" alt=""></button></div>
+        <button class="pz-me" id="pz-me" aria-label="玩家資料與設定"><span class="pz-nmw"><span class="pz-nm"></span><span class="pz-lv">${lvChipHTML()}</span></span><img src="assets/av${settings.avatar}.webp" alt=""></button></div>
       <div class="pz-scroll" id="pz-scroll"><div class="pz-stage" id="pz-stage">
         <img class="pz-bg" src="assets/plaza.webp" alt="銀家樂活小鎮">
         <button class="pz-hot hot-mj" data-go="mj" aria-label="進入麻將茶館"></button>
@@ -2008,7 +2089,7 @@
         <button data-go="guild" class="off"><span>👥</span>公會</button>
         <button data-go="rank"><span>🏆</span>排行榜</button>
         <button data-go="me"><span>👕</span>我的造型</button></nav>`;
-    s.querySelector('.pz-nm').textContent = p.nickname;
+    s.querySelector('.pz-nm').textContent = p.nickname; refreshLvChip();
     const go = k => {
       tick(640, .05);
       if (k === 'mj') return openMahjong();
@@ -2253,7 +2334,7 @@
       if (!t.hit(r, c)) continue;
       w.prog[t.id] = (w.prog[t.id] || 0) + 1;
       if (w.prog[t.id] >= t.need) {
-        w.done[t.id] = true; w.total = (w.total || 0) + 1; doneNow.push(t);
+        w.done[t.id] = true; w.total = (w.total || 0) + 1; doneNow.push(t); addXP(30, false);
         Acc.grant(profile, WK_PRIZE[t.lv], 'mission'); Acc.logMission(profile, '本週任務：' + t.text, WK_PRIZE[t.lv]);
         html += `<p class="mission-note done">🏅 完成本週任務「${t.text}」 <i class="coin"></i>+${WK_PRIZE[t.lv]}</p>`;
       } else html += `<p class="mission-note">📅 本週任務「${t.text}」 ${w.prog[t.id]}/${t.need}</p>`;
@@ -2384,7 +2465,7 @@
     running = true;
     if (profile) {
       const got = Acc.grantDaily(profile);
-      if (got) { P0sync(); Acc.save(profile); toast(`今日基本銀幣 +${got}`); say(`新的一天，送你${got}銀幣`); }
+      if (got) { addXP(20, false); P0sync(); Acc.save(profile); toast(`今日基本銀幣 +${got}`); say(`新的一天，送你${got}銀幣`); }
     }
     if (!ui.match || ui.match.n === 0) applyStake();
     if (ui.match) { game.dealer = (ui.match.startDealer + ui.match.n) % 4; game.streak = 0; }
@@ -2429,6 +2510,6 @@
   setMsg('');
   bootAccount();
 
-  window.__yinjia = { showClaim, game, ui, settings, showPlaza, showMjHome, openMahjong, weeklyTasks, curWeekly, MP: () => MPON, showRecords, installApp, Acc, openDaily, declareTing, MISSIONS, ARENA, AU, npcTalk, celebrate, showStage, maybeRedpack, openAcademy, getProfile: () => profile };
+  window.__yinjia = { addXP: (n, g) => addXP(n, g), showClaim, game, ui, settings, showPlaza, showMjHome, openMahjong, weeklyTasks, curWeekly, MP: () => MPON, showRecords, installApp, Acc, openDaily, declareTing, MISSIONS, ARENA, AU, npcTalk, celebrate, showStage, maybeRedpack, openAcademy, getProfile: () => profile };
   window.__yinjiaSetRounds = n => { if (profile) { profile.daily = { date: Acc.today(), rounds: n }; render(); } };   // 方便測試
 })();
