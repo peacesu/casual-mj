@@ -958,6 +958,7 @@
   }
 
   function showLogin() {
+    setScene('login');
     ['scr-plaza', 'scr-mjhome', 'scr-hall'].forEach(id => { const e = $(id); if (e) e.classList.remove('show'); });
     if (Acc.firebaseOn()) { const n = $('scr-login').querySelector('.login-note'); if (n) n.textContent = 'Google 為真實登入（紀錄存到雲端，換手機也找得回來）；LINE 與手機簡訊目前為模擬，資料只存在這台裝置。'; }
     $('scr-create').classList.remove('show');
@@ -1930,7 +1931,7 @@
   }
   function refreshCoins() { const c = document.querySelector('.pz-coins'); if (c) c.innerHTML = `<i class="coin"></i>${profile.coins}`; }
   function startLesson1() {
-    enterMjOrient();
+    enterMjOrient(); setScene('mj');
     ['scr-plaza', 'scr-mjhome', 'scr-hall'].forEach(id => { const e = $(id); if (e) e.classList.remove('show'); });
     soloMode = true;
     ui.match = { n: 0, total: [0, 0, 0, 0], startDealer: 0, tut: { assist: settings.aiAssist } };
@@ -2010,6 +2011,7 @@
   // ================= v33 消消花市 =================
   function openFlower() {
     if (!window.YJMatch || !profile) return;
+    setScene('m3');
     $('scr-plaza').classList.remove('show');
     AU.speakAs('ru', '歡迎來到消消花市！三朵一樣的花排一直線就會消掉喔。', settings.voice, true);
     window.YJMatch.open({
@@ -2162,13 +2164,56 @@
   }
   function refreshPlazaBg() { const im = document.querySelector('#scr-plaza .pz-bg'); if (im) im.src = bgSrc(); refreshCoinsAll(); }
 
+
+  // ================= v38 背景音樂：12 月播聖誕爵士（登入頁、花市＝lounge；小鎮＝lobby），麻將茶館維持原本的合成音樂 =================
+  const BGM_SRC = { lobby: 'assets/bgm/xmas_lobby.mp3', lounge: 'assets/bgm/xmas_lounge.mp3' };
+  const SCENE_TRACK = { login: 'lounge', plaza: 'lobby', m3: 'lounge' };
+  const isXmas = () => new Date().getMonth() === 11;
+  const synth = { start: AU.bgm.start.bind(AU.bgm), stop: AU.bgm.stop.bind(AU.bgm), duck: AU.bgm.duck.bind(AU.bgm) };
+  const trk = {
+    els: [], key: null, vol: 0.5, duckMul: 1, duckT: null, blocked: false,
+    setVol(a, v) { try { a.volume = Math.max(0, Math.min(1, v)); } catch (e) {} },
+    fade(a, to, ms, done) {
+      clearInterval(a._f); const from = a.volume, n = Math.max(1, Math.round(ms / 50)); let i = 0;
+      a._f = setInterval(() => { i++; this.setVol(a, from + (to - from) * i / n); if (i >= n) { clearInterval(a._f); done && done(); } }, 50);
+    },
+    target() { return this.vol * this.duckMul; },
+    spawn() {
+      const a = new Audio(BGM_SRC[this.key]); a.preload = 'auto'; this.setVol(a, 0);
+      a.addEventListener('loadedmetadata', () => { try { if (a.currentTime < 0.7) a.currentTime = 0.75; } catch (e) {} }, { once: true });
+      a.addEventListener('timeupdate', () => {   // 結尾前 6.5 秒接下一輪，交叉淡入淡出，聽起來不中斷
+        if (!a._next && a.duration && a.currentTime > a.duration - 6.5 && this.els.includes(a)) { a._next = 1; this.spawn(); this.out(a, 3000); }
+      });
+      this.els.push(a);
+      const p = a.play(); if (p && p.catch) p.catch(() => { this.blocked = true; });
+      this.fade(a, this.target(), 1500);
+    },
+    out(a, ms) { this.els = this.els.filter(x => x !== a); this.fade(a, 0, ms, () => { try { a.pause(); a.src = ''; } catch (e) {} }); },
+    play(k) { if (this.key === k && this.els.length && !this.blocked) return; this.els.slice().forEach(a => this.out(a, 900)); this.key = k; this.blocked = false; this.spawn(); },
+    stop() { this.key = null; this.els.slice().forEach(a => this.out(a, 800)); },
+    duck(sec) { this.duckMul = 0.35; this.els.forEach(a => this.fade(a, this.target(), 200)); clearTimeout(this.duckT); this.duckT = setTimeout(() => { this.duckMul = 1; this.els.forEach(a => this.fade(a, this.target(), 900)); }, sec * 1000); },
+  };
+  let musicScene = 'login';
+  function syncMusic() {
+    if (!settings.bgm) { trk.stop(); synth.stop(); return; }
+    const k = isXmas() && SCENE_TRACK[musicScene];
+    if (k) { synth.stop(); trk.play(k); } else { trk.stop(); synth.start(); }
+  }
+  function setScene(sc) { musicScene = sc; syncMusic(); }
+  AU.bgm.start = () => syncMusic();
+  AU.bgm.stop = () => { trk.stop(); synth.stop(); };
+  AU.bgm.duck = sec => { synth.duck(sec); trk.duck(sec || 2.5); };
+  // 瀏覽器規定要先點一下畫面才能出聲：第一次點擊時補播
+  ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (trk.blocked || (settings.bgm && musicScene === 'login' && !trk.els.length && isXmas())) syncMusic(); }, { passive: true }));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) trk.els.forEach(a => a.pause()); else trk.els.forEach(a => { const p = a.play(); p && p.catch && p.catch(() => {}); }); });
+
   // ================= v18：平台首頁（銀家樂活小鎮）＋麻將首頁＋本週任務 =================
   const SITE_DAILY = 'https://peacesu.github.io/ltc-daily/', SITE_MAP = 'https://peacesu.github.io/ltc-map/';
   const mkScreen = (id, cls) => { let s = $(id); if (!s) { s = document.createElement('section'); s.id = id; s.className = cls; document.body.appendChild(s); } return s; };
   let soloMode = false;   // 在「自己玩」設定頁（牌桌畫面的大廳）
   // ---------- 平台首頁 ----------
   function showPlaza() {
-    leaveMjOrient();
+    leaveMjOrient(); setScene('plaza');
     const s = mkScreen('scr-plaza', 'plaza-screen');
     ['scr-mjhome', 'scr-hall'].forEach(id => { const e = $(id); if (e) e.classList.remove('show'); });
     const p = profile;
@@ -2324,7 +2369,7 @@
   }
   // ---------- 麻將首頁 ----------
   function openMahjong() {
-    enterMjOrient();
+    enterMjOrient(); setScene('mj');
     if (profile && nb().intro && !store.get('tut')) store.set('tut', true);
     $('scr-plaza') && $('scr-plaza').classList.remove('show');
     showMjHome();
@@ -2612,6 +2657,6 @@
   setMsg('');
   bootAccount();
 
-  window.__yinjia = { addXP: (n, g) => addXP(n, g), showClaim, game, ui, settings, showPlaza, showMjHome, openMahjong, weeklyTasks, curWeekly, MP: () => MPON, showRecords, installApp, Acc, openDaily, declareTing, MISSIONS, ARENA, AU, npcTalk, celebrate, showStage, maybeRedpack, openAcademy, getProfile: () => profile };
+  window.__yinjia = { _els: () => trk.els, music: () => ({ scene: musicScene, key: trk.key, n: trk.els.length, blocked: trk.blocked, src: trk.els.map(a => a.src.split('/').pop() + '@' + a.currentTime.toFixed(1) + ' v' + a.volume.toFixed(2)) }), addXP: (n, g) => addXP(n, g), showClaim, game, ui, settings, showPlaza, showMjHome, openMahjong, weeklyTasks, curWeekly, MP: () => MPON, showRecords, installApp, Acc, openDaily, declareTing, MISSIONS, ARENA, AU, npcTalk, celebrate, showStage, maybeRedpack, openAcademy, getProfile: () => profile };
   window.__yinjiaSetRounds = n => { if (profile) { profile.daily = { date: Acc.today(), rounds: n }; render(); } };   // 方便測試
 })();
