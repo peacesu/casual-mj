@@ -1091,6 +1091,16 @@ body.land:not(.playing) .actions{color:#3d2a17}
 body.land:not(.playing) .actions .solo-title b{color:#b03a5b}
 body.land:not(.playing) .actions .solo-title small,body.land:not(.playing) .actions .stake-label{color:#6b5236}
 body.land:not(.playing) .actions .mode-seg small{white-space:normal}
+/* v37 商店 */
+.shop-coins{display:flex;align-items:center;gap:4px;justify-content:flex-end;color:#5c3c00}
+.shop-sec{font-weight:900;margin:6px 0;color:#8a5a12}
+.shop-card{display:flex;gap:10px;align-items:center;background:#fffaf0;border:2px solid #eadfc6;border-radius:16px;padding:8px;margin-bottom:10px}
+.shop-card.on{border-color:#43a047;background:#f1f8e9}
+.shop-card img{width:42%;max-width:220px;aspect-ratio:1800/778;object-fit:cover;border-radius:10px;flex:none}
+.shop-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.shop-info small{color:#6b5236;line-height:1.4}
+.shop-info .shop-exp{color:#2e7d32;font-weight:700}
+.shop-info button{min-height:46px;display:flex;align-items:center;justify-content:center;gap:4px}
 </style>
 </head>
 <body>
@@ -4169,7 +4179,7 @@ body.land:not(.playing) .actions .mode-seg small{white-space:normal}
   const Acc = window.YJAccount;
   let profile = null;
   game.players[0].coins = 0;
-  const KIND_TXT = { quiz: '每日一題', mission: '牌型任務', arena: '節慶擂台過關', match: '一圈賽名次獎勵', badge: '勳章獎勵', redpack: '福氣紅包', academy: '學堂獎勵', newbie: '新手禮', m3: '消消花市', lvup: '升級禮', daily: '每日基本銀幣', aid: '加碼補助', win: '胡牌', self: '自摸', deal: '放槍', paid: '被自摸', other: '別家胡', draw: '流局' };
+  const KIND_TXT = { quiz: '每日一題', mission: '牌型任務', arena: '節慶擂台過關', match: '一圈賽名次獎勵', badge: '勳章獎勵', redpack: '福氣紅包', academy: '學堂獎勵', newbie: '新手禮', m3: '消消花市', lvup: '升級禮', shop: '商店', daily: '每日基本銀幣', aid: '加碼補助', win: '胡牌', self: '自摸', deal: '放槍', paid: '被自摸', other: '別家胡', draw: '流局' };
 
   // ---------- 事件 ----------
   function onEvent(type, d) {
@@ -6065,6 +6075,56 @@ body.land:not(.playing) .actions .mode-seg small{white-space:normal}
   function bindFontBtn(root) { root.querySelectorAll('[data-uif]').forEach(b => b.addEventListener('click', () => { const k = (store.get('uiFont', 0) + 1) % 3; store.set('uiFont', k); applyUiFont(); root.querySelectorAll('[data-uif]').forEach(x => x.textContent = UIF_TXT[k]); tick(700, .04); })); }
   applyUiFont();
 
+  // ================= v37 商店：節慶背景租借 =================
+  // 每個背景：價格（銀幣）、販售期間、到期日（到期自動換回原本的小鎮）
+  const BGS = [
+    { id: 'base', name: '原本的樂活小鎮', src: 'assets/plaza.webp', price: 0 },
+    { id: 'snow', name: '白雪聖誕', src: 'assets/plaza_snow.webp', price: 10, sellFrom: '12-01', sellTo: '12-31', note: '屋簷積雪、飄雪、花圈與蝴蝶結' },
+  ];
+  // 到期日：買的當年 12 月 → 隔年 1/1 零時失效
+  const bgExpire = d => `${+d.slice(0, 4) + (d.slice(5, 7) === '12' ? 1 : 0)}-01-01`;
+  function bgState() {
+    if (!profile) return { use: 'base', own: {} };
+    const b = profile.bg && typeof profile.bg === 'object' ? profile.bg : (profile.bg = { use: 'base', own: {} });
+    const td = Acc.today();
+    for (const id in b.own) if (td >= b.own[id]) { delete b.own[id]; if (b.use === id) { b.use = 'base'; setTimeout(() => toast('🎄 節慶背景已到期，換回原本的樂活小鎮'), 800); } }
+    if (b.use !== 'base' && !b.own[b.use]) b.use = 'base';
+    return b;
+  }
+  function bgSrc() { const b = bgState(); return (BGS.find(x => x.id === b.use) || BGS[0]).src; }
+  const onSale = it => { if (!it.sellFrom) return true; const md = Acc.today().slice(5); return md >= it.sellFrom && md <= it.sellTo; };
+  function showShop() {
+    const b = bgState(), sh = $('result-sheet'); sh.classList.add('pz-panel');
+    const card = it => {
+      const own = it.id === 'base' || b.own[it.id], using = b.use === it.id;
+      const exp = b.own[it.id] ? `可用到 ${b.own[it.id].slice(0, 4)}/${+b.own[it.id].slice(5, 7)}/${+b.own[it.id].slice(8)} 零時前` : '';
+      const btn = using ? '<button class="btn-pass" disabled>使用中</button>'
+        : own ? `<button class="btn-primary" data-use="${it.id}">換上這個背景</button>`
+        : onSale(it) ? `<button class="btn-primary" data-buy="${it.id}"><i class="coin"></i>${it.price} 租用</button>` : '<button class="btn-pass" disabled>不在販售期間</button>';
+      return `<div class="shop-card ${using ? 'on' : ''}"><img src="${it.src}" alt=""><div class="shop-info"><b>${it.name}</b>
+        <small>${it.id === 'base' ? '平常的小鎮，免費' : `${it.note}｜${it.price} 銀幣，租到隔年 1/1 零時，到期自動換回原本的小鎮`}</small>${exp ? `<small class="shop-exp">${exp}</small>` : ''}${btn}</div></div>`;
+    };
+    sh.innerHTML = `<div class="pz-phead"><h2>🛍️ 商店</h2>${fontBtnHTML()}</div>
+      <p class="label-sm shop-coins">我的銀幣 <i class="coin"></i><b>${profile.coins}</b></p>
+      <div class="shop-sec">🎄 節慶背景</div>${BGS.map(card).join('')}
+      <div class="row-btns"><button class="btn-primary" id="shop-close">回到小鎮</button></div>`;
+    bindFontBtn(sh);
+    sh.querySelectorAll('[data-buy]').forEach(x => x.addEventListener('click', () => {
+      const it = BGS.find(y => y.id === x.dataset.buy);
+      if (profile.coins < it.price) return toast('銀幣不夠喔');
+      if (!confirm(`用 ${it.price} 銀幣租用「${it.name}」背景，到隔年 1/1 零時？`)) return;
+      profile.coins -= it.price; if (game.players[0]) game.players[0].coins = profile.coins;
+      (profile.history = profile.history || []).unshift({ t: Date.now(), kind: 'shop', delta: -it.price });
+      b.own[it.id] = bgExpire(Acc.today()); b.use = it.id; P0sync(); Acc.save(profile);
+      tick(880, .06); AU.speakAs('dong', '換上新背景囉，聖誕快樂！', settings.voice, false);
+      showShop(); refreshPlazaBg();
+    }));
+    sh.querySelectorAll('[data-use]').forEach(x => x.addEventListener('click', () => { b.use = x.dataset.use; Acc.save(profile); tick(700, .04); showShop(); refreshPlazaBg(); }));
+    sh.querySelector('#shop-close').addEventListener('click', () => $('ov-result').classList.remove('show'));
+    $('ov-result').classList.add('show');
+  }
+  function refreshPlazaBg() { const im = document.querySelector('#scr-plaza .pz-bg'); if (im) im.src = bgSrc(); refreshCoinsAll(); }
+
   // ================= v18：平台首頁（銀家樂活小鎮）＋麻將首頁＋本週任務 =================
   const SITE_DAILY = 'https://peacesu.github.io/ltc-daily/', SITE_MAP = 'https://peacesu.github.io/ltc-map/';
   const mkScreen = (id, cls) => { let s = $(id); if (!s) { s = document.createElement('section'); s.id = id; s.className = cls; document.body.appendChild(s); } return s; };
@@ -6079,7 +6139,7 @@ body.land:not(.playing) .actions .mode-seg small{white-space:normal}
         <div class="pz-mid">${isStandalone() ? '' : '<button class="pz-inst" id="pz-inst">📲 加到桌面</button>'}</div>
         <button class="pz-me" id="pz-me" aria-label="玩家資料"><span class="pz-nmw"><span class="pz-nm"></span><span class="pz-lv">${lvChipHTML()}</span><span class="pz-coins"><i class="coin"></i>${p.coins}</span></span><img src="assets/av${settings.avatar}.webp" alt=""></button></div>
       <div class="pz-scroll" id="pz-scroll"><div class="pz-stage" id="pz-stage">
-        <img class="pz-bg" src="assets/plaza.webp" alt="銀家樂活小鎮">
+        <img class="pz-bg" src="${bgSrc()}" alt="銀家樂活小鎮">
         <button class="pz-hot hot-mj" data-go="mj" aria-label="進入麻將茶館"></button>
         <button class="pz-hot hot-match" data-go="match" aria-label="消消花市"></button>
         <button class="pz-hot hot-daily" data-go="daily" aria-label="長照日報"></button>
@@ -6092,7 +6152,7 @@ body.land:not(.playing) .actions .mode-seg small{white-space:normal}
         <button data-go="week"><span>📅</span>任務</button>
         <button data-go="guild" class="off"><span>👥</span>公會</button>
         <button data-go="rank"><span>🏆</span>排行</button>
-        <button data-go="shop" class="off"><span>🛍️</span>商店<i class="soon">敬請期待</i></button></nav>`;
+        <button data-go="shop"><span>🛍️</span>商店</button></nav>`;
     s.querySelector('.pz-nm').textContent = p.nickname; refreshLvChip();
     const go = k => {
       tick(640, .05);
@@ -6100,7 +6160,8 @@ body.land:not(.playing) .actions .mode-seg small{white-space:normal}
       if (k === 'daily') return window.open(SITE_DAILY, '_blank', 'noopener');
       if (k === 'map') return window.open(SITE_MAP, '_blank', 'noopener');
       if (k === 'match') return openFlower();
-      if (k === 'apt' || k === 'guild' || k === 'shop') { toast('即將開放，敬請期待'); return say('這裡即將開放，敬請期待'); }
+      if (k === 'shop') return showShop();
+      if (k === 'apt' || k === 'guild') { toast('即將開放，敬請期待'); return say('這裡即將開放，敬請期待'); }
       if (k === 'week') return showWeekly();
       if (k === 'rank') return showRecords('lb');
       if (k === 'me') return editLook();

@@ -1073,3 +1073,13 @@ body.land:not(.playing) .actions{color:#3d2a17}
 body.land:not(.playing) .actions .solo-title b{color:#b03a5b}
 body.land:not(.playing) .actions .solo-title small,body.land:not(.playing) .actions .stake-label{color:#6b5236}
 body.land:not(.playing) .actions .mode-seg small{white-space:normal}
+/* v37 商店 */
+.shop-coins{display:flex;align-items:center;gap:4px;justify-content:flex-end;color:#5c3c00}
+.shop-sec{font-weight:900;margin:6px 0;color:#8a5a12}
+.shop-card{display:flex;gap:10px;align-items:center;background:#fffaf0;border:2px solid #eadfc6;border-radius:16px;padding:8px;margin-bottom:10px}
+.shop-card.on{border-color:#43a047;background:#f1f8e9}
+.shop-card img{width:42%;max-width:220px;aspect-ratio:1800/778;object-fit:cover;border-radius:10px;flex:none}
+.shop-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.shop-info small{color:#6b5236;line-height:1.4}
+.shop-info .shop-exp{color:#2e7d32;font-weight:700}
+.shop-info button{min-height:46px;display:flex;align-items:center;justify-content:center;gap:4px}
