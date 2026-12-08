@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="休閒電競">
 <meta name="application-name" content="休閒電競">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<script src="config.js?v=33"></script>
+<script src="config.js?v=34"></script>
 <style>:root{
   --felt:#1f5b45; --felt-dark:#164434; --felt-line:#2b7359;
   --gold:#d9a93f; --gold-dark:#a87b1f; --gold-soft:#f6e3b0;
@@ -934,6 +934,86 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
 .m3-tools button{white-space:nowrap}
 .m3-notes{text-align:left;margin-top:6px}
 .m3-notes .mission-note{margin:4px 0;font-size:calc(var(--fs,18px)*.95)}
+
+/* ===== v34 橫版牌桌（手機橫拿，高度 ≤ 560）Q 版風格 ===== */
+.opp-fig{display:none}
+body.land.playing{background:linear-gradient(#bfe6ff 0%,#dff3ff 45%,#9fd77f 46%,#7cc35d 100%)}
+body.land.playing #app{max-width:none;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:none}
+body.land.playing .topbar{padding:3px 10px;min-height:0;gap:6px;background:rgba(255,250,240,.85)}
+body.land.playing .brand > span{display:none}
+body.land.playing .logo-mark{height:30px}
+body.land.playing .topinfo{gap:6px}
+body.land.playing .topinfo .pill{font-size:.72em;padding:2px 10px}
+body.land.playing .icon-btn{min-height:34px;font-size:.75em;padding:0 12px}
+body.land.playing .ticker{display:none!important}
+body.land.playing .felt{display:grid;margin:4px 8px 0;padding:6px 8px;gap:4px;min-height:0;
+  grid-template-columns:clamp(96px,14vw,150px) minmax(0,1fr) clamp(96px,14vw,150px);grid-template-rows:auto minmax(0,1fr);
+  grid-template-areas:"left top right" "left mid right";
+  background:radial-gradient(ellipse at 50% 45%,#8fd3c7,#5fb8a8 70%,#4aa595);border:6px solid #f6d89a;border-radius:28px;box-shadow:inset 0 0 0 3px #e2b85c,0 6px 14px rgba(40,80,60,.25)}
+body.land.playing .opp{background:transparent;border:0;box-shadow:none;padding:0}
+body.land.playing .opp .backs{display:none}
+body.land.playing .opp.seat3,body.land.playing .opp.seat1{align-self:stretch;justify-content:flex-end;gap:2px;position:relative}
+body.land.playing .opp.seat3 .opp-fig,body.land.playing .opp.seat1 .opp-fig{display:block;width:auto;max-width:100%;height:auto;max-height:calc(100% - 3.4em);object-fit:contain;filter:drop-shadow(0 4px 4px rgba(0,0,0,.25));margin-top:auto}
+body.land.playing .opp.seat1 .opp-fig{transform:scaleX(-1)}
+body.land.playing .opp.seat3 .opp-head img.avatar,body.land.playing .opp.seat1 .opp-head img.avatar{display:none}
+body.land.playing .opp-head{background:rgba(255,250,240,.92);border-radius:12px;padding:2px 8px;box-shadow:0 2px 0 #e2b85c}
+body.land.playing .opp.turn .opp-head{background:#ffe17a;box-shadow:0 0 0 3px #ff9f1c}
+body.land.playing .opp-name{color:#4a3214;font-size:.8em}
+body.land.playing .opp-sub{color:#7a5a32;font-size:.6em}
+body.land.playing .opp.seat2{grid-area:top;justify-self:center;flex-direction:row;align-items:center;gap:6px}
+body.land.playing .opp.seat2 .opp-head img.avatar{width:2em;height:2em}
+body.land.playing .opp-melds .tile{--w:14px}
+body.land.playing .center{gap:2px}
+body.land.playing .rv{background:rgba(255,255,255,.22)}
+body.land.playing .rv-top{max-height:calc(var(--rw)*1.36*2 + 10px)}
+body.land.playing #my-river{background:rgba(255,255,255,.22);max-height:calc(var(--rw)*1.36*2 + 10px)}
+body.land.playing .last-discard{background:rgba(255,255,255,.35)}
+body.land.playing .last-discard .who{color:#18493f}
+body.land.playing .last-discard .tile.big{--w:38px}
+body.land.playing .me{margin:4px 8px 4px;padding:2px 8px 4px;border-width:5px;border-color:#f6d89a;background:linear-gradient(#fff8ea,#f3e3c3);border-radius:22px;position:relative}
+body.land.playing .me .opp-name{color:#4a3214} body.land.playing .me .opp-sub{color:#7a5a32}
+body.land.playing .me-bar{display:flex;align-items:center;background:transparent;border:0;box-shadow:none;padding:2px 2px 0;gap:8px;min-height:0}
+body.land.playing .me-bar .toggles{margin-left:auto}
+body.land.playing .me-bar img.avatar{width:1.6em;height:1.6em}
+body.land.playing .me-bar .opp-name{font-size:.75em}
+body.land.playing .me-bar .opp-sub{font-size:.58em}
+body.land.playing .ai-toggle{min-height:30px;font-size:.6em}
+body.land.playing .hint{position:absolute;left:50%;top:-30px;transform:translateX(-50%);max-width:62%;margin:0;padding:2px 12px;font-size:.66em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:rgba(255,250,240,.95);color:#5c3c00;border:2px solid #e2b85c;border-radius:14px;z-index:6}
+body.land.playing .hint:empty{display:none}
+body.land.playing .hand{flex-wrap:nowrap;padding:10px 0 2px;gap:3px;min-height:0}
+body.land.playing .hand .tile.new{margin-left:calc(var(--tw)*.25)}
+body.land.playing .hand .tile.sel{transform:translateY(-12px)}
+body.land.playing .actions{position:absolute;top:3px;left:50%;transform:translateX(-50%);margin:0;z-index:7;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:8px}
+body.land.playing .actions:empty{display:none}
+body.land.playing .actions button{min-height:38px;padding:0 18px;font-size:.85em;white-space:nowrap}
+/* 吃碰槓胡：Q 版大圓鈕排一列（參考主流 App） */
+body.land #ov-claim{align-items:flex-start;padding-top:4px;background:rgba(0,0,0,.18)}
+body.land #claim-sheet{max-width:min(92vw,820px);padding:10px 14px;border-radius:22px}
+body.land #claim-sheet h2,body.land #claim-sheet .claim-title{font-size:1em;margin:0 0 6px}
+body.land .claim-btns{display:flex;flex-wrap:nowrap;justify-content:center;gap:14px}
+body.land .claim-btns button{width:72px;height:72px;min-height:0;border-radius:50%;font-size:1.3em;padding:0;flex:none;font-weight:900}
+body.land .claim-btns button.chow-opt,body.land .claim-btns button.btn-pass{width:auto;border-radius:40px;padding:0 16px;font-size:1em}
+body.land .claim-btns button.chow-opt .tile{--w:22px}
+body.land #claim-sheet{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;column-gap:14px;row-gap:6px}
+body.land #claim-sheet h2{margin:0;font-size:1em;white-space:nowrap}
+body.land #claim-sheet .claim-tile{display:flex;align-items:center;gap:8px;margin:0;white-space:nowrap}
+body.land #claim-sheet .claim-tile .tile.big{--w:40px}
+body.land #claim-sheet .claim-btns{flex:1 0 100%;flex-wrap:nowrap;gap:10px}
+body.land .claim-btns button.chow-opt,body.land .claim-btns button.btn-pass{height:72px}
+body.land #claim-sheet .ai-note,body.land #claim-sheet .claim-time{flex:1 0 100%;margin:0!important;font-size:.72em;text-align:center}
+body.land .claim-btns button.btn-win{font-size:.9em;white-space:nowrap}
+/* 開局舞台、結算：橫拿時縮高 */
+body.land .stage-card{width:min(900px,96vw);padding:8px 10px;max-height:94dvh;overflow:auto}
+body.land .stage-p img{max-height:52dvh;width:auto;max-width:100%}
+body.land .stage-p{padding-top:2.4em}
+body.land .overlay.middle .sheet{max-height:94dvh;overflow:auto}
+/* 直拿轉橫的小提示（只在直拿、牌局中顯示） */
+.rot-tip{display:none}
+body.compact.playing:not(.land) .rot-tip{display:block;position:fixed;left:50%;top:46%;transform:translateX(-50%);z-index:35;background:rgba(0,0,0,.72);color:#fff;border-radius:16px;padding:4px 12px;font-size:13px;pointer-events:auto}
+body.land .win-av img.avatar.lg{width:72px;height:72px}
+body.land #result-sheet h2{margin:4px 0}
+body.land .overlay.middle{align-items:center;padding:6px}
+body.land.playing .rv,body.land.playing #my-river{align-content:flex-end}
 </style>
 </head>
 <body>
@@ -980,6 +1060,7 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
 <div class="overlay middle" id="ov-settings"><div class="sheet" id="settings-sheet"></div></div>
 <div class="overlay middle" id="ov-tut"><div class="sheet" id="tut-sheet"></div></div>
 <div class="toast" id="toast"></div>
+<div class="rot-tip" id="rot-tip" hidden>📱 把手機轉橫，牌會更大　✕</div>
 <div class="celebrate" id="celebrate" aria-live="polite"></div>
 <div class="stage" id="stage"></div>
 <div class="redpack" id="redpack"></div>
@@ -4131,6 +4212,8 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
     // 對手（上家、對家、下家）
     const compact = isCompact();
     document.body.classList.toggle('compact', compact);
+    document.body.classList.toggle('land', isLand());
+    const rt = $('rot-tip'); if (rt) { rt.hidden = !!store.get('rotTip') || !(compact && !isLand() && game.wall.length); if (!rt.onclick) rt.onclick = () => { store.set('rotTip', 1); rt.hidden = true; }; }
     document.body.classList.toggle('playing', !!game.wall.length);
     document.body.classList.toggle('gmode', settings.mode === 'general');
     const opps = $('opps'); opps.innerHTML = '';
@@ -4138,7 +4221,7 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
       const p = P[s];
       const card = document.createElement('div');
       card.className = 'opp seat' + s + (ui.turnSeat === s && game.wall.length ? ' turn' : '') + (ui.speakingSeat === s ? ' speaking' : '');
-      card.innerHTML = (bubbles[s] ? `<div class="bubble" title="點一下略過">${bubbles[s]}<span class="bskip">⏭略過</span></div>` : '') + `<div class="opp-head">${avImg(s)}
+      card.innerHTML = `<img class="opp-fig" src="assets/fig${AVATARS[s]}.webp" alt="" aria-hidden="true">` + (bubbles[s] ? `<div class="bubble" title="點一下略過">${bubbles[s]}<span class="bskip">⏭略過</span></div>` : '') + `<div class="opp-head">${avImg(s)}
         <div style="min-width:0"><div class="opp-name">${seatBadges(s)}${p.name}</div>
         <div class="opp-sub">${compact ? `${REL[s]}・${p.hand.length}張<br><i class="coin"></i>${p.coins}${p.flowers.length ? '・花' + p.flowers.length : ''}` : `${REL[s]}｜手牌 ${p.hand.length} 張｜<i class="coin"></i>${p.coins}${p.flowers.length ? '｜花' + p.flowers.length : ''}`}</div></div></div>`;
       if (compact) {   // 牌背：看得到每家手牌張數變化，輪到誰摸牌就亮起最後一張
@@ -4223,8 +4306,10 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
   }
 
   // 手機直式（寬 ≤ 640 且直立）用總覽牌桌版面
-  function isCompact() { return window.innerWidth <= 640 && window.innerHeight > window.innerWidth; }
-  window.addEventListener('resize', () => { if (isCompact() !== document.body.classList.contains('compact')) render(); });
+  // v34：手機橫拿（高度 ≤ 560）用橫版牌桌；直拿維持直版
+  function isLand() { return window.innerWidth > window.innerHeight && window.innerHeight <= 560; }
+  function isCompact() { return (window.innerWidth <= 640 && window.innerHeight > window.innerWidth) || isLand(); }
+  window.addEventListener('resize', () => { if (isCompact() !== document.body.classList.contains('compact') || isLand() !== document.body.classList.contains('land')) render(); else if (game.wall.length) render(); });
 
   function sizeTiles(n) {
     const hand = $('hand');
@@ -4237,6 +4322,12 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
     while (rows < 4 && Math.ceil(n / rows) * (minW + gap) + minW * .3 > W) rows++;
     const per = Math.ceil(n / rows);
     let tw = Math.max(36, Math.min(maxW, Math.floor((W - minW * .3) / per) - gap));
+    if (isLand() && game.wall.length) {   // 橫版：手牌排成一列，牌高最多約螢幕 2 成
+      rows = 1; tw = Math.max(28, Math.min(64, Math.floor((W - 12) / (n + .4)) - 3, Math.floor(window.innerHeight * .2 / 1.36)));
+      document.documentElement.style.setProperty('--tw', tw + 'px');
+      document.documentElement.style.setProperty('--rw', Math.max(16, Math.min(24, Math.floor(window.innerHeight / 20))) + 'px');
+      return;
+    }
     if (cp) tw = Math.max(30, Math.min(tw, settings.mode === 'general' ? 40 : 99, Math.floor((window.innerHeight * .33 / rows - 8) / 1.36)));   // 手機：手牌最多佔螢幕約 3 成高
     document.documentElement.style.setProperty('--tw', tw + 'px');
     const rw = isCompact() && game.wall.length ? Math.max(15, Math.min(20, Math.floor((window.innerWidth - 160) / 13))) : window.innerWidth < 640 ? 26 : window.innerWidth < 900 ? 30 : 34;
@@ -6213,7 +6304,7 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
   setMsg('');
   bootAccount();
 
-  window.__yinjia = { game, ui, settings, showPlaza, showMjHome, openMahjong, weeklyTasks, curWeekly, MP: () => MPON, showRecords, installApp, Acc, openDaily, declareTing, MISSIONS, ARENA, AU, npcTalk, celebrate, showStage, maybeRedpack, openAcademy, getProfile: () => profile };
+  window.__yinjia = { showClaim, game, ui, settings, showPlaza, showMjHome, openMahjong, weeklyTasks, curWeekly, MP: () => MPON, showRecords, installApp, Acc, openDaily, declareTing, MISSIONS, ARENA, AU, npcTalk, celebrate, showStage, maybeRedpack, openAcademy, getProfile: () => profile };
   window.__yinjiaSetRounds = n => { if (profile) { profile.daily = { date: Acc.today(), rounds: n }; render(); } };   // 方便測試
 })();
 </script>

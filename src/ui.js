@@ -337,6 +337,8 @@
     // 對手（上家、對家、下家）
     const compact = isCompact();
     document.body.classList.toggle('compact', compact);
+    document.body.classList.toggle('land', isLand());
+    const rt = $('rot-tip'); if (rt) { rt.hidden = !!store.get('rotTip') || !(compact && !isLand() && game.wall.length); if (!rt.onclick) rt.onclick = () => { store.set('rotTip', 1); rt.hidden = true; }; }
     document.body.classList.toggle('playing', !!game.wall.length);
     document.body.classList.toggle('gmode', settings.mode === 'general');
     const opps = $('opps'); opps.innerHTML = '';
@@ -344,7 +346,7 @@
       const p = P[s];
       const card = document.createElement('div');
       card.className = 'opp seat' + s + (ui.turnSeat === s && game.wall.length ? ' turn' : '') + (ui.speakingSeat === s ? ' speaking' : '');
-      card.innerHTML = (bubbles[s] ? `<div class="bubble" title="點一下略過">${bubbles[s]}<span class="bskip">⏭略過</span></div>` : '') + `<div class="opp-head">${avImg(s)}
+      card.innerHTML = `<img class="opp-fig" src="assets/fig${AVATARS[s]}.webp" alt="" aria-hidden="true">` + (bubbles[s] ? `<div class="bubble" title="點一下略過">${bubbles[s]}<span class="bskip">⏭略過</span></div>` : '') + `<div class="opp-head">${avImg(s)}
         <div style="min-width:0"><div class="opp-name">${seatBadges(s)}${p.name}</div>
         <div class="opp-sub">${compact ? `${REL[s]}・${p.hand.length}張<br><i class="coin"></i>${p.coins}${p.flowers.length ? '・花' + p.flowers.length : ''}` : `${REL[s]}｜手牌 ${p.hand.length} 張｜<i class="coin"></i>${p.coins}${p.flowers.length ? '｜花' + p.flowers.length : ''}`}</div></div></div>`;
       if (compact) {   // 牌背：看得到每家手牌張數變化，輪到誰摸牌就亮起最後一張
@@ -429,8 +431,10 @@
   }
 
   // 手機直式（寬 ≤ 640 且直立）用總覽牌桌版面
-  function isCompact() { return window.innerWidth <= 640 && window.innerHeight > window.innerWidth; }
-  window.addEventListener('resize', () => { if (isCompact() !== document.body.classList.contains('compact')) render(); });
+  // v34：手機橫拿（高度 ≤ 560）用橫版牌桌；直拿維持直版
+  function isLand() { return window.innerWidth > window.innerHeight && window.innerHeight <= 560; }
+  function isCompact() { return (window.innerWidth <= 640 && window.innerHeight > window.innerWidth) || isLand(); }
+  window.addEventListener('resize', () => { if (isCompact() !== document.body.classList.contains('compact') || isLand() !== document.body.classList.contains('land')) render(); else if (game.wall.length) render(); });
 
   function sizeTiles(n) {
     const hand = $('hand');
@@ -443,6 +447,12 @@
     while (rows < 4 && Math.ceil(n / rows) * (minW + gap) + minW * .3 > W) rows++;
     const per = Math.ceil(n / rows);
     let tw = Math.max(36, Math.min(maxW, Math.floor((W - minW * .3) / per) - gap));
+    if (isLand() && game.wall.length) {   // 橫版：手牌排成一列，牌高最多約螢幕 2 成
+      rows = 1; tw = Math.max(28, Math.min(64, Math.floor((W - 12) / (n + .4)) - 3, Math.floor(window.innerHeight * .2 / 1.36)));
+      document.documentElement.style.setProperty('--tw', tw + 'px');
+      document.documentElement.style.setProperty('--rw', Math.max(16, Math.min(24, Math.floor(window.innerHeight / 20))) + 'px');
+      return;
+    }
     if (cp) tw = Math.max(30, Math.min(tw, settings.mode === 'general' ? 40 : 99, Math.floor((window.innerHeight * .33 / rows - 8) / 1.36)));   // 手機：手牌最多佔螢幕約 3 成高
     document.documentElement.style.setProperty('--tw', tw + 'px');
     const rw = isCompact() && game.wall.length ? Math.max(15, Math.min(20, Math.floor((window.innerWidth - 160) / 13))) : window.innerWidth < 640 ? 26 : window.innerWidth < 900 ? 30 : 34;
@@ -2419,6 +2429,6 @@
   setMsg('');
   bootAccount();
 
-  window.__yinjia = { game, ui, settings, showPlaza, showMjHome, openMahjong, weeklyTasks, curWeekly, MP: () => MPON, showRecords, installApp, Acc, openDaily, declareTing, MISSIONS, ARENA, AU, npcTalk, celebrate, showStage, maybeRedpack, openAcademy, getProfile: () => profile };
+  window.__yinjia = { showClaim, game, ui, settings, showPlaza, showMjHome, openMahjong, weeklyTasks, curWeekly, MP: () => MPON, showRecords, installApp, Acc, openDaily, declareTing, MISSIONS, ARENA, AU, npcTalk, celebrate, showStage, maybeRedpack, openAcademy, getProfile: () => profile };
   window.__yinjiaSetRounds = n => { if (profile) { profile.daily = { date: Acc.today(), rounds: n }; render(); } };   // 方便測試
 })();
