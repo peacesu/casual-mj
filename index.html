@@ -1101,6 +1101,15 @@ body.land:not(.playing) .actions .mode-seg small{white-space:normal}
 .shop-info small{color:#6b5236;line-height:1.4}
 .shop-info .shop-exp{color:#2e7d32;font-weight:700}
 .shop-info button{min-height:46px;display:flex;align-items:center;justify-content:center;gap:4px}
+/* v39 橫向時：所有彈出視窗都不超出畫面，可上下捲 */
+body.land .overlay .sheet{max-height:calc(94 * var(--vhx,1dvh));overflow-y:auto;-webkit-overflow-scrolling:touch}
+body.land .overlay{align-items:center}
+body.land .rp-card{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"env h" "env p" "env b";column-gap:18px;align-items:center;width:min(620px,96%);max-height:calc(92 * var(--vhx,1dvh));padding:14px 18px;text-align:left}
+body.land .rp-env{grid-area:env;width:110px;height:144px}
+body.land .rp-card h2{grid-area:h;margin:0}
+body.land .rp-card p{grid-area:p;margin:4px 0}
+body.land .rp-card button{grid-area:b}
+body.land .cel-card,body.land .celebrate .card{max-height:calc(90 * var(--vhx,1dvh))}
 </style>
 </head>
 <body>
@@ -4128,9 +4137,11 @@ body.land:not(.playing) .actions .mode-seg small{white-space:normal}
       if (ui.declared) {   // 宣告聽牌後：自動摸打，能胡就胡
         render();
         setTimeout(() => {
-          if (ui.mode !== 'myTurn') return;
-          if (opts.canWin) { say('自摸！', true); finishTurn({ type: 'win' }); }
-          else { const hk = game.players[0].hand; finishTurn({ type: 'discard', k: opts.drawn != null && hk.includes(opts.drawn) ? opts.drawn : game.suggestDiscard() }); }
+          if (!ui.resolveTurn) return;
+          try {
+            if (opts.canWin) { say('自摸！', true); finishTurn({ type: 'win' }); }
+            else { const hk = game.players[0].hand; finishTurn({ type: 'discard', k: opts.drawn != null && hk.includes(opts.drawn) ? opts.drawn : game.suggestDiscard() }); }
+          } catch (e) { reportErr(e, 'declaredTurn'); finishTurn({ type: 'discard', k: game.players[0].hand[game.players[0].hand.length - 1] }); }
         }, pace('discard'));
         return new Promise(res => { ui.resolveTurn = res; });
       }
@@ -4226,7 +4237,7 @@ body.land:not(.playing) .actions .mode-seg small{white-space:normal}
       case 'roundEnd':
         ui.mode = 'idle';
         if (d.type === 'win') celebrate(d);
-        setTimeout(() => maybeRedpack(d).then(() => showResult(d)), d.type === 'win' ? M().celebrateMs + 100 : 700);
+        setTimeout(() => maybeRedpack(d).catch(e => reportErr(e, 'redpack')).then(() => { try { showResult(d); } catch (e) { reportErr(e, 'showResult'); showResultFallback(d); } }), d.type === 'win' ? M().celebrateMs + 100 : 700);
         break;
     }
     render();
@@ -6170,6 +6181,28 @@ body.land:not(.playing) .actions .mode-seg small{white-space:normal}
   ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (trk.blocked || (settings.bgm && musicScene === 'login' && !trk.els.length && isXmas())) syncMusic(); }, { passive: true }));
   document.addEventListener('visibilitychange', () => { if (document.hidden) trk.els.forEach(a => a.pause()); else trk.els.forEach(a => { const p = a.play(); p && p.catch && p.catch(() => {}); }); });
 
+  // ================= v39 錯誤自動回報與結算保險 =================
+  const errLog = []; let errSent = 0;
+  function reportErr(e, where) {
+    const msg = (e && (e.message || e.reason && e.reason.message)) || String(e), stack = ((e && e.stack) || (e && e.reason && e.reason.stack) || '').split('\n').slice(0, 6).join(' | ');
+    const st = `${where || ''}｜mode=${ui.mode}｜wall=${game.wall ? game.wall.length : '-'}｜declared=${ui.declared}｜land=${document.body.classList.contains('land')}｜force=${document.documentElement.classList.contains('force-land')}｜${innerWidth}x${innerHeight}｜${navigator.userAgent.slice(0, 120)}`;
+    errLog.unshift({ t: Date.now(), msg, stack, st }); errLog.length = Math.min(errLog.length, 10);
+    console.error('[銀家錯誤]', where, e);
+    if (profile && errSent < 3 && Acc.submitReport) { errSent++; Acc.submitReport({ cat: '系統自動回報', text: `${msg}`.slice(0, 300), nickname: profile.nickname, playerId: profile.playerId, ctx: (st + '｜' + stack).slice(0, 1500) }).catch(() => {}); }
+  }
+  window.addEventListener('error', ev => reportErr(ev.error || ev.message, 'window'));
+  window.addEventListener('unhandledrejection', ev => reportErr(ev.reason, 'promise'));
+  function showResultFallback(r) {
+    const sh = $('result-sheet'); sh.classList.remove('pz-panel');
+    const won = r && r.type === 'win', me = won && r.seat === 0;
+    sh.innerHTML = `<h2>${me ? '🎉 你胡牌了！' : won ? `${game.players[r.seat].name}胡牌` : '😌 流局'}</h2>
+      <p style="text-align:center">這局結束了（結算畫面出了點小狀況，已自動回報給客服）。</p>
+      <div class="row-btns end-btns"><button class="btn-pass" id="fb-leave">離開牌桌</button><button class="btn-primary" id="fb-next">再來一局 ▶</button></div>`;
+    $('ov-result').classList.add('show');
+    sh.querySelector('#fb-next').onclick = () => { $('ov-result').classList.remove('show'); running = false; startRound(); };
+    sh.querySelector('#fb-leave').onclick = () => { $('ov-result').classList.remove('show'); ui.match = null; running = false; showExit(); };
+  }
+
   // ================= v18：平台首頁（銀家樂活小鎮）＋麻將首頁＋本週任務 =================
   const SITE_DAILY = 'https://peacesu.github.io/ltc-daily/', SITE_MAP = 'https://peacesu.github.io/ltc-map/';
   const mkScreen = (id, cls) => { let s = $(id); if (!s) { s = document.createElement('section'); s.id = id; s.className = cls; document.body.appendChild(s); } return s; };
@@ -6620,7 +6653,7 @@ body.land:not(.playing) .actions .mode-seg small{white-space:normal}
   setMsg('');
   bootAccount();
 
-  window.__yinjia = { _els: () => trk.els, music: () => ({ scene: musicScene, key: trk.key, n: trk.els.length, blocked: trk.blocked, src: trk.els.map(a => a.src.split('/').pop() + '@' + a.currentTime.toFixed(1) + ' v' + a.volume.toFixed(2)) }), addXP: (n, g) => addXP(n, g), showClaim, game, ui, settings, showPlaza, showMjHome, openMahjong, weeklyTasks, curWeekly, MP: () => MPON, showRecords, installApp, Acc, openDaily, declareTing, MISSIONS, ARENA, AU, npcTalk, celebrate, showStage, maybeRedpack, openAcademy, getProfile: () => profile };
+  window.__yinjia = { maybeRedpack, celebrate, _els: () => trk.els, music: () => ({ scene: musicScene, key: trk.key, n: trk.els.length, blocked: trk.blocked, src: trk.els.map(a => a.src.split('/').pop() + '@' + a.currentTime.toFixed(1) + ' v' + a.volume.toFixed(2)) }), addXP: (n, g) => addXP(n, g), showClaim, game, ui, settings, showPlaza, showMjHome, openMahjong, weeklyTasks, curWeekly, MP: () => MPON, showRecords, installApp, Acc, openDaily, declareTing, MISSIONS, ARENA, AU, npcTalk, celebrate, showStage, maybeRedpack, openAcademy, getProfile: () => profile };
   window.__yinjiaSetRounds = n => { if (profile) { profile.daily = { date: Acc.today(), rounds: n }; render(); } };   // 方便測試
 })();
 </script>
