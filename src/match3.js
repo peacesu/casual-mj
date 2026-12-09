@@ -1,5 +1,5 @@
 /* =====================================================================
- * 消消花市 — 銀家樂活小鎮的三消遊戲
+ * 消消樂坊 — 銀家樂活小鎮的三消遊戲
  * 遊戲核心改寫自 OpenFarm Puzzle Game 的 WorldScene（MIT License,
  * Copyright (C) 2022 - Present OPENFORGE, LLC.），授權全文見 assets/vendor/OPENFARM-LICENSE.txt
  * 引擎：Phaser 3.55.2（MIT, Photon Storm Ltd.），只在進入花市時才載入。
@@ -225,7 +225,7 @@
   function ensureRoot() {
     if (root) return root;
     root = document.createElement('div'); root.id = 'scr-m3'; root.className = 'm3-scr';
-    root.innerHTML = `<div class="m3-top"><img class="home-logo" src="assets/icon-192.png" alt="回樂活小鎮" role="button" tabindex="0" id="m3-logo"><button class="m3-back" id="m3-back">← 樂活小鎮</button><div class="m3-title">🌸 消消花市</div><div class="m3-coins" id="m3-coins"></div><button class="m3-set" id="m3-set" aria-label="花市設定">⚙</button></div>
+    root.innerHTML = `<div class="m3-top"><img class="home-logo" src="assets/icon-192.png" alt="回樂活小鎮" role="button" tabindex="0" id="m3-logo"><button class="m3-back" id="m3-back">← 樂活小鎮</button><div class="m3-title">✨ 消消樂坊</div><div class="m3-coins" id="m3-coins"></div><button class="m3-set" id="m3-set" aria-label="樂坊設定">⚙</button></div>
       <div class="m3-hud"><div class="m3-lv" id="m3-lv"></div><div class="m3-moves"><small>剩下步數</small><b id="m3-moves"></b></div><div class="m3-goals" id="m3-goals"></div></div>
       <div class="m3-board-wrap"><div class="m3-board" id="m3-board"></div></div>
       <div class="m3-tools"><button class="btn-pass" id="m3-hint">💡 提示</button><button class="btn-pass" id="m3-shuf">🌱 換一盤</button></div>
@@ -312,10 +312,10 @@
     coins = Math.max(0, Math.min(coins, DAY_CAP - d.earned)); d.earned += coins;
     if (coins > 0) ctx.grant(coins); else ctx.save();
     const notes = ctx.onWin ? ctx.onWin({ lv, stars, first }) || '' : '';
-    ctx.speak('dong', stars === 3 ? '三顆星！你是花市高手！' : '過關囉！');
+    ctx.speak('dong', stars === 3 ? '三顆星！你是消消樂高手！' : '過關囉！');
     hud();
     intro(`<h2>過關！</h2><div class="m3-stars">${'★'.repeat(stars)}<span>${'★'.repeat(3 - stars)}</span></div>
-      <p class="m3-big">${coins > 0 ? `獲得 <b>${coins}</b> 銀幣${first ? '（首次過關 +30）' : ''}` : `今天花市的銀幣已經領滿 ${DAY_CAP} 了，明天再來`}</p>${notes ? `<div class="m3-notes">${notes}</div>` : ''}`,
+      <p class="m3-big">${coins > 0 ? `獲得 <b>${coins}</b> 銀幣${first ? '（首次過關 +30）' : ''}` : `今天樂坊的銀幣已經領滿 ${DAY_CAP} 了，明天再來`}</p>${notes ? `<div class="m3-notes">${notes}</div>` : ''}`,
       [['town', '回樂活小鎮'], ['next', `第 ${lv + 1} 關 ▶`]]).then(k => k === 'next' ? startLevel(lv + 1) : close());
   }
   function intro(html, btns) {
@@ -329,8 +329,8 @@
   async function open(c) {
     ctx = c; ensureRoot(); root.classList.add('show');
     const d = m3data();
-    root.querySelector('#m3-board').innerHTML = '<p class="m3-loading">花市開門中…</p>';
-    try { await loadPhaser(); } catch (e) { root.querySelector('#m3-board').innerHTML = '<p class="m3-loading">花市暫時打不開，請檢查網路後再試一次</p>'; return; }
+    root.querySelector('#m3-board').innerHTML = '<p class="m3-loading">樂坊開門中…</p>';
+    try { await loadPhaser(); } catch (e) { root.querySelector('#m3-board').innerHTML = '<p class="m3-loading">樂坊暫時打不開，請檢查網路後再試一次</p>'; return; }
     startLevel(d.lv);
   }
   function close() {

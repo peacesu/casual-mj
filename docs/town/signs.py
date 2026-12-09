@@ -12,14 +12,12 @@ def inpaint(box, dark):
 # 麻將茶樓 → 麻將茶館：文字區
 im = inpaint((362,448,668,548), dark=False)
 # 消消樂坊 → 消消花市
-im = inpaint((2112,448,2420,535), dark=True)
 cv2.imwrite('clean.png', im)
 pil = Image.open('clean.png').convert('RGBA')
 L = Image.new('RGBA', pil.size, (0,0,0,0)); d = ImageDraw.Draw(L)
 f1 = ImageFont.truetype(F, 70, index=3)
 d.text((514,494), '麻將茶館', font=f1, fill=(248,240,210,255), anchor='mm', stroke_width=3, stroke_fill=(20,60,25,255))
 f2 = ImageFont.truetype(F, 68, index=3)
-d.text((2266,490), '消消花市', font=f2, fill=(55,28,12,255), anchor='mm')
 sh = L.copy().filter(ImageFilter.GaussianBlur(2))
 pil.alpha_composite(L)
 pil.convert('RGB').save('town_base.png')

@@ -218,7 +218,7 @@
   const Acc = window.YJAccount;
   let profile = null;
   game.players[0].coins = 0;
-  const KIND_TXT = { quiz: '每日一題', mission: '牌型任務', arena: '節慶擂台過關', match: '一圈賽名次獎勵', badge: '勳章獎勵', redpack: '福氣紅包', academy: '學堂獎勵', newbie: '新手禮', m3: '消消花市', go: '五子棋', lvup: '升級禮', shop: '商店', daily: '每日基本銀幣', aid: '加碼補助', win: '胡牌', self: '自摸', deal: '放槍', paid: '被自摸', other: '別家胡', draw: '流局' };
+  const KIND_TXT = { quiz: '每日一題', mission: '牌型任務', arena: '節慶擂台過關', match: '一圈賽名次獎勵', badge: '勳章獎勵', redpack: '福氣紅包', academy: '學堂獎勵', newbie: '新手禮', m3: '消消樂坊', go: '五子棋', lvup: '升級禮', shop: '商店', daily: '每日基本銀幣', aid: '加碼補助', win: '胡牌', self: '自摸', deal: '放槍', paid: '被自摸', other: '別家胡', draw: '流局' };
 
   // ---------- 事件 ----------
   function onEvent(type, d) {
@@ -841,7 +841,7 @@
       <div class="acct-2btn"><button class="btn-pass" id="btn-records">📒 我的紀錄</button><button class="btn-pass" id="btn-report">🙋 客服回報</button></div>
       <button class="acct-switch" id="btn-logout"${running ? ' disabled' : ''}>切換帳號</button>
       <div class="row-btns sh-foot"><button class="btn-primary" id="btn-close-set">回到小鎮</button></div>`
-    : M3S ? `<div class="pz-phead"><h2>🌸 花市設定</h2>${xBtn()}</div>
+    : M3S ? `<div class="pz-phead"><h2>✨ 樂坊設定</h2>${xBtn()}</div>
       <div class="set-row"><span>字的大小</span>${seg('font', [['normal', '標準'], ['big', '大'], ['xbig', '特大']])}</div>
       <div class="set-row"><span>背景音樂</span>${seg('bgm', [[true, '開'], [false, '關']])}</div>
       <div class="set-row"><span>語音與音效</span>${seg('voice', [[true, '開'], [false, '關']])}</div>
@@ -1991,11 +1991,11 @@
   // 新手七日任務：c(n, p, b) 判斷是否達成；b＝開始時的基準數字
   const NB_DAYS = [
     [['完成第一課：教學麻將', n => !!n.l1], ['完成第二課：麻將學堂', n => !!n.l2], ['完成第三課：認識小鎮', n => !!n.l3]],
-    [['累計打 8 局', (n, p, b) => p.stats.rounds - b.rounds >= 8], ['答一次每日一題', (n, p) => p.quiz.total >= 1], ['消消花市過 1 關', (n, p) => m3Clears(p) >= 1]],
+    [['累計打 8 局', (n, p, b) => p.stats.rounds - b.rounds >= 8], ['答一次每日一題', (n, p) => p.quiz.total >= 1], ['消消樂坊過 1 關', (n, p) => m3Clears(p) >= 1]],
     [['累計胡牌 3 次', (n, p, b) => p.stats.wins - b.wins >= 3], ['換一次造型', n => !!n.look], ['累計打 12 局', (n, p, b) => p.stats.rounds - b.rounds >= 12]],
     [['到茶館大廳看看', n => !!n.hall], ['累計自摸 2 次', (n, p, b) => p.stats.selfDraws - b.self >= 2], ['麻將學堂過兩課', (n, p) => Object.keys(p.academy.passed || {}).length >= 2]],
     [['累計打 20 局', (n, p, b) => p.stats.rounds - b.rounds >= 20], ['每日一題累計答對 3 題', (n, p) => p.quiz.right >= 3], ['看一次排行榜', n => !!n.sawLb]],
-    [['累計胡牌 8 次', (n, p, b) => p.stats.wins - b.wins >= 8], ['累計登入 5 天', (n, p, b) => (p.loginDays || 0) - b.login >= 4], ['消消花市過 5 關', (n, p) => m3Clears(p) >= 5]],
+    [['累計胡牌 8 次', (n, p, b) => p.stats.wins - b.wins >= 8], ['累計登入 5 天', (n, p, b) => (p.loginDays || 0) - b.login >= 4], ['消消樂坊過 5 關', (n, p) => m3Clears(p) >= 5]],
     [['累計打 30 局', (n, p, b) => p.stats.rounds - b.rounds >= 30], ['麻將學堂三課全過', (n, p) => !!p.badges.student], ['累計登入 7 天', (n, p, b) => (p.loginDays || 0) - b.login >= 6]],
   ];
   const NB_REWARD = 100;
@@ -2040,12 +2040,12 @@
   }
 
 
-  // ================= v33 消消花市 =================
+  // ================= v33 消消樂坊 =================
   function openFlower() {
     if (!window.YJMatch || !profile) return;
     setScene('m3');
     $('scr-plaza').classList.remove('show');
-    AU.speakAs('ru', '歡迎來到消消花市！三朵一樣的花排一直線就會消掉喔。', settings.voice, true);
+    AU.speakAs('ru', '歡迎來到消消樂！三朵一樣的花排一直線就會消掉喔。', settings.voice, true);
     window.YJMatch.open({
       profile,
       toast,
@@ -2058,7 +2058,7 @@
         const gx = addXP(8 + (stars >= 3 ? 4 : 0), true);
         const html = weeklyProgress({}, { m3: true, lv, stars, first }) + `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>`;
         const n = profile.newbie;
-        if (n && nbActive && nbActive()) { const b = n.base || {}; const d = Math.min(6, nbDay()); if (NB_DAYS.slice(0, d + 1).some((ts, di) => ts.some(([t, fn], ti) => /花市/.test(t) && !n.claimed[`d${di}t${ti}`] && fn(n, profile, b)))) setTimeout(() => toast('🌱 新手任務完成了，到「本週任務」領 100 銀幣'), 2600); }
+        if (n && nbActive && nbActive()) { const b = n.base || {}; const d = Math.min(6, nbDay()); if (NB_DAYS.slice(0, d + 1).some((ts, di) => ts.some(([t, fn], ti) => /樂坊/.test(t) && !n.claimed[`d${di}t${ti}`] && fn(n, profile, b)))) setTimeout(() => toast('🌱 新手任務完成了，到「本週任務」領 100 銀幣'), 2600); }
         P0sync(); Acc.save(profile);
         return html;
       },
@@ -2329,7 +2329,7 @@
       <div class="pz-scroll" id="pz-scroll"><div class="pz-stage" id="pz-stage">
         <img class="pz-bg" src="${bgSrc()}" alt="銀家樂活小鎮">
         <button class="pz-hot hot-mj" data-go="mj" aria-label="進入麻將茶館"></button>
-        <button class="pz-hot hot-match" data-go="match" aria-label="消消花市"></button>
+        <button class="pz-hot hot-match" data-go="match" aria-label="消消樂坊"></button>
         <button class="pz-hot hot-xq" data-go="xq" aria-label="榕樹象棋（即將開放）"><span class="pz-tag gray">即將開放</span></button>
         <button class="pz-hot hot-go" data-go="go" aria-label="五子棋室"><span class="pz-tag new">🆕 新開張</span></button>
         <button class="pz-hot hot-daily" data-go="daily" aria-label="長照日報"></button>
@@ -2543,10 +2543,10 @@
     { id: 'qing1', lv: 3, text: '胡一次清一色', need: 1, hit: (r, c) => c.iWon && has(r, /清一色|字一色/) },
     { id: 'tai5', lv: 3, text: '胡一把 5 台以上', need: 1, hit: (r, c) => c.iWon && c.myTai >= 5 },
     { id: 'win12', lv: 3, text: '胡牌 12 次', need: 12, hit: (r, c) => c.iWon },
-    // 消消花市（c.m3 才會累計；麻將局不算）
-    { id: 'm3clr3', lv: 1, m3: true, text: '消消花市過 3 關', need: 3, hit: (r, c) => true },
-    { id: 'm3star2', lv: 2, m3: true, text: '消消花市拿 2 次三顆星', need: 2, hit: (r, c) => c.stars >= 3 },
-    { id: 'm3clr8', lv: 3, m3: true, text: '消消花市過 8 關', need: 8, hit: (r, c) => true },
+    // 消消樂坊（c.m3 才會累計；麻將局不算）
+    { id: 'm3clr3', lv: 1, m3: true, text: '消消樂坊過 3 關', need: 3, hit: (r, c) => true },
+    { id: 'm3star2', lv: 2, m3: true, text: '消消樂坊拿 2 次三顆星', need: 2, hit: (r, c) => c.stars >= 3 },
+    { id: 'm3clr8', lv: 3, m3: true, text: '消消樂坊過 8 關', need: 8, hit: (r, c) => true },
   ];
   function isoWeek(d = new Date()) {
     const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -2569,7 +2569,7 @@
     const e = Math.min(2, Math.max(1, Math.round(n / 2))), hard = n >= 4 ? 1 : 0, mid = Math.max(0, n - e - hard);
     const MJ = WEEKLY_POOL.filter(t => t.m3); WEEKLY_POOL.splice(0, WEEKLY_POOL.length, ...WEEKLY_POOL.filter(t => !t.m3));
     let list; try { list = pickN(1, e).concat(pickN(2, mid), pickN(3, hard)); } finally { WEEKLY_POOL.push(...MJ); }
-    // 每週固定一個消消花市任務
+    // 每週固定一個消消樂坊任務
     const m3s = MJ.filter(t => !OFF.includes(t.id)); if (m3s.length) list.push(m3s[Math.floor(rnd() * m3s.length)]);
     // 同類（例如胡牌 5 與 8）不重複
     return list.filter((t, i) => !list.slice(0, i).some(x => x.id.replace(/\d+/, '') === t.id.replace(/\d+/, '')));
@@ -2601,7 +2601,7 @@
       const nb = []; tryAward('weekly', nb);
       html += `<p class="mission-note done">🎉 本週任務全部完成！再送 <i class="coin"></i>${WK_ALL}${nb.length ? '，獲得「週任務達人」勳章' : ''}</p>`;
     }
-    if (doneNow.length) setTimeout(() => { say(`恭喜完成本週任務，${doneNow.map(t => t.text).join('、')}！`, true); toast('🏅 本週任務完成！'); }, 1800);
+    if (doneNow.length) setTimeout(() => { say(`恭喜完成本週任務，${doneNow.map(t => t.text.replace('消消樂坊', '消消樂')).join('、')}！`, true); toast('🏅 本週任務完成！'); }, 1800);
     return html;
   }
   function showWeekly() {
@@ -2609,7 +2609,7 @@
     const sh = $('result-sheet'); sh.classList.add('pz-panel');
     sh.innerHTML = `<div class="pz-phead"><h2>📅 任務</h2>${fontBtnHTML()}${xBtn()}</div>${newbieHTML()}<p class="wk-head">本週任務　<b>${tasks.filter(t => w.done[t.id]).length}/${tasks.length}</b>　<small>全完成 +${WK_ALL}＋勳章</small></p>
       ${tasks.map(t => { const n = Math.min(t.need, w.prog[t.id] || 0), done = !!w.done[t.id]; return `<div class="wk-row ${done ? 'done' : ''}"><span class="wk-lv lv${t.lv}">${['', '易', '中', '難'][t.lv]}</span><span class="wk-txt">${t.text}</span><span class="wk-bar"><i style="width:${Math.round(n / t.need * 100)}%"></i></span><span class="wk-n">${done ? '🏅 完成' : `${n}/${t.need}`}</span><span class="wk-pz">+${WK_PRIZE[t.lv]}</span></div>`; }).join('')}
-      <details class="fold sm"><summary>說明</summary><small>${w.wk.replace('-W', ' 年第 ')} 週・在麻將茶館打牌、在消消花市過關都會累計。全部完成再送 ${WK_ALL} 銀幣與「週任務達人」勳章。累計完成 ${w.total || 0} 個週任務。</small></details>
+      <details class="fold sm"><summary>說明</summary><small>${w.wk.replace('-W', ' 年第 ')} 週・在麻將茶館打牌、在消消樂坊過關都會累計。全部完成再送 ${WK_ALL} 銀幣與「週任務達人」勳章。累計完成 ${w.total || 0} 個週任務。</small></details>
       <div class="row-btns sh-foot"><button class="btn-pass" id="wk-close">好了</button><button class="btn-primary" id="wk-go">去打牌</button></div>`;
     bindNewbie(sh, showWeekly); bindFontBtn(sh);
     sh.querySelector('#wk-close').addEventListener('click', () => $('ov-result').classList.remove('show'));
