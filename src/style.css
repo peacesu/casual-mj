@@ -1099,3 +1099,32 @@ body.land .actions:not(:empty) .btn-primary:last-child:only-of-type{}
 .home-logo:active{transform:scale(.92)}
 .mh-top .home-logo,.hall-top .home-logo,.m3-top .home-logo{width:44px;height:44px;border-radius:12px;flex:none;box-shadow:0 2px 4px rgba(0,0,0,.15)}
 .m3-ov{top:64px}
+/* v42 花市 6×8 大方塊：HUD 壓成一排、盤面依螢幕高度放大 */
+.m3-board{aspect-ratio:auto;margin:0 auto;box-shadow:inset 0 0 0 3px #b98a52}
+.m3-board-wrap{max-width:none;display:flex;justify-content:center}
+.m3-hud{gap:6px;padding:2px 8px 6px;flex-wrap:nowrap}
+.m3-lv{font-size:calc(var(--fs,18px)*.95);padding:4px 8px;white-space:nowrap}
+.m3-moves{padding:0 10px}
+.m3-moves b{font-size:calc(var(--fs,18px)*1.5)}
+.m3-goals{flex-wrap:nowrap;gap:4px}
+.m3-goal{padding:2px 6px 2px 2px;font-size:calc(var(--fs,18px)*.95)}
+.m3-goal img{width:34px;height:34px}
+.m3-top{padding:6px 10px 4px}
+.m3-tools{padding:6px 10px 10px}
+.m3-tools button{min-height:50px}
+.m3-scr.show{justify-content:flex-start}
+.m3-board-wrap{flex:1;align-items:center;min-height:0}
+.m3-title{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.m3-coins{flex:none;font-size:calc(var(--fs,18px)*.95)}
+.m3-top .m3-back{font-size:calc(var(--fs,18px)*.85)}
+@media (max-width:470px){.m3-title{display:none}.m3-coins{margin-left:auto}}
+/* 花市橫拿：左邊資訊與按鈕、右邊盤面 */
+@media (orientation:landscape) and (max-height:560px){
+  .m3-scr.show{display:grid;grid-template-columns:minmax(220px,1fr) auto;grid-template-rows:auto auto 1fr;grid-template-areas:"top top" "hud board" "tools board";align-items:start;column-gap:12px;padding:0 10px 8px}
+  .m3-top{grid-area:top;max-width:none}
+  .m3-hud{grid-area:hud;flex-wrap:wrap;max-width:none;justify-content:flex-start}
+  .m3-goals{flex-basis:100%;justify-content:flex-start;margin-top:4px;flex-wrap:wrap}
+  .m3-tools{grid-area:tools;flex-direction:column;align-items:stretch;max-width:260px;padding:6px 0}
+  .m3-tools button{max-width:none}
+  .m3-board-wrap{grid-area:board;align-self:start;padding:0}
+}

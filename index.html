@@ -1117,6 +1117,35 @@ body.land .actions:not(:empty) .btn-primary:last-child:only-of-type{}
 .home-logo:active{transform:scale(.92)}
 .mh-top .home-logo,.hall-top .home-logo,.m3-top .home-logo{width:44px;height:44px;border-radius:12px;flex:none;box-shadow:0 2px 4px rgba(0,0,0,.15)}
 .m3-ov{top:64px}
+/* v42 花市 6×8 大方塊：HUD 壓成一排、盤面依螢幕高度放大 */
+.m3-board{aspect-ratio:auto;margin:0 auto;box-shadow:inset 0 0 0 3px #b98a52}
+.m3-board-wrap{max-width:none;display:flex;justify-content:center}
+.m3-hud{gap:6px;padding:2px 8px 6px;flex-wrap:nowrap}
+.m3-lv{font-size:calc(var(--fs,18px)*.95);padding:4px 8px;white-space:nowrap}
+.m3-moves{padding:0 10px}
+.m3-moves b{font-size:calc(var(--fs,18px)*1.5)}
+.m3-goals{flex-wrap:nowrap;gap:4px}
+.m3-goal{padding:2px 6px 2px 2px;font-size:calc(var(--fs,18px)*.95)}
+.m3-goal img{width:34px;height:34px}
+.m3-top{padding:6px 10px 4px}
+.m3-tools{padding:6px 10px 10px}
+.m3-tools button{min-height:50px}
+.m3-scr.show{justify-content:flex-start}
+.m3-board-wrap{flex:1;align-items:center;min-height:0}
+.m3-title{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.m3-coins{flex:none;font-size:calc(var(--fs,18px)*.95)}
+.m3-top .m3-back{font-size:calc(var(--fs,18px)*.85)}
+@media (max-width:470px){.m3-title{display:none}.m3-coins{margin-left:auto}}
+/* 花市橫拿：左邊資訊與按鈕、右邊盤面 */
+@media (orientation:landscape) and (max-height:560px){
+  .m3-scr.show{display:grid;grid-template-columns:minmax(220px,1fr) auto;grid-template-rows:auto auto 1fr;grid-template-areas:"top top" "hud board" "tools board";align-items:start;column-gap:12px;padding:0 10px 8px}
+  .m3-top{grid-area:top;max-width:none}
+  .m3-hud{grid-area:hud;flex-wrap:wrap;max-width:none;justify-content:flex-start}
+  .m3-goals{flex-basis:100%;justify-content:flex-start;margin-top:4px;flex-wrap:wrap}
+  .m3-tools{grid-area:tools;flex-direction:column;align-items:stretch;max-width:260px;padding:6px 0}
+  .m3-tools button{max-width:none}
+  .m3-board-wrap{grid-area:board;align-self:start;padding:0}
+}
 </style>
 </head>
 <body>
@@ -3663,7 +3692,7 @@ body.land .actions:not(:empty) .btn-primary:last-child:only-of-type{}
  * ===================================================================== */
 (function () {
   'use strict';
-  const N = 7;
+  let C = 6, R = 8;   // 直拿 6 欄 × 8 列，橫拿 8 欄 × 6 列（方塊更大、少誤點）
   const PHASER_SRC = 'assets/vendor/phaser-3.55.2.min.js';
   // 六種花：顏色不同、形狀也不同（色弱也分得出來）
   const FLOWERS = [
@@ -3685,7 +3714,7 @@ body.land .actions:not(:empty) .btn-primary:last-child:only-of-type{}
 
   // ---------- 花的圖（程式畫，不用圖檔） ----------
   function drawFlower(c, k, S) {
-    const x = S / 2, y = S / 2, r = S * 0.36;
+    const x = S / 2, y = S / 2, r = S * 0.42;
     const g = c.getContext('2d');
     g.clearRect(0, 0, S, S);
     // 底：圓角方塊
@@ -3744,17 +3773,17 @@ body.land .actions:not(:empty) .btn-primary:last-child:only-of-type{}
   }
 
   // ---------- 盤面（OpenFarm WorldScene 改寫） ----------
-  function makeScene(S, L, hooks) {
+  function makeScene(TS, L, hooks) {
     return class FlowerScene extends Phaser.Scene {
       constructor() { super({ key: 'flower' }); }
       create() {
-        this.tile = S / N; this.canMove = false; this.sel = null; this.hintT = null; this.combo = 0;
+        this.tile = TS; this.canMove = false; this.sel = null; this.hintT = null; this.combo = 0;
         for (let k = 0; k < FLOWERS.length; k++) { const c = this.textures.createCanvas('f' + k, 128, 128); drawFlower(c.getSourceImage(), k, 128); c.refresh(); }
         const gp = this.make.graphics({ add: false }); gp.fillStyle(0xffffff); gp.fillCircle(8, 8, 8); gp.generateTexture('spark', 16, 16);
         this.selBox = this.add.rectangle(0, 0, this.tile - 4, this.tile - 4).setStrokeStyle(Math.max(4, this.tile * 0.07), 0xff8f00).setVisible(false).setDepth(5);
         this.particles = this.add.particles('spark');
         this.emitter = this.particles.createEmitter({ speed: { min: 80, max: 220 }, lifespan: 600, alpha: { start: 1, end: 0 }, scale: { start: 0.9, end: 0 }, quantity: 10, on: false });
-        this.tileGrid = Array.from({ length: N }, () => Array(N).fill(null));
+        this.tileGrid = Array.from({ length: C }, () => Array(R).fill(null));
         this.input.on('pointerup', () => { this.dragFrom = null; });
         this.input.on('pointermove', p => this.onDrag(p));
         this.initTiles();
@@ -3762,15 +3791,15 @@ body.land .actions:not(:empty) .btn-primary:last-child:only-of-type{}
       pos(i) { return i * this.tile + this.tile / 2; }
       rnd() { return Math.floor(Math.random() * L.types); }
       initTiles() {   // 開局不要一開始就有三連
-        for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+        for (let i = 0; i < C; i++) for (let j = 0; j < R; j++) {
           let t; do { t = this.rnd(); } while ((i >= 2 && this.typeAt(i - 1, j) === t && this.typeAt(i - 2, j) === t) || (j >= 2 && this.typeAt(i, j - 1) === t && this.typeAt(i, j - 2) === t));
-          this.tileGrid[i][j] = this.addTile(i, j, t, -this.tile * (N - j + 1));
+          this.tileGrid[i][j] = this.addTile(i, j, t, -this.tile * (R - j + 1));
         }
         this.time.delayedCall(560, () => { if (!this.checkSwapPossible()) return this.reshuffle(); this.ready(); });
       }
       typeAt(i, j) { const t = this.tileGrid[i] && this.tileGrid[i][j]; return t ? t.tileType : -1; }
       addTile(x, y, type, fromY) {
-        const t = this.add.image(this.pos(x), fromY, 'f' + type).setDisplaySize(this.tile - 6, this.tile - 6).setInteractive();
+        const t = this.add.image(this.pos(x), fromY, 'f' + type).setDisplaySize(this.tile - 4, this.tile - 4).setInteractive();
         t.tileType = type; t.gx = x; t.gy = y;
         this.tweens.add({ targets: t, y: this.pos(y), duration: 420, ease: 'Bounce.easeOut' });
         t.on('pointerdown', () => this.tileDown(t));
@@ -3778,7 +3807,7 @@ body.land .actions:not(:empty) .btn-primary:last-child:only-of-type{}
       }
       ready() { this.canMove = true; this.armHint(); }
       armHint() { if (this.hintT) this.hintT.remove(); this.clearHint(); this.hintT = this.time.delayedCall(6000, () => this.showHint()); }
-      clearHint() { (this.hinted || []).forEach(t => { this.tweens.killTweensOf(t); t.setDisplaySize(this.tile - 6, this.tile - 6); t.angle = 0; }); this.hinted = null; }
+      clearHint() { (this.hinted || []).forEach(t => { this.tweens.killTweensOf(t); t.setDisplaySize(this.tile - 4, this.tile - 4); t.angle = 0; }); this.hinted = null; }
       showHint() {
         const m = this.findMove(); if (!m || !this.canMove) return;
         this.hinted = [this.tileGrid[m[0]][m[1]], this.tileGrid[m[2]][m[3]]];
@@ -3797,7 +3826,7 @@ body.land .actions:not(:empty) .btn-primary:last-child:only-of-type{}
         const a = this.dragFrom; if (!a || !p.isDown || !this.canMove) return;
         const dx = p.x - a.x, dy = p.y - a.y; if (Math.max(Math.abs(dx), Math.abs(dy)) < this.tile * 0.5) return;
         let x = a.gx, y = a.gy; if (Math.abs(dx) > Math.abs(dy)) x += Math.sign(dx); else y += Math.sign(dy);
-        this.dragFrom = null; if (x < 0 || y < 0 || x >= N || y >= N) return;
+        this.dragFrom = null; if (x < 0 || y < 0 || x >= C || y >= R) return;
         this.unselect(); this.trySwap(a, this.tileGrid[x][y]);
       }
       swapTiles(a, b) {
@@ -3817,8 +3846,8 @@ body.land .actions:not(:empty) .btn-primary:last-child:only-of-type{}
       getMatches(grid) {
         grid = grid || this.tileGrid.map(c => c.map(t => t ? t.tileType : -1));
         const out = [];
-        for (let j = 0; j < N; j++) for (let i = 0; i < N;) { let k = i; while (k + 1 < N && grid[k + 1][j] === grid[i][j] && grid[i][j] >= 0) k++; if (k - i >= 2) out.push(Array.from({ length: k - i + 1 }, (_, d) => [i + d, j])); i = k + 1; }
-        for (let i = 0; i < N; i++) for (let j = 0; j < N;) { let k = j; while (k + 1 < N && grid[i][k + 1] === grid[i][j] && grid[i][j] >= 0) k++; if (k - j >= 2) out.push(Array.from({ length: k - j + 1 }, (_, d) => [i, j + d])); j = k + 1; }
+        for (let j = 0; j < R; j++) for (let i = 0; i < C;) { let k = i; while (k + 1 < C && grid[k + 1][j] === grid[i][j] && grid[i][j] >= 0) k++; if (k - i >= 2) out.push(Array.from({ length: k - i + 1 }, (_, d) => [i + d, j])); i = k + 1; }
+        for (let i = 0; i < C; i++) for (let j = 0; j < R;) { let k = j; while (k + 1 < R && grid[i][k + 1] === grid[i][j] && grid[i][j] >= 0) k++; if (k - j >= 2) out.push(Array.from({ length: k - j + 1 }, (_, d) => [i, j + d])); j = k + 1; }
         return out;
       }
       checkMatch() {
@@ -3830,28 +3859,28 @@ body.land .actions:not(:empty) .btn-primary:last-child:only-of-type{}
         }
         this.combo++;
         const seen = new Set(), got = {};
-        groups.forEach(g => g.forEach(([i, j]) => { const k = i * N + j; if (seen.has(k)) return; seen.add(k); const t = this.tileGrid[i][j]; got[t.tileType] = (got[t.tileType] || 0) + 1; }));
+        groups.forEach(g => g.forEach(([i, j]) => { const k = i * R + j; if (seen.has(k)) return; seen.add(k); const t = this.tileGrid[i][j]; got[t.tileType] = (got[t.tileType] || 0) + 1; }));
         this.removeTileGroup([...seen]);
         hooks.onClear(got, this.combo, groups.some(g => g.length >= 4));
         this.time.delayedCall(260, () => { this.resetTile(); this.fillTile(); this.time.delayedCall(480, () => this.checkMatch()); });
       }
       removeTileGroup(keys) {
-        keys.forEach(k => { const i = Math.floor(k / N), j = k % N, t = this.tileGrid[i][j]; this.tileGrid[i][j] = null;
+        keys.forEach(k => { const i = Math.floor(k / R), j = k % R, t = this.tileGrid[i][j]; this.tileGrid[i][j] = null;
           this.emitter.setTint(Phaser.Display.Color.HexStringToColor(FLOWERS[t.tileType].color).color); this.emitter.explode(8, t.x, t.y);
           this.tweens.add({ targets: t, scale: 0, alpha: 0, duration: 220, onComplete: () => t.destroy() }); });
         hooks.sound && hooks.sound('pop', this.combo);
       }
       resetTile() {   // 空格上面的方塊往下掉
-        for (let i = 0; i < N; i++) { let w = N - 1; for (let j = N - 1; j >= 0; j--) { const t = this.tileGrid[i][j]; if (!t) continue; if (j !== w) { this.tileGrid[i][w] = t; this.tileGrid[i][j] = null; t.gy = w; this.tweens.add({ targets: t, y: this.pos(w), duration: 260, ease: 'Quad.easeIn' }); } w--; } }
+        for (let i = 0; i < C; i++) { let w = R - 1; for (let j = R - 1; j >= 0; j--) { const t = this.tileGrid[i][j]; if (!t) continue; if (j !== w) { this.tileGrid[i][w] = t; this.tileGrid[i][j] = null; t.gy = w; this.tweens.add({ targets: t, y: this.pos(w), duration: 260, ease: 'Quad.easeIn' }); } w--; } }
       }
       fillTile() {
-        for (let i = 0; i < N; i++) { let miss = 0; for (let j = 0; j < N; j++) if (!this.tileGrid[i][j]) miss++; for (let j = 0; j < N; j++) if (!this.tileGrid[i][j]) this.tileGrid[i][j] = this.addTile(i, j, this.rnd(), -this.tile * (miss - j)); }
+        for (let i = 0; i < C; i++) { let miss = 0; for (let j = 0; j < R; j++) if (!this.tileGrid[i][j]) miss++; for (let j = 0; j < R; j++) if (!this.tileGrid[i][j]) this.tileGrid[i][j] = this.addTile(i, j, this.rnd(), -this.tile * (miss - j)); }
       }
       // 試著交換每一對相鄰方塊，看有沒有能消的（OpenFarm checkSwapPossible）
       findMove() {
         const g = this.tileGrid.map(c => c.map(t => t ? t.tileType : -1));
-        for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) for (const [di, dj] of [[1, 0], [0, 1]]) {
-          const x = i + di, y = j + dj; if (x >= N || y >= N) continue;
+        for (let i = 0; i < C; i++) for (let j = 0; j < R; j++) for (const [di, dj] of [[1, 0], [0, 1]]) {
+          const x = i + di, y = j + dj; if (x >= C || y >= R) continue;
           [g[i][j], g[x][y]] = [g[x][y], g[i][j]]; const ok = this.getMatches(g).length > 0; [g[i][j], g[x][y]] = [g[x][y], g[i][j]];
           if (ok) return [i, j, x, y];
         }
@@ -3860,15 +3889,15 @@ body.land .actions:not(:empty) .btn-primary:last-child:only-of-type{}
       checkSwapPossible() { return !!this.findMove(); }
       reshuffle(free) {   // 沒步可走：重新洗牌，不會結束遊戲
         this.canMove = false; this.clearHint();
-        const all = []; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) all.push(this.tileGrid[i][j]);
+        const all = []; for (let i = 0; i < C; i++) for (let j = 0; j < R; j++) all.push(this.tileGrid[i][j]);
         let tries = 0;
         do { const ty = all.map(t => t.tileType); for (let k = ty.length - 1; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [ty[k], ty[r]] = [ty[r], ty[k]]; }
           all.forEach((t, k) => { t.tileType = ty[k]; });
           if (++tries > 40) all.forEach(t => { t.tileType = this.rnd(); });
         } while ((this.getMatches().length || !this.checkSwapPossible()) && tries < 200);
-        all.forEach(t => { this.tweens.add({ targets: t, scale: 0, duration: 180, yoyo: true, onYoyo: () => { t.setTexture('f' + t.tileType); t.setDisplaySize(this.tile - 6, this.tile - 6); } }); });
+        all.forEach(t => { this.tweens.add({ targets: t, scale: 0, duration: 180, yoyo: true, onYoyo: () => { t.setTexture('f' + t.tileType); t.setDisplaySize(this.tile - 4, this.tile - 4); } }); });
         hooks.onShuffle && hooks.onShuffle(free);
-        this.time.delayedCall(420, () => { all.forEach(t => t.setDisplaySize(this.tile - 6, this.tile - 6)); this.ready(); });
+        this.time.delayedCall(420, () => { all.forEach(t => t.setDisplaySize(this.tile - 4, this.tile - 4)); this.ready(); });
       }
     };
   }
@@ -3915,8 +3944,16 @@ body.land .actions:not(:empty) .btn-primary:last-child:only-of-type{}
   function boot(L) {
     if (game) { game.destroy(true); game = null; }
     const host = root.querySelector('#m3-board'); host.innerHTML = '';
-    const S = Math.floor(Math.min(host.clientWidth || 360, 560));
-    host.style.height = S + 'px';
+    const land = window.innerWidth > window.innerHeight;
+    C = land ? 8 : 6; R = land ? 6 : 8;
+    host.style.width = ''; host.style.height = '';
+    const wrap = root.querySelector('.m3-board-wrap'), tools = root.querySelector('.m3-tools');
+    const shortLand = land && window.innerHeight <= 560;
+    const availW = shortLand ? window.innerWidth - 260 : Math.min(wrap.clientWidth || 360, land ? 900 : 560) - 8;
+    const availH = window.innerHeight - wrap.getBoundingClientRect().top - (shortLand ? 0 : (tools.offsetHeight || 72)) - (shortLand ? 10 : 24);
+    const TS = Math.max(32, Math.floor(Math.min(availW / C, availH / R)));
+    host.style.width = TS * C + 'px'; host.style.height = TS * R + 'px';
+    const S = TS;
     const hooks = {
       onMove() { st.moves--; hud(); },
       onClear(got, combo, big) {
@@ -3933,8 +3970,8 @@ body.land .actions:not(:empty) .btn-primary:last-child:only-of-type{}
       onShuffle(free) { ctx.toast(free ? '🌱 換了一盤新的花' : '沒有可以消的了，幫你重新排一次'); },
       sound(kind, combo) { ctx.sound && ctx.sound(kind, combo); },
     };
-    const R = Math.min(2, window.devicePixelRatio || 1), SR = Math.round(S * R);   // 高解析度畫面：畫大一點再縮小顯示，花才不會糊
-    game = new Phaser.Game({ type: Phaser.AUTO, parent: host, width: SR, height: SR, transparent: true, scene: makeScene(SR, L, hooks), banner: false, scale: { mode: Phaser.Scale.NONE, zoom: 1 / R }, input: { activePointers: 1 } });
+    const DPR = Math.min(2, window.devicePixelRatio || 1), TR = Math.round(S * DPR);   // 高解析度畫面：畫大一點再縮小顯示，花才不會糊
+    game = new Phaser.Game({ type: Phaser.AUTO, parent: host, width: TR * C, height: TR * R, transparent: true, scene: makeScene(TR, L, hooks), banner: false, scale: { mode: Phaser.Scale.NONE, zoom: 1 / DPR }, input: { activePointers: 1 } });
   }
   function finish(win) {
     if (st.over) return; st.over = true;
