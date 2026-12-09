@@ -164,7 +164,7 @@
       list.push(tableCard(i, t, st));
     }
     const fl = H.flags();
-    s.innerHTML = `<div class="hall-top"><button class="icon-btn" id="hall-back">← 麻將茶館</button><h2>🀄 茶館大廳</h2><span class="hall-coins"><i class="coin"></i>${p.coins}</span></div>
+    s.innerHTML = `<div class="hall-top"><img class="home-logo" src="assets/icon-192.png" alt="回樂活小鎮" title="回樂活小鎮" role="button" tabindex="0"><button class="icon-btn" id="hall-back">← 麻將茶館</button><h2>🀄 茶館大廳</h2><span class="hall-coins"><i class="coin"></i>${p.coins}</span></div>
       <div class="hall-toggles"><button id="hf-ai" class="${fl.assist ? 'on' : ''}">🤖 AI 輔助 <b>${fl.assist ? '開' : '關'}</b></button><button id="hf-auto" class="${fl.auto ? 'on' : ''}">🙋 代打 <b>${fl.auto ? '開' : '關'}</b></button></div>
       <p class="hall-sub">在線 ${online} 人｜開桌當桌長，或坐到別人的桌；空位開局時由電腦補上</p>
       ${myT ? myTableBox(myT) : `<div class="hall-actions"><button class="btn-primary btn-big" id="hall-open">＋ 開桌</button><button class="btn-pass" id="hall-quick">⚡ 快速入座</button></div>`}

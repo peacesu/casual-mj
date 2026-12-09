@@ -1112,12 +1112,17 @@ body.land .rp-card button{grid-area:b}
 body.land .cel-card,body.land .celebrate .card{max-height:calc(90 * var(--vhx,1dvh))}
 .set-leave{display:block;width:100%;min-height:50px;margin-top:10px;border:2px solid #d9a4a4!important;color:#9b2c2c!important;background:#fff6f6!important}
 body.land .actions:not(:empty) .btn-primary:last-child:only-of-type{}
+/* v41 銀家 logo＝回樂活小鎮 */
+.home-logo{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}
+.home-logo:active{transform:scale(.92)}
+.mh-top .home-logo,.hall-top .home-logo,.m3-top .home-logo{width:44px;height:44px;border-radius:12px;flex:none;box-shadow:0 2px 4px rgba(0,0,0,.15)}
+.m3-ov{top:64px}
 </style>
 </head>
 <body>
 <div id="app">
   <header class="topbar">
-    <div class="brand"><img class="logo-mark" src="assets/logo-mark.webp" alt="銀家 EnJoy"><span>麻將茶館<small>銀家 EnJoy・一起玩 才是贏家</small></span></div>
+    <div class="brand"><img class="logo-mark home-logo" src="assets/logo-mark.webp" alt="回樂活小鎮" title="回樂活小鎮" role="button" tabindex="0"><span>麻將茶館<small>銀家 EnJoy・一起玩 才是贏家</small></span></div>
     <div class="topinfo">
       <span class="pill round">今日 <b id="round-no">0/10</b> 局</span>
       <span class="pill">剩 <b id="wall-left">0</b> 張</span>
@@ -2854,7 +2859,7 @@ body.land .actions:not(:empty) .btn-primary:last-child:only-of-type{}
       list.push(tableCard(i, t, st));
     }
     const fl = H.flags();
-    s.innerHTML = `<div class="hall-top"><button class="icon-btn" id="hall-back">← 麻將茶館</button><h2>🀄 茶館大廳</h2><span class="hall-coins"><i class="coin"></i>${p.coins}</span></div>
+    s.innerHTML = `<div class="hall-top"><img class="home-logo" src="assets/icon-192.png" alt="回樂活小鎮" title="回樂活小鎮" role="button" tabindex="0"><button class="icon-btn" id="hall-back">← 麻將茶館</button><h2>🀄 茶館大廳</h2><span class="hall-coins"><i class="coin"></i>${p.coins}</span></div>
       <div class="hall-toggles"><button id="hf-ai" class="${fl.assist ? 'on' : ''}">🤖 AI 輔助 <b>${fl.assist ? '開' : '關'}</b></button><button id="hf-auto" class="${fl.auto ? 'on' : ''}">🙋 代打 <b>${fl.auto ? '開' : '關'}</b></button></div>
       <p class="hall-sub">在線 ${online} 人｜開桌當桌長，或坐到別人的桌；空位開局時由電腦補上</p>
       ${myT ? myTableBox(myT) : `<div class="hall-actions"><button class="btn-primary btn-big" id="hall-open">＋ 開桌</button><button class="btn-pass" id="hall-quick">⚡ 快速入座</button></div>`}
@@ -3873,13 +3878,14 @@ body.land .actions:not(:empty) .btn-primary:last-child:only-of-type{}
   function ensureRoot() {
     if (root) return root;
     root = document.createElement('div'); root.id = 'scr-m3'; root.className = 'm3-scr';
-    root.innerHTML = `<div class="m3-top"><button class="m3-back" id="m3-back">← 樂活小鎮</button><div class="m3-title">🌸 消消花市</div><div class="m3-coins" id="m3-coins"></div><button class="m3-set" id="m3-set" aria-label="花市設定">⚙</button></div>
+    root.innerHTML = `<div class="m3-top"><img class="home-logo" src="assets/icon-192.png" alt="回樂活小鎮" role="button" tabindex="0" id="m3-logo"><button class="m3-back" id="m3-back">← 樂活小鎮</button><div class="m3-title">🌸 消消花市</div><div class="m3-coins" id="m3-coins"></div><button class="m3-set" id="m3-set" aria-label="花市設定">⚙</button></div>
       <div class="m3-hud"><div class="m3-lv" id="m3-lv"></div><div class="m3-moves"><small>剩下步數</small><b id="m3-moves"></b></div><div class="m3-goals" id="m3-goals"></div></div>
       <div class="m3-board-wrap"><div class="m3-board" id="m3-board"></div></div>
       <div class="m3-tools"><button class="btn-pass" id="m3-hint">💡 提示</button><button class="btn-pass" id="m3-shuf">🌱 換一盤</button></div>
       <div class="m3-ov" id="m3-ov"></div>`;
     document.body.appendChild(root);
     root.querySelector('#m3-back').onclick = () => close();
+    root.querySelector('#m3-logo').onclick = e => { e.stopPropagation(); close(); };
     root.querySelector('#m3-set').onclick = () => ctx.settings && ctx.settings();
     root.querySelector('#m3-hint').onclick = () => { const sc = scene(); if (sc && sc.canMove) sc.showHint(); };
     root.querySelector('#m3-shuf').onclick = () => { const sc = scene(); if (!sc || !sc.canMove) return; if (st.shuf <= 0) return ctx.toast('這一關的換盤用完了'); st.shuf--; sc.reshuffle(true); hud(); };
@@ -6234,6 +6240,27 @@ body.land .actions:not(:empty) .btn-primary:last-child:only-of-type{}
     if (!busy && !ui.resultShown) { ui.resultShown = true; reportErr(new Error('結算沒有出現'), 'watchdog'); showResultFallback({ type: 'draw' }); }
   }, 3000);
 
+  // ================= v41 點銀家 logo 回樂活小鎮 =================
+  function goHome() {
+    if (!profile) return;
+    if (document.querySelector('#scr-m3.show')) return;   // 花市自己處理（回小鎮）
+    const midRound = running && !ui.roundEnded && game.wall.length;
+    if (MPON) {
+      if (midRound && !confirm('這一局會由電腦幫你打完，輸贏照算。確定回樂活小鎮嗎？')) return;
+      try { window.YJMP.leaveGame && window.YJMP.leaveGame(); } catch (e) {}
+    } else if (midRound && !confirm('這一局還沒打完，離開的話這局不算。確定回樂活小鎮嗎？')) return;
+    if (running || game.wall.length) {
+      game.abort(); roundGen++; running = false; ui.roundEnded = true; ui.match = null; stopTimer();
+      ui.resolveTurn = null; ui.resolveClaim = null; ui.mode = 'idle'; ui.autoPlay = false; game.wall.length = 0;
+    }
+    if (!MPON && document.querySelector('#scr-hall.show') && window.YJMP) { try { window.YJMP.closeHall(); } catch (e) {} }
+    ['ov-settings', 'ov-claim', 'ov-result', 'redpack', 'stage', 'ov-report', 'ov-guide'].forEach(id => { const e = $(id); if (e) e.classList.remove('show'); });
+    ['scr-mjhome', 'scr-hall', 'scr-academy', 'scr-exit'].forEach(id => { const e = $(id); if (e) e.classList.remove('show'); });
+    tick(700, .04); showPlaza();
+  }
+  document.addEventListener('click', e => { const l = e.target.closest && e.target.closest('.home-logo'); if (l && l.id !== 'm3-logo') { e.preventDefault(); goHome(); } });
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('home-logo') && e.target.id !== 'm3-logo') goHome(); });
+
   // ================= v18：平台首頁（銀家樂活小鎮）＋麻將首頁＋本週任務 =================
   const SITE_DAILY = 'https://peacesu.github.io/ltc-daily/', SITE_MAP = 'https://peacesu.github.io/ltc-map/';
   const mkScreen = (id, cls) => { let s = $(id); if (!s) { s = document.createElement('section'); s.id = id; s.className = cls; document.body.appendChild(s); } return s; };
@@ -6408,12 +6435,12 @@ body.land .actions:not(:empty) .btn-primary:last-child:only-of-type{}
     const s = mkScreen('scr-mjhome', 'mjhome-screen');
     const p = profile, st = p.stats, wk = curWeekly();
     const tasks = weeklyTasks();
-    s.innerHTML = `<div class="mh-top"><button class="icon-btn" id="mh-back">← 樂活小鎮</button><h2>🀄 麻將茶館</h2><button class="icon-btn" id="mh-set">⚙ 麻將設定</button></div>
+    s.innerHTML = `<div class="mh-top"><img class="home-logo" src="assets/icon-192.png" alt="回樂活小鎮" title="回樂活小鎮" role="button" tabindex="0"><button class="icon-btn" id="mh-back">← 樂活小鎮</button><h2>🀄 麻將茶館</h2><button class="icon-btn" id="mh-set">⚙ 麻將設定</button></div>
       <div class="mh-card mh-me"><img class="avatar lg" src="assets/av${settings.avatar}.webp" alt="">
         <div class="mh-id"><b class="mh-nick"></b><small>玩家編號 ${esc(p.playerId)}</small><span class="mh-coin"><i class="coin"></i>${p.coins} 銀幣</span></div>
         <div class="mh-stats"><div><b>${st.rounds}</b>局數</div><div><b>${pct(st.wins, st.rounds)}</b>勝率</div><div><b>${Object.keys(p.badges).length}/${BADGES.length}</b>勳章</div><div><b id="mh-rank">—</b>本月排名</div></div>
         <div class="mh-links"><button id="mh-rec">📒 我的紀錄</button><button id="mh-lb">🏆 排行榜</button></div></div>
-      <div class="mh-play"><button class="mh-big together" id="mh-mp"><b>一起玩</b><small>${window.YJMP && window.YJMP.available() ? '麻將館多人連線・開桌或入座' : '用 Google 登入後就能和真人打'}</small></button>
+      <div class="mh-play"><button class="mh-big together" id="mh-mp"><b>一起玩</b><small>${window.YJMP && window.YJMP.available() ? '麻將館多人連線・開桌或入座' : '用 LINE 或 Google 登入後就能和真人打'}</small></button>
         <button class="mh-big solo" id="mh-solo"><b>自己玩</b><small>和電腦練習・單局／一圈／擂台</small></button></div>
       <div class="mh-card mh-week"><div class="mh-h">📅 本週任務 <small>${wk.wk.replace('-W', ' 年第 ')} 週・每週一更新</small></div>
         ${tasks.map(t => { const n = Math.min(t.need, wk.prog[t.id] || 0), done = !!wk.done[t.id]; return `<div class="wk-row ${done ? 'done' : ''}"><span class="wk-lv lv${t.lv}">${['', '易', '中', '難'][t.lv]}</span><span class="wk-txt">${t.text}</span><span class="wk-bar"><i style="width:${Math.round(n / t.need * 100)}%"></i></span><span class="wk-n">${done ? '🏅 完成' : `${n}/${t.need}`}</span><span class="wk-pz">+${WK_PRIZE[t.lv]}</span></div>`; }).join('')}

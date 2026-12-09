@@ -1094,3 +1094,8 @@ body.land .rp-card button{grid-area:b}
 body.land .cel-card,body.land .celebrate .card{max-height:calc(90 * var(--vhx,1dvh))}
 .set-leave{display:block;width:100%;min-height:50px;margin-top:10px;border:2px solid #d9a4a4!important;color:#9b2c2c!important;background:#fff6f6!important}
 body.land .actions:not(:empty) .btn-primary:last-child:only-of-type{}
+/* v41 銀家 logo＝回樂活小鎮 */
+.home-logo{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}
+.home-logo:active{transform:scale(.92)}
+.mh-top .home-logo,.hall-top .home-logo,.m3-top .home-logo{width:44px;height:44px;border-radius:12px;flex:none;box-shadow:0 2px 4px rgba(0,0,0,.15)}
+.m3-ov{top:64px}

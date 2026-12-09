@@ -2252,6 +2252,27 @@
     if (!busy && !ui.resultShown) { ui.resultShown = true; reportErr(new Error('結算沒有出現'), 'watchdog'); showResultFallback({ type: 'draw' }); }
   }, 3000);
 
+  // ================= v41 點銀家 logo 回樂活小鎮 =================
+  function goHome() {
+    if (!profile) return;
+    if (document.querySelector('#scr-m3.show')) return;   // 花市自己處理（回小鎮）
+    const midRound = running && !ui.roundEnded && game.wall.length;
+    if (MPON) {
+      if (midRound && !confirm('這一局會由電腦幫你打完，輸贏照算。確定回樂活小鎮嗎？')) return;
+      try { window.YJMP.leaveGame && window.YJMP.leaveGame(); } catch (e) {}
+    } else if (midRound && !confirm('這一局還沒打完，離開的話這局不算。確定回樂活小鎮嗎？')) return;
+    if (running || game.wall.length) {
+      game.abort(); roundGen++; running = false; ui.roundEnded = true; ui.match = null; stopTimer();
+      ui.resolveTurn = null; ui.resolveClaim = null; ui.mode = 'idle'; ui.autoPlay = false; game.wall.length = 0;
+    }
+    if (!MPON && document.querySelector('#scr-hall.show') && window.YJMP) { try { window.YJMP.closeHall(); } catch (e) {} }
+    ['ov-settings', 'ov-claim', 'ov-result', 'redpack', 'stage', 'ov-report', 'ov-guide'].forEach(id => { const e = $(id); if (e) e.classList.remove('show'); });
+    ['scr-mjhome', 'scr-hall', 'scr-academy', 'scr-exit'].forEach(id => { const e = $(id); if (e) e.classList.remove('show'); });
+    tick(700, .04); showPlaza();
+  }
+  document.addEventListener('click', e => { const l = e.target.closest && e.target.closest('.home-logo'); if (l && l.id !== 'm3-logo') { e.preventDefault(); goHome(); } });
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('home-logo') && e.target.id !== 'm3-logo') goHome(); });
+
   // ================= v18：平台首頁（銀家樂活小鎮）＋麻將首頁＋本週任務 =================
   const SITE_DAILY = 'https://peacesu.github.io/ltc-daily/', SITE_MAP = 'https://peacesu.github.io/ltc-map/';
   const mkScreen = (id, cls) => { let s = $(id); if (!s) { s = document.createElement('section'); s.id = id; s.className = cls; document.body.appendChild(s); } return s; };
@@ -2426,12 +2447,12 @@
     const s = mkScreen('scr-mjhome', 'mjhome-screen');
     const p = profile, st = p.stats, wk = curWeekly();
     const tasks = weeklyTasks();
-    s.innerHTML = `<div class="mh-top"><button class="icon-btn" id="mh-back">← 樂活小鎮</button><h2>🀄 麻將茶館</h2><button class="icon-btn" id="mh-set">⚙ 麻將設定</button></div>
+    s.innerHTML = `<div class="mh-top"><img class="home-logo" src="assets/icon-192.png" alt="回樂活小鎮" title="回樂活小鎮" role="button" tabindex="0"><button class="icon-btn" id="mh-back">← 樂活小鎮</button><h2>🀄 麻將茶館</h2><button class="icon-btn" id="mh-set">⚙ 麻將設定</button></div>
       <div class="mh-card mh-me"><img class="avatar lg" src="assets/av${settings.avatar}.webp" alt="">
         <div class="mh-id"><b class="mh-nick"></b><small>玩家編號 ${esc(p.playerId)}</small><span class="mh-coin"><i class="coin"></i>${p.coins} 銀幣</span></div>
         <div class="mh-stats"><div><b>${st.rounds}</b>局數</div><div><b>${pct(st.wins, st.rounds)}</b>勝率</div><div><b>${Object.keys(p.badges).length}/${BADGES.length}</b>勳章</div><div><b id="mh-rank">—</b>本月排名</div></div>
         <div class="mh-links"><button id="mh-rec">📒 我的紀錄</button><button id="mh-lb">🏆 排行榜</button></div></div>
-      <div class="mh-play"><button class="mh-big together" id="mh-mp"><b>一起玩</b><small>${window.YJMP && window.YJMP.available() ? '麻將館多人連線・開桌或入座' : '用 Google 登入後就能和真人打'}</small></button>
+      <div class="mh-play"><button class="mh-big together" id="mh-mp"><b>一起玩</b><small>${window.YJMP && window.YJMP.available() ? '麻將館多人連線・開桌或入座' : '用 LINE 或 Google 登入後就能和真人打'}</small></button>
         <button class="mh-big solo" id="mh-solo"><b>自己玩</b><small>和電腦練習・單局／一圈／擂台</small></button></div>
       <div class="mh-card mh-week"><div class="mh-h">📅 本週任務 <small>${wk.wk.replace('-W', ' 年第 ')} 週・每週一更新</small></div>
         ${tasks.map(t => { const n = Math.min(t.need, wk.prog[t.id] || 0), done = !!wk.done[t.id]; return `<div class="wk-row ${done ? 'done' : ''}"><span class="wk-lv lv${t.lv}">${['', '易', '中', '難'][t.lv]}</span><span class="wk-txt">${t.text}</span><span class="wk-bar"><i style="width:${Math.round(n / t.need * 100)}%"></i></span><span class="wk-n">${done ? '🏅 完成' : `${n}/${t.need}`}</span><span class="wk-pz">+${WK_PRIZE[t.lv]}</span></div>`; }).join('')}
