@@ -14,12 +14,12 @@
   const PHASER_SRC = 'assets/vendor/phaser-3.55.2.min.js';
   // 六種花：顏色不同、形狀也不同（色弱也分得出來）
   const FLOWERS = [
-    { id: 'rose', name: '玫瑰', color: '#d93a49' },
-    { id: 'sun', name: '向日葵', color: '#f2b705' },
-    { id: 'hyd', name: '繡球花', color: '#3f7fd9' },
-    { id: 'lav', name: '薰衣草', color: '#8a55c9' },
-    { id: 'peach', name: '桃花', color: '#f07fa8' },
-    { id: 'tulip', name: '鬱金香', color: '#f07a1a' },
+    { id: 'rose', name: '紅心', color: '#d93a49' },
+    { id: 'sun', name: '星星', color: '#f2b705' },
+    { id: 'hyd', name: '水滴', color: '#3f7fd9' },
+    { id: 'lav', name: '紫晶', color: '#8a55c9' },
+    { id: 'peach', name: '綠三角', color: '#f07fa8' },
+    { id: 'tulip', name: '橘圓', color: '#f07a1a' },
   ];
   const DAY_CAP = 300;          // 每天在花市最多賺的銀幣
   let phaserP = null, game = null, root = null, ctx = null, icons = null;
@@ -32,48 +32,42 @@
 
   // ---------- 花的圖（程式畫，不用圖檔） ----------
   function drawFlower(c, k, S) {
-    const x = S / 2, y = S / 2, r = S * 0.42;
+    const x = S / 2, y = S / 2, r = S * 0.40;
     const g = c.getContext('2d');
     g.clearRect(0, 0, S, S);
-    // 底：圓角方塊
     const rr = S * 0.16, p = S * 0.04;
-    g.fillStyle = '#fffaf0'; g.strokeStyle = '#e6d3ad'; g.lineWidth = S * 0.03;
+    g.fillStyle = '#fbf6ff'; g.strokeStyle = '#e2d6f0'; g.lineWidth = S * 0.03;
     g.beginPath(); g.moveTo(p + rr, p); g.arcTo(S - p, p, S - p, S - p, rr); g.arcTo(S - p, S - p, p, S - p, rr); g.arcTo(p, S - p, p, p, rr); g.arcTo(p, p, S - p, p, rr); g.closePath(); g.fill(); g.stroke();
-    const col = FLOWERS[k].color;
-    const petal = (n, len, w, rot, fill, cx = x, cy = y) => { g.fillStyle = fill; for (let i = 0; i < n; i++) { const a = rot + i * Math.PI * 2 / n; g.save(); g.translate(cx, cy); g.rotate(a); g.beginPath(); g.ellipse(0, -len / 2, w, len / 2, 0, 0, Math.PI * 2); g.fill(); g.restore(); } };
-    const dot = (cx, cy, rad, fill) => { g.fillStyle = fill; g.beginPath(); g.arc(cx, cy, rad, 0, Math.PI * 2); g.fill(); };
-    g.lineWidth = S * 0.025; g.strokeStyle = 'rgba(0,0,0,.18)';
-    switch (FLOWERS[k].id) {
-      case 'rose':   // 層層圓瓣＋螺旋
-        dot(x, y, r, col); dot(x, y, r * 0.72, '#b8283a'); dot(x, y, r * 0.45, col);
-        g.strokeStyle = '#8f1d2c'; g.lineWidth = S * 0.03; g.beginPath(); for (let t = 0; t < 12; t += 0.2) { const rad = r * 0.05 * t; g.lineTo(x + Math.cos(t) * rad, y + Math.sin(t) * rad); } g.stroke();
-        break;
-      case 'sun':    // 很多尖瓣＋大咖啡色花心
-        petal(14, r * 1.05, r * 0.2, 0, col); dot(x, y, r * 0.48, '#6b3e12');
-        for (let i = 0; i < 10; i++) dot(x + Math.cos(i * 2.4) * r * 0.25, y + Math.sin(i * 2.4) * r * 0.25, S * 0.018, '#3d2208');
-        break;
-      case 'hyd':    // 一團小四瓣花
-        for (const [dx, dy] of [[0, 0], [-.5, -.35], [.5, -.35], [-.5, .4], [.5, .4], [0, -.7], [0, .75]]) {
-          const cx = x + dx * r, cy = y + dy * r; petal(4, r * 0.5, r * 0.17, Math.PI / 4, col, cx, cy); dot(cx, cy, S * 0.02, '#e8f0ff');
-        }
-        break;
-      case 'lav':    // 直立花穗
-        g.strokeStyle = '#4f8a3a'; g.lineWidth = S * 0.04; g.beginPath(); g.moveTo(x, y + r); g.lineTo(x, y - r * 0.9); g.stroke();
-        for (let i = 0; i < 7; i++) { const yy = y + r * 0.7 - i * r * 0.27, w = r * (0.34 - i * 0.025); dot(x - w * 0.6, yy, w * 0.55, col); dot(x + w * 0.6, yy, w * 0.55, col); dot(x, yy - r * 0.08, w * 0.5, '#a47ad9'); }
-        break;
-      case 'peach':  // 五片圓瓣＋花蕊
-        for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * Math.PI * 2 / 5; dot(x + Math.cos(a) * r * 0.52, y + Math.sin(a) * r * 0.52, r * 0.46, col); }
-        dot(x, y, r * 0.28, '#fff0f5');
-        for (let i = 0; i < 8; i++) dot(x + Math.cos(i * .8) * r * .2, y + Math.sin(i * .8) * r * .2, S * .016, '#d4a017');
-        break;
-      case 'tulip':  // 杯狀花＋葉子
-        g.fillStyle = '#4f8a3a'; g.beginPath(); g.ellipse(x - r * 0.45, y + r * 0.6, r * 0.18, r * 0.45, -0.6, 0, Math.PI * 2); g.fill();
-        g.fillRect(x - S * 0.02, y, S * 0.04, r);
-        g.fillStyle = col; g.beginPath(); g.moveTo(x - r * 0.62, y - r * 0.55); g.lineTo(x - r * 0.3, y - r * 0.15); g.lineTo(x, y - r * 0.75); g.lineTo(x + r * 0.3, y - r * 0.15); g.lineTo(x + r * 0.62, y - r * 0.55);
-        g.quadraticCurveTo(x + r * 0.7, y + r * 0.35, x, y + r * 0.35); g.quadraticCurveTo(x - r * 0.7, y + r * 0.35, x - r * 0.62, y - r * 0.55); g.fill();
-        break;
-    }
+    const G = GEMS[k];
+    const path = () => {
+      g.beginPath();
+      switch (G.shape) {
+        case 'heart': g.moveTo(x, y + r * 0.85); g.bezierCurveTo(x - r * 1.35, y - r * 0.05, x - r * 0.75, y - r * 1.05, x, y - r * 0.45); g.bezierCurveTo(x + r * 0.75, y - r * 1.05, x + r * 1.35, y - r * 0.05, x, y + r * 0.85); break;
+        case 'star': for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 ? r * 0.45 : r * 1.02; g.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad * 0.98 + r * 0.06); } g.closePath(); break;
+        case 'drop': g.moveTo(x, y - r * 1.0); g.bezierCurveTo(x + r * 0.35, y - r * 0.45, x + r * 0.85, y + r * 0.05, x + r * 0.75, y + r * 0.42); g.arc(x, y + r * 0.3, r * 0.76, 0.16, Math.PI - 0.16); g.bezierCurveTo(x - r * 0.85, y + r * 0.05, x - r * 0.35, y - r * 0.45, x, y - r * 1.0); break;
+        case 'square': { const q = r * 0.82, k2 = r * 0.25; g.moveTo(x - q + k2, y - q); g.arcTo(x + q, y - q, x + q, y + q, k2); g.arcTo(x + q, y + q, x - q, y + q, k2); g.arcTo(x - q, y + q, x - q, y - q, k2); g.arcTo(x - q, y - q, x + q, y - q, k2); g.closePath(); break; }
+        case 'tri': g.moveTo(x, y - r * 0.95); g.lineTo(x + r * 0.98, y + r * 0.78); g.lineTo(x - r * 0.98, y + r * 0.78); g.closePath(); break;
+        case 'round': g.arc(x, y, r * 0.9, 0, Math.PI * 2); break;
+      }
+    };
+    // 寶石本體：漸層＋深色描邊＋左上亮光
+    const gr = g.createLinearGradient(x - r, y - r, x + r, y + r); gr.addColorStop(0, G.hi); gr.addColorStop(0.55, G.color); gr.addColorStop(1, G.dark);
+    g.save(); g.shadowColor = 'rgba(60,30,80,.35)'; g.shadowBlur = S * 0.06; g.shadowOffsetY = S * 0.03; path(); g.fillStyle = gr; g.fill(); g.restore();
+    path(); g.lineWidth = S * 0.035; g.strokeStyle = G.dark; g.stroke();
+    g.save(); path(); g.clip();
+    g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(x - r * 0.32, y - r * 0.38, r * 0.34, r * 0.18, -0.6, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.moveTo(x - r * 1.2, y + r * 0.1); g.lineTo(x + r * 0.2, y - r * 1.2); g.lineTo(x + r * 0.5, y - r * 1.2); g.lineTo(x - r * 1.2, y + r * 0.45); g.fill();
+    g.restore();
+    g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(x - r * 0.42, y - r * 0.42, S * 0.022, 0, Math.PI * 2); g.fill();
   }
+  const GEMS = [
+    { shape: 'heart', color: '#e5303f', hi: '#ff8a93', dark: '#9c1424' },
+    { shape: 'star', color: '#f7c21a', hi: '#fff09a', dark: '#b07a00' },
+    { shape: 'drop', color: '#2f8ff0', hi: '#9fd3ff', dark: '#1456a8' },
+    { shape: 'square', color: '#9b4fd8', hi: '#d9b3ff', dark: '#5e2593' },
+    { shape: 'tri', color: '#2fbf5a', hi: '#a6f0b8', dark: '#147a33' },
+    { shape: 'round', color: '#ff8a1e', hi: '#ffd19a', dark: '#b8560a' },
+  ];
   function flowerIcons() {
     if (icons) return icons;
     icons = FLOWERS.map((f, k) => { const c = document.createElement('canvas'); c.width = c.height = 96; drawFlower(c, k, 96); return c.toDataURL(); });
@@ -228,7 +222,7 @@
     root.innerHTML = `<div class="m3-top"><img class="home-logo" src="assets/icon-192.png" alt="回樂活小鎮" role="button" tabindex="0" id="m3-logo"><button class="m3-back" id="m3-back">← 樂活小鎮</button><div class="m3-title">✨ 消消樂坊</div><div class="m3-coins" id="m3-coins"></div><button class="m3-set" id="m3-set" aria-label="樂坊設定">⚙</button></div>
       <div class="m3-hud"><div class="m3-lv" id="m3-lv"></div><div class="m3-moves"><small>剩下步數</small><b id="m3-moves"></b></div><div class="m3-goals" id="m3-goals"></div></div>
       <div class="m3-board-wrap"><div class="m3-board" id="m3-board"></div></div>
-      <div class="m3-tools"><button class="btn-pass" id="m3-hint">💡 提示</button><button class="btn-pass" id="m3-shuf">🌱 換一盤</button></div>
+      <div class="m3-tools"><button class="btn-pass" id="m3-hint">💡 提示</button><button class="btn-pass" id="m3-shuf">✨ 換一盤</button></div>
       <div class="m3-ov" id="m3-ov"></div>`;
     document.body.appendChild(root);
     root.querySelector('#m3-back').onclick = () => close();
@@ -248,7 +242,7 @@
     root.querySelector('#m3-moves').classList.toggle('low', st.moves <= 3);
     root.querySelector('#m3-goals').innerHTML = st.need.map(g => `<span class="m3-goal ${g.n <= 0 ? 'done' : ''}"><img src="${ic[g.t]}" alt="${FLOWERS[g.t].name}"><b>${g.n <= 0 ? '✔' : g.n}</b></span>`).join('');
     root.querySelector('#m3-coins').innerHTML = `<i class="coin"></i>${ctx.profile.coins}`;
-    root.querySelector('#m3-shuf').textContent = `🌱 換盤 ×${st.shuf}`;
+    root.querySelector('#m3-shuf').textContent = `✨ 換盤 ×${st.shuf}`;
   }
   function startLevel(lv) {
     const L = level(lv);
@@ -257,7 +251,7 @@
     hud();
     const ic = flowerIcons();
     intro(`<h2>第 ${lv} 關</h2><p class="m3-big">${st.moves} 步內，收集：</p><div class="m3-goal-list">${L.goals.map(g => `<span><img src="${ic[g.t]}" alt=""><b>${FLOWERS[g.t].name} × ${g.n}</b></span>`).join('')}</div>
-      <p class="label-sm">點一朵花，再點旁邊的花就能交換；三朵一樣排成一直線就會消掉。</p>`, [['go', '開始 ▶']]).then(() => boot(L));
+      <p class="label-sm">點一顆寶石，再點旁邊的寶石就能交換；三顆一樣排成一直線就會消掉。</p>`, [['go', '開始 ▶']]).then(() => boot(L));
   }
   function boot(L) {
     if (game) { game.destroy(true); game = null; }
@@ -278,17 +272,17 @@
         for (const t in got) { const g = st.need.find(x => x.t === +t); if (g) g.n -= got[t]; st.score += got[t] * 10 * combo; }
         hud();
         if (combo === 2) ctx.speak('dong', '連消！漂亮！');
-        else if (combo >= 3) ctx.speak('ru', '哇，好多朵一起消掉了！');
+        else if (combo >= 3) ctx.speak('ru', '哇，好多顆一起消掉了！');
       },
       isOver() {
         if (st.need.every(g => g.n <= 0)) { finish(true); return true; }
         if (st.moves <= 0) { finish(false); return true; }
         return false;
       },
-      onShuffle(free) { ctx.toast(free ? '🌱 換了一盤新的花' : '沒有可以消的了，幫你重新排一次'); },
+      onShuffle(free) { ctx.toast(free ? '✨ 換了一盤新的寶石' : '沒有可以消的了，幫你重新排一次'); },
       sound(kind, combo) { ctx.sound && ctx.sound(kind, combo); },
     };
-    const DPR = Math.min(2, window.devicePixelRatio || 1), TR = Math.round(S * DPR);   // 高解析度畫面：畫大一點再縮小顯示，花才不會糊
+    const DPR = Math.min(2, window.devicePixelRatio || 1), TR = Math.round(S * DPR);   // 高解析度畫面：畫大一點再縮小顯示，寶石才不會糊
     game = new Phaser.Game({ type: Phaser.AUTO, parent: host, width: TR * C, height: TR * R, transparent: true, scene: makeScene(TR, L, hooks), banner: false, scale: { mode: Phaser.Scale.NONE, zoom: 1 / DPR }, input: { activePointers: 1 } });
   }
   function finish(win) {

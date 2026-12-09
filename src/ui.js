@@ -2045,7 +2045,7 @@
     if (!window.YJMatch || !profile) return;
     setScene('m3');
     $('scr-plaza').classList.remove('show');
-    AU.speakAs('ru', '歡迎來到消消樂！三朵一樣的花排一直線就會消掉喔。', settings.voice, true);
+    AU.speakAs('ru', '歡迎來到消消樂！三顆一樣的寶石排一直線就會消掉喔。', settings.voice, true);
     window.YJMatch.open({
       profile,
       toast,
