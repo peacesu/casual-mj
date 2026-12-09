@@ -1298,3 +1298,32 @@ body.land .mode-seg button{padding:6px 8px}
 .xq-board{aspect-ratio:10/11;width:min(100%, calc((100dvh - 250px) * 10 / 11), 600px)}
 .go-turn.warn{background:#ffebee;border-color:#e53935;color:#b71c1c}
 @media (orientation:landscape) and (max-height:560px){ .xq-board{width:min(calc((100dvh - 70px) * 10 / 11),520px)} }
+/* v49 象棋放大、級位 */
+.xq-scr .go-hud{padding:0 8px 2px}
+.xq-scr .go-opp img{width:38px;height:38px}
+.xq-scr .go-turn{padding:4px 10px}
+.xq-scr .go-board-wrap{padding:0 2px}
+.xq-board{aspect-ratio:9.24/10.24;width:min(100%, calc((100dvh - 190px) * 9.24 / 10.24), 680px);border-radius:6px}
+.xq-scr .go-tools{padding:6px 8px 10px}
+.xq-scr .go-tools button{min-height:50px}
+@media (orientation:landscape) and (max-height:560px){ .xq-board{width:min(calc((100dvh - 62px) * 9.24 / 10.24),560px)} }
+.xq-lvbadge{flex:none;width:46px;height:46px;border-radius:50%;background:#fdf1d6;border:3px solid #b71c1c;color:#b71c1c;font-weight:900;font-size:20px;display:flex;align-items:center;justify-content:center;line-height:1;font-family:'Noto Serif TC',serif}
+.xq-lvbadge small{font-size:11px;margin-left:1px}
+.xq-lvbadge.big{width:70px;height:70px;font-size:30px}
+.xq-grade{display:flex;gap:12px;align-items:center;text-align:left;margin:8px 0}
+.xq-grade > div{flex:1;min-width:0}
+.xq-grade small{display:block;color:#6b5236;font-size:14px;margin-top:2px}
+.xq-go{width:100%;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:1.1em}
+.xq-go small{font-size:13px;font-weight:700}
+.xq-place{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.xq-place button{min-height:44px;padding:0 12px;flex:0 0 auto}
+.xq-home details.fold small{font-size:13px;color:#6b5236}
+.xq-promo{display:flex;gap:10px;align-items:center;text-align:left;background:#fff8e1;border:2px solid #f2c230;border-radius:14px;padding:8px 10px;margin:8px 0}
+.xq-promo.big{background:#fff3c4;border-color:#e0a100;box-shadow:0 0 0 3px #ffe08a}
+.xq-promo img{width:56px;height:56px;border-radius:50%;flex:none;border:2px solid #c9a24a;background:#fff}
+.xq-promo p{margin:2px 0 0;font-size:.9em;line-height:1.45}
+.xq-rules{width:100%;border-collapse:collapse;font-size:.88em;text-align:left;margin:6px 0}
+.xq-rules td{padding:4px 6px;border-bottom:1px dashed #e5d3a8}
+.xq-rules td:first-child{white-space:nowrap;width:1%}
+.xq-rules i{font-style:normal;display:inline-flex;width:30px;height:30px;border-radius:50%;border:2px solid #222;align-items:center;justify-content:center;font-weight:900;background:#fdf1d6;margin-right:3px;font-family:'Noto Serif TC',serif}
+.xq-rules i.r{border-color:#b71c1c;color:#c62828}

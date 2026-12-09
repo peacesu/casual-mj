@@ -6,17 +6,22 @@
   const NAME = { 1: ['帥', '將'], 2: ['仕', '士'], 3: ['相', '象'], 4: ['傌', '馬'], 5: ['俥', '車'], 6: ['炮', '包'], 7: ['兵', '卒'] };
   const SAY = { 1: '帥', 2: '士', 3: '象', 4: '馬', 5: '車', 6: '炮', 7: '兵' };
   const VAL = [0, 6000, 120, 120, 270, 600, 285, 30];
-  const LV = {
-    easy: { name: '輕鬆', who: 'ru', av: 'avru', opp: '小如姐', prize: 10, undo: 99, hint: 99, desc: '會讓你，適合剛開始' },
-    normal: { name: '標準', who: 'dong', av: 'avdong', opp: '大東哥', prize: 20, undo: 3, hint: 3, desc: '會吃子也會防守' },
-    hard: { name: '高手', who: 'li', av: 'av05m', opp: '李伯伯', prize: 40, undo: 1, hint: 1, desc: '會多想好幾步' },
-  };
-  const DAY_PRIZE_CAP = 10;
+  // 銀家級位：30 級（最弱）→ 1 級（最強）。電腦強度由「想幾步」與「故意走鬆的程度」連續調整
+  function cfgFor(k) {
+    if (k === 'hint') return { d: 3, ms: 900, noise: 0 };
+    const t = (30 - k) / 29;
+    const d = k >= 25 ? 1 : k >= 15 ? 2 : k >= 6 ? 3 : 4;
+    return { d, ms: 300 + Math.round(t * 1700), noise: Math.round(420 * Math.pow(1 - t, 1.6)) };
+  }
+  const aidFor = k => k >= 21 ? 99 : k >= 11 ? 3 : 1;                 // 悔棋、提示次數
+  const prizeFor = k => 10 + (30 - k) * 2;                            // 首次通過該級的銀幣
+  const PRACTICE_PRIZE = 5, DAY_PRIZE_CAP = 10;
+  const PLACE = [20, 10];                                            // 定級賽：可直接挑戰的級
+  const OPP = { who: 'li', name: '榕樹下的棋友' };
   const LINES = {
-    ru: { start: ['我們慢慢下，想清楚再走。', '準備好了嗎？不急喔。'], check: ['將軍喔，小心你的帥。'], eat: ['這個子我吃了喔。'], lost: ['哎呀，被你吃掉了，下得好。'], win: ['我贏了這盤，你下得很好，再來一盤吧。'], lose: ['你贏了！下得真好。', '恭喜你，這盤很漂亮。'] },
-    dong: { start: ['來吧，楚河漢界見真章！', '象棋我可是很認真的喔！'], check: ['將軍！嘿嘿！', '將軍～小心喔！'], eat: ['吃！謝謝招待！', '這個我收下啦！'], lost: ['欸欸欸，我的子！', '被吃了，我要扳回來！'], win: ['耶！這盤我贏啦，再來一盤！'], lose: ['哇，您太強了，我輸得心服口服！', '厲害厲害，我要回去練練！'] },
-    li: { start: ['年輕時我在公園下過不少棋，來吧。', '下棋要看全盤，慢慢來。'], check: ['將軍。', '將你一軍。'], eat: ['這子，我收了。'], lost: ['嗯，這步走得好。'], win: ['承讓了，再來一盤？'], lose: ['好棋！老夫佩服。', '後生可畏，下得好。'] },
+    li: { start: ['來，下一盤。', '慢慢想，不急。'], check: ['將軍。', '將你一軍。'], eat: ['這子，我收了。'], lost: ['嗯，這步走得好。'], win: ['承讓了，再來一盤？'], lose: ['好棋！', '下得好，佩服。'] },
   };
+  const gradeName = g => g == null ? '未定級' : g <= 0 ? '1 級（已完成）' : `${g} 級`;
   const pick = a => a[Math.floor(Math.random() * a.length)];
 
   // ---------- 規則 ----------
@@ -148,7 +153,7 @@
   function bestMove(b0, s, lv) {
     const b = b0.slice(), ms = order(b, legal(b, s));
     if (!ms.length) return null;
-    const cfg = { easy: { d: 1, ms: 300, noise: 140 }, normal: { d: 3, ms: 900, noise: 12 }, hard: { d: 5, ms: 1800, noise: 0 } }[lv] || { d: 2, ms: 600, noise: 0 };
+    const cfg = cfgFor(lv);
     deadline = Date.now() + cfg.ms; stopped = false; nodes = 0;
     let best = ms[0], scores = new Map();
     for (let d = 1; d <= cfg.d; d++) {
@@ -178,9 +183,14 @@
   let ctx = null, root = null, st = null, busy = false;
   function xdata() {
     const p = ctx.profile;
-    if (!p.xq || typeof p.xq !== 'object') p.xq = { w: {}, l: {}, d: 0, games: 0, day: '', dayWins: 0, earned: 0 };
-    return p.xq;
+    if (!p.xq || typeof p.xq !== 'object') p.xq = {};
+    const d = p.xq;
+    d.w = d.w || {}; d.l = d.l || {}; d.games = d.games || 0; d.day = d.day || ''; d.dayWins = d.dayWins || 0; d.earned = d.earned || 0;
+    if (!('grade' in d)) d.grade = null;      // 目前級位（數字越小越強）；null = 未定級
+    d.cleared = d.cleared || {};             // 首次通過的級（領過首勝銀幣）
+    return d;
   }
+  const nextLv = d => d.grade == null ? 30 : Math.max(1, d.grade - 1);
 
   // ---------- 畫面 ----------
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -189,8 +199,8 @@
     root = document.createElement('div'); root.id = 'scr-xq'; root.className = 'm3-scr go-scr xq-scr';
     root.innerHTML = `<div class="m3-top go-top"><img class="home-logo" src="assets/icon-192.png" alt="回樂活小鎮" role="button" tabindex="0" id="xq-logo"><button class="m3-back" id="xq-back">← 樂活小鎮</button><div class="m3-title go-title">帥 榕樹象棋</div><div class="m3-coins" id="xq-coins"></div><button class="m3-set" id="xq-set" aria-label="象棋設定">⚙</button></div>
       <div class="go-hud" id="xq-hud"></div>
-      <div class="go-board-wrap"><svg class="go-board xq-board" id="xq-board" viewBox="0 0 10 11" role="img" aria-label="象棋棋盤"></svg></div>
-      <div class="go-tools"><button class="btn-pass" id="xq-undo">↩ 悔棋</button><button class="btn-pass" id="xq-hint">💡 提示</button><button class="btn-pass" id="xq-menu">☰ 換對手</button></div>
+      <div class="go-board-wrap"><svg class="go-board xq-board" id="xq-board" viewBox="0.38 0.38 9.24 10.24" role="img" aria-label="象棋棋盤"></svg></div>
+      <div class="go-tools"><button class="btn-pass" id="xq-undo">↩ 悔棋</button><button class="btn-pass" id="xq-hint">💡 提示</button><button class="btn-pass" id="xq-menu">☰ 選單</button></div>
       <div class="m3-ov" id="xq-ov"></div>`;
     document.body.appendChild(root);
     root.querySelector('#xq-back').onclick = () => close();
@@ -198,7 +208,7 @@
     root.querySelector('#xq-set').onclick = () => ctx.settings && ctx.settings();
     root.querySelector('#xq-undo').onclick = undo;
     root.querySelector('#xq-hint').onclick = hint;
-    root.querySelector('#xq-menu').onclick = () => { if (st && st.moves.length && !st.over && !confirm('這盤還沒下完，確定要換對手、重新開始嗎？')) return; chooser(); };
+    root.querySelector('#xq-menu').onclick = () => { if (st && st.moves.length && !st.over && !confirm('這盤還沒下完，回選單的話這盤不算。確定嗎？')) return; chooser(); };
     root.querySelector('#xq-board').addEventListener('click', onBoard);
     return root;
   }
@@ -206,14 +216,14 @@
   const view = i => st.me > 0 ? [cc(i), rr(i)] : [8 - cc(i), 9 - rr(i)];
   const unview = (x, y) => st.me > 0 ? y * 9 + x : (9 - y) * 9 + (8 - x);
   function hud() {
-    const L = LV[st.lv];
-    const turn = st.over ? (st.over === 'me' ? '🎉 你贏了' : st.over === 'ai' ? `${L.opp}贏了` : '和棋') : st.turn === st.me ? (st.check ? '⚠ 被將軍了！' : `輪到你（${st.me > 0 ? '紅' : '黑'}方）`) : `${L.opp}思考中…`;
-    root.querySelector('#xq-hud').innerHTML = `<div class="go-opp"><img src="assets/${L.av}.webp" alt=""><div><b>${L.opp}</b><small>${L.name}・執${st.me > 0 ? '黑' : '紅'}</small></div></div>
+    const turn = st.over ? (st.over === 'me' ? '🎉 你贏了' : st.over === 'ai' ? '電腦贏了' : '和棋') : st.turn === st.me ? (st.check ? '⚠ 被將軍了！' : `輪到你（${st.me > 0 ? '紅' : '黑'}方）`) : '電腦思考中…';
+    const tag = st.mode === 'place' ? '定級賽' : st.mode === 'practice' ? '練習' : '級位檢測';
+    root.querySelector('#xq-hud').innerHTML = `<div class="go-opp"><span class="xq-lvbadge">${st.lv}<small>級</small></span><div><b>${tag}</b><small>電腦 ${st.lv} 級</small></div></div>
       <div class="go-turn ${st.turn === st.me && !st.over ? 'me' : ''} ${st.check && st.turn === st.me && !st.over ? 'warn' : ''}">${turn}</div>`;
     root.querySelector('#xq-coins').innerHTML = `<i class="coin"></i>${ctx.profile.coins}`;
     const u = root.querySelector('#xq-undo'), h = root.querySelector('#xq-hint');
-    u.textContent = L.undo >= 99 ? '↩ 悔棋' : `↩ 悔棋 ×${st.undo}`;
-    h.textContent = L.hint >= 99 ? '💡 提示' : `💡 提示 ×${st.hint}`;
+    u.textContent = st.undo >= 99 ? '↩ 悔棋' : `↩ 悔棋 ×${st.undo}`;
+    h.textContent = st.hint >= 99 ? '💡 提示' : `💡 提示 ×${st.hint}`;
     const myTurn = !st.over && st.turn === st.me && !busy;
     u.disabled = !myTurn || st.undo <= 0 || st.moves.length < (st.me > 0 ? 2 : 3);
     h.disabled = !myTurn || st.hint <= 0;
@@ -233,8 +243,8 @@
       const p = st.b[i]; if (!p) continue;
       const [x, y] = view(i), red = p > 0, sel = st.sel === i;
       const chk = Math.abs(p) === K && st.check && (p > 0 ? 1 : -1) === st.turn;
-      h += `<g transform="translate(${x + 1} ${y + 1})${sel ? ' scale(1.12)' : ''}"><circle r=".45" fill="${sel ? '#fff3b0' : '#fdf1d6'}" stroke="${chk ? '#e53935' : red ? '#b71c1c' : '#222'}" stroke-width="${chk ? .1 : .06}"/><circle r=".37" fill="none" stroke="${red ? '#c62828' : '#333'}" stroke-width=".025"/>
-        <text y=".2" font-size=".56" text-anchor="middle" font-weight="900" font-family="'Noto Serif TC','Noto Sans TC',serif" fill="${red ? '#c62828' : '#1a1a1a'}">${NAME[Math.abs(p)][red ? 0 : 1]}</text></g>`;
+      h += `<g transform="translate(${x + 1} ${y + 1})${sel ? ' scale(1.12)' : ''}"><circle r=".47" fill="${sel ? '#fff3b0' : '#fdf1d6'}" stroke="${chk ? '#e53935' : red ? '#b71c1c' : '#222'}" stroke-width="${chk ? .1 : .06}"/><circle r=".39" fill="none" stroke="${red ? '#c62828' : '#333'}" stroke-width=".025"/>
+        <text y=".225" font-size=".64" text-anchor="middle" font-weight="900" font-family="'Noto Serif TC','Noto Sans TC',serif" fill="${red ? '#c62828' : '#1a1a1a'}">${NAME[Math.abs(p)][red ? 0 : 1]}</text></g>`;
     }
     if (st.sel != null) for (const m of st.targets) { const [x, y] = view(m % 100); h += st.b[m % 100] ? `<circle cx="${x + 1}" cy="${y + 1}" r=".5" fill="none" stroke="#e0a100" stroke-width=".1"/>` : `<circle cx="${x + 1}" cy="${y + 1}" r=".16" fill="#e0a100" opacity=".9"/>`; }
     svg.innerHTML = h;
@@ -267,7 +277,7 @@
     st.turn = -st.turn;
     st.check = inCheck(st.b, st.turn);
     ctx.sound(cap ? 'cap' : 'stone');
-    const L = LV[st.lv];
+    const L = OPP;
     const replies = legal(st.b, st.turn);
     if (!replies.length) st.over = st.turn === st.me ? 'ai' : 'me';
     else if (st.quiet >= 120 || st.moves.length >= 400) st.over = 'draw';
@@ -303,7 +313,7 @@
     if (!st || st.over || busy || st.hint <= 0) return;
     busy = true; hud();
     setTimeout(() => {
-      const m = bestMove(st.b, st.me, 'normal'); busy = false;
+      const m = bestMove(st.b, st.me, 'hint'); busy = false;
       if (m == null) return hud();
       st.hint--; st.hintM = m;
       const f = (m / 100) | 0; st.sel = f; st.targets = legal(st.b, st.me).filter(x => ((x / 100) | 0) === f);
@@ -312,51 +322,88 @@
     }, 50);
   }
   function finish() {
-    const L = LV[st.lv], d = xdata(), today = ctx.today();
+    const d = xdata(), today = ctx.today(), k = st.lv, L = OPP;
     if (d.day !== today) { d.day = today; d.dayWins = 0; }
-    d.games = (d.games || 0) + 1;
-    let prize = 0, note = '';
-    if (st.over === 'me') {
-      d.w[st.lv] = (d.w[st.lv] || 0) + 1;
-      if (d.dayWins < DAY_PRIZE_CAP) { prize = L.prize; d.dayWins++; d.earned = (d.earned || 0) + prize; }
-      else note = `今天已贏 ${DAY_PRIZE_CAP} 盤，銀幣明天再領`;
-      ctx.speak(L.who, pick(LINES[L.who].lose));
-    } else if (st.over === 'ai') { d.l[st.lv] = (d.l[st.lv] || 0) + 1; ctx.speak(L.who, pick(LINES[L.who].win)); }
-    else d.d = (d.d || 0) + 1;
+    d.games++;
+    let prize = 0, note = '', promo = null;
+    const win = st.over === 'me';
+    if (win) {
+      d.w[k] = (d.w[k] || 0) + 1;
+      if (st.mode !== 'practice' && (d.grade == null || k < d.grade)) { promo = { from: d.grade, to: k }; d.grade = k; }
+      if (!d.cleared[k] && st.mode !== 'practice') { prize = prizeFor(k); d.cleared[k] = 1; }
+      else if (d.dayWins < DAY_PRIZE_CAP) { prize = PRACTICE_PRIZE; d.dayWins++; }
+      else note = `今天練習已贏 ${DAY_PRIZE_CAP} 盤，銀幣明天再領`;
+      d.earned += prize;
+      if (!promo) ctx.speak(L.who, pick(LINES[L.who].lose));
+    } else if (st.over === 'ai') { d.l[k] = (d.l[k] || 0) + 1; ctx.speak(L.who, pick(LINES[L.who].win)); }
     if (prize) ctx.grant(prize);
-    const extra = ctx.onEnd ? ctx.onEnd({ win: st.over === 'me', lv: st.lv }) : '';
+    const extra = ctx.onEnd ? ctx.onEnd({ win, lv: k, promo }) : '';
     ctx.save(); hud();
     const why = st.over === 'draw' ? '雙方很久都沒吃子，算和棋' : st.check ? '將死' : '困斃（沒有棋可以走）';
-    const title = st.over === 'me' ? '🎉 你贏了！' : st.over === 'ai' ? `${L.opp}贏了這盤` : '🤝 和棋';
-    intro(`<h2>${title}</h2><p class="m3-big">${why}・共 ${Math.ceil(st.moves.length / 2)} 回合</p>
+    // 重要晉級：大東哥出場；一般晉級：小如姐恭喜
+    let promoHTML = '';
+    if (promo) {
+      const big = k === 20 || k === 10 || k === 1 || promo.from == null;
+      const host = big ? { who: 'dong', av: 'avdong', n: '大東哥' } : { who: 'ru', av: 'avru', n: '小如姐' };
+      const line = k === 1 ? '恭喜！你已經是銀家 1 級棋士，級位檢測全部完成！下一步可以挑戰切磋賽。'
+        : promo.from == null ? `恭喜定級！你現在是銀家 ${k} 級，繼續往上挑戰吧！`
+        : big ? `太厲害了！升上 ${k} 級，已經是${k <= 10 ? '進階' : '中級'}棋友了！` : `恭喜升上 ${k} 級，下一關是 ${k - 1} 級。`;
+      ctx.speak(host.who, line);
+      promoHTML = `<div class="xq-promo ${big ? 'big' : ''}"><img src="assets/${host.av}.webp" alt=""><div><b>${host.n}</b><p>${line}</p></div></div>`;
+    }
+    const title = win ? (promo ? `🎉 晉升 ${k} 級！` : '🎉 你贏了！') : st.over === 'ai' ? '這盤電腦贏了' : '🤝 和棋';
+    const nx = nextLv(d);
+    const btns = win && st.mode !== 'practice' && d.grade > 1 ? [['look', '看棋盤'], ['menu', '回選單'], ['next', `挑戰 ${nx} 級 ▶`]]
+      : win ? [['look', '看棋盤'], ['menu', '回選單']] : [['look', '看棋盤'], ['menu', '回選單'], ['again', '再試一次']];
+    intro(`<h2>${title}</h2><p class="m3-big">${why}・共 ${Math.ceil(st.moves.length / 2)} 回合</p>${promoHTML}
       ${prize ? `<p class="go-prize"><i class="coin"></i> +${prize} 銀幣</p>` : ''}${note ? `<p class="label-sm">${note}</p>` : ''}${extra || ''}
-      <p class="label-sm">戰績（${L.name}）：贏 ${d.w[st.lv] || 0} 盤・輸 ${d.l[st.lv] || 0} 盤</p>`,
-      [['look', '看棋盤'], ['menu', '換對手'], ['again', '再來一盤']]).then(k => {
-      if (k === 'again') newGame(st.lv, -st.me);
-      else if (k === 'menu') chooser();
+      ${!win ? '<p class="label-sm">沒關係，輸了不會降級，想好再挑戰一次。</p>' : ''}
+      <p class="label-sm">目前級位：<b>${gradeName(d.grade)}</b></p>`, btns).then(b => {
+      if (b === 'next') newGame(nx, st.me, 'rank');
+      else if (b === 'again') newGame(k, st.me, st.mode);
+      else if (b === 'menu') chooser();
     });
   }
-  function newGame(lv, me) {
-    const L = LV[lv];
-    st = { lv, me, b: START.slice(), moves: [], turn: 1, over: null, sel: null, targets: [], hintM: null, check: false, quiet: 0, undo: L.undo, hint: L.hint };
-    ctx.profile.xqLast = { lv, me };
+  function newGame(lv, me, mode) {
+    const a = aidFor(lv);
+    st = { lv, me, mode: mode || 'rank', b: START.slice(), moves: [], turn: 1, over: null, sel: null, targets: [], hintM: null, check: false, quiet: 0, undo: a, hint: a };
+    ctx.profile.xqLast = { me };
     draw(); hud();
-    ctx.speak(L.who, pick(LINES[L.who].start));
+    ctx.speak(OPP.who, pick(LINES[OPP.who].start));
     if (me < 0) aiTurn();
   }
+  function rules() {
+    ctx.speak('ru', '我來教你：點自己的棋子，會出現可以走的位置，再點一下就走過去。把對方的將將死就贏了。');
+    intro(`<div class="xq-promo"><img src="assets/avru.webp" alt=""><div><b>小如姐</b><p>點自己的棋子，會出現可以走的金色圓點，再點一下就走過去；把對方的「將（帥）」將死就贏。</p></div></div>
+      <table class="xq-rules"><tr><td><i class="r">帥</i><i>將</i></td><td>九宮裡一次一格</td></tr><tr><td><i class="r">仕</i><i>士</i></td><td>九宮裡斜走一格</td></tr>
+      <tr><td><i class="r">相</i><i>象</i></td><td>走田字、不能過河、塞象眼</td></tr><tr><td><i class="r">傌</i><i>馬</i></td><td>走日字、拐馬腳</td></tr>
+      <tr><td><i class="r">俥</i><i>車</i></td><td>直線走、不限格數</td></tr><tr><td><i class="r">炮</i><i>包</i></td><td>直線走、吃子要隔一個子</td></tr>
+      <tr><td><i class="r">兵</i><i>卒</i></td><td>往前一格，過河後可左右</td></tr></table>`, [['ok', '知道了']]).then(() => chooser());
+  }
   function chooser() {
-    const last = ctx.profile.xqLast || { lv: 'easy', me: 1 }, d = xdata();
-    let lv = last.lv, me = last.me;
+    const d = xdata(), nx = nextLv(d);
+    let me = (ctx.profile.xqLast && ctx.profile.xqLast.me) || 1;
     const ov = root.querySelector('#xq-ov');
+    if (!d.seenRules) { d.seenRules = 1; ctx.save(); return rules(); }
     const render = () => {
-      ov.innerHTML = `<div class="m3-card go-card"><h2>帥 榕樹象棋</h2><p class="label-sm">點自己的棋子，會出現可以走的位置，再點一下就走過去。把對方的將（帥）將死就贏。</p>
-        <div class="go-pick">${Object.entries(LV).map(([k, L]) => `<button data-lv="${k}" class="${lv === k ? 'on' : ''}"><img src="assets/${L.av}.webp" alt=""><b>${L.opp}</b><small>${L.name}・${L.desc}</small><small class="go-pz">贏了 +${L.prize}・已贏 ${d.w[k] || 0} 盤</small></button>`).join('')}</div>
-        <div class="go-side"><span>我要</span><button data-me="1" class="${me > 0 ? 'on' : ''}"><b style="color:#c62828">帥</b> 紅方（先走）</button><button data-me="-1" class="${me < 0 ? 'on' : ''}"><b>將</b> 黑方（後走）</button></div>
-        <div class="row-btns"><button class="btn-pass" data-k="exit">回小鎮</button><button class="btn-primary" data-k="go">開始 ▶</button></div></div>`;
-      ov.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { lv = b.dataset.lv; ctx.sound('tick'); render(); });
-      ov.querySelectorAll('[data-me]').forEach(b => b.onclick = () => { me = +b.dataset.me; ctx.sound('tick'); render(); });
+      const place = PLACE.filter(p => d.grade == null || d.grade > p);
+      const cleared = Object.keys(d.cleared).map(Number).sort((a, b) => b - a);
+      const done = d.grade === 1;
+      ov.innerHTML = `<div class="m3-card go-card xq-home"><h2>榕樹象棋・級位檢測</h2>
+        <div class="xq-grade"><span class="xq-lvbadge big">${d.grade == null ? '—' : d.grade}<small>${d.grade == null ? '' : '級'}</small></span>
+          <div><b>${d.grade == null ? '還沒定級' : `銀家 ${d.grade} 級`}</b><div class="lv-bar big"><i style="width:${d.grade == null ? 0 : Math.round((30 - d.grade + 1) / 30 * 100)}%"></i></div>
+          <small>${done ? '30 關全部完成！切磋賽即將開放' : `下一關：挑戰電腦 ${nx} 級，贏了升 ${nx} 級`}</small></div></div>
+        ${done ? '' : `<button class="btn-primary xq-go" data-k="go">挑戰 ${nx} 級 ▶<small>首勝 +${prizeFor(nx)} 銀幣</small></button>`}
+        ${place.length ? `<details class="fold"><summary>會下棋？直接定級（跳級挑戰）</summary><div class="xq-place">${place.map(p => `<button class="btn-pass" data-place="${p}">挑戰 ${p} 級</button>`).join('')}</div><small>贏了直接定為該級；輸了不影響，隨時可再挑戰。</small></details>` : ''}
+        ${cleared.length ? `<details class="fold"><summary>自由練習（已通過的級，不升級）</summary><div class="xq-place">${cleared.slice(0, 30).map(p => `<button class="btn-pass" data-prac="${p}">${p} 級</button>`).join('')}</div><small>練習贏棋 +${PRACTICE_PRIZE} 銀幣（每天前 ${DAY_PRIZE_CAP} 盤）。</small></details>` : ''}
+        <div class="go-side"><span>我要</span><button data-me="1" class="${me > 0 ? 'on' : ''}"><b style="color:#c62828">帥</b> 紅（先）</button><button data-me="-1" class="${me < 0 ? 'on' : ''}"><b>將</b> 黑（後）</button></div>
+        <div class="row-btns"><button class="btn-pass" data-k="exit">回小鎮</button><button class="btn-pass" data-k="rules">走法說明</button></div></div>`;
+      ov.querySelectorAll('[data-me]').forEach(b => b.onclick = () => { me = +b.dataset.me; ctx.profile.xqLast = { me }; ctx.sound('tick'); render(); });
       ov.querySelector('[data-k=exit]').onclick = () => { ov.classList.remove('show'); close(true); };
-      ov.querySelector('[data-k=go]').onclick = () => { ov.classList.remove('show'); newGame(lv, me); };
+      ov.querySelector('[data-k=rules]').onclick = () => rules();
+      const go = ov.querySelector('[data-k=go]'); if (go) go.onclick = () => { ov.classList.remove('show'); newGame(nx, me, 'rank'); };
+      ov.querySelectorAll('[data-place]').forEach(b => b.onclick = () => { ov.classList.remove('show'); newGame(+b.dataset.place, me, 'place'); });
+      ov.querySelectorAll('[data-prac]').forEach(b => b.onclick = () => { ov.classList.remove('show'); newGame(+b.dataset.prac, me, 'practice'); });
     };
     render(); ov.classList.add('show');
   }
@@ -377,8 +424,8 @@
   function open(c) {
     ctx = c; ensureRoot(); root.classList.add('show');
     xdata();
-    st = { lv: 'easy', me: 1, b: START.slice(), moves: [], turn: 1, over: null, sel: null, targets: [], undo: 0, hint: 0, check: false, quiet: 0 };
+    st = { lv: 30, me: 1, mode: 'rank', b: START.slice(), moves: [], turn: 1, over: null, sel: null, targets: [], undo: 0, hint: 0, check: false, quiet: 0 };
     draw(); hud(); chooser();
   }
-  window.YJXiangqi = { open, close, _ai: { legal, bestMove, inCheck, START, pseudo }, _st: () => st };
+  window.YJXiangqi = { open, close, _ai: { legal, bestMove, inCheck, START, pseudo, cfgFor }, _st: () => st };
 })();
