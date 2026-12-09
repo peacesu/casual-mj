@@ -1368,6 +1368,14 @@ body.land .mode-seg button{padding:6px 8px}
 .sg-day.today{box-shadow:0 0 0 3px #f2c230}
 .sg-day:nth-child(7){grid-column:span 2;background:#fff3c4}
 .sg-fix{margin:10px 0 4px;padding:8px 10px;border-radius:12px;background:#fff1f0;border:2px solid #ef9a9a;font-size:.88em;line-height:1.5}
+/* v52 任務分頁 */
+.wk-tabs{display:flex;gap:4px;margin:0 0 8px;border-bottom:2px solid #e8d3a0}
+.wk-tabs button{flex:1 1 0;min-width:0;min-height:46px;padding:0 2px;border:2px solid #e8d3a0;border-bottom:none;border-radius:12px 12px 0 0;background:#f3e9d2;color:#6b5236;font-weight:800;font-size:.8em;position:relative;white-space:nowrap;margin-bottom:-2px}
+.wk-tabs button.on{background:#fffaf0;color:#3d2a00;border-color:#e0a100;border-bottom:2px solid #fffaf0}
+.tab-dot{position:absolute;top:5px;right:6px;width:10px;height:10px;border-radius:50%;background:#e53935}
+.nb-other-h{margin:8px 0 2px;font-size:.8em;color:#558b2f;font-weight:800}
+.fs-n{color:#8a6416;font-weight:700;margin-left:2px}
+.fs-all{width:100%;margin-top:8px;min-height:52px}
 </style>
 </head>
 <body>
@@ -4253,7 +4261,7 @@ body.land .mode-seg button{padding:6px 8px}
 </script>
 <script>// ================= v44 五子棋（銀家自行開發；規則：自由五子棋，連成五子以上即勝） =================
 (function () {
-  const N = 13;                       // 13 路棋盤：手機上格子夠大，一盤 10–15 分鐘
+  let N = 11;                         // 預設 11 路（格子大）；設定可改 13 路
   const LV = {
     easy: { name: '輕鬆', who: 'ru', av: 'avru', opp: '小如姐', prize: 10, undo: 99, hint: 99, desc: '會讓你，適合剛開始' },
     normal: { name: '標準', who: 'dong', av: 'avdong', opp: '大東哥', prize: 20, undo: 3, hint: 3, desc: '會攻也會守' },
@@ -4391,7 +4399,7 @@ body.land .mode-seg button{padding:6px 8px}
     root = document.createElement('div'); root.id = 'scr-go'; root.className = 'm3-scr go-scr';
     root.innerHTML = `<div class="m3-top go-top"><img class="home-logo" src="assets/icon-192.png" alt="回樂活小鎮" role="button" tabindex="0" id="go-logo"><button class="m3-back" id="go-back">← 樂活小鎮</button><div class="m3-title go-title">⚫ 五子棋</div><div class="m3-coins" id="go-coins"></div><button class="m3-set" id="go-set" aria-label="五子棋設定">⚙</button></div>
       <div class="go-hud" id="go-hud"></div>
-      <div class="go-board-wrap"><svg class="go-board" id="go-board" viewBox="0 0 ${N + 1} ${N + 1}" role="img" aria-label="五子棋棋盤"></svg></div>
+      <div class="go-board-wrap"><svg class="go-board" id="go-board" viewBox="0 0 12 12" role="img" aria-label="五子棋棋盤"></svg></div>
       <div class="go-tools"><button class="btn-pass" id="go-undo">↩ 悔棋</button><button class="btn-pass" id="go-hint">💡 提示</button><button class="btn-primary" id="go-put" disabled>✔ 下這裡</button></div>
       <div class="m3-ov" id="go-ov"></div>`;
     document.body.appendChild(root);
@@ -4404,7 +4412,7 @@ body.land .mode-seg button{padding:6px 8px}
     root.querySelector('#go-board').addEventListener('click', onBoard);
     return root;
   }
-  const opt = () => Object.assign({ tap2: true }, ctx.profile.goOpt || {});
+  const opt = () => Object.assign({ tap2: true, size: 11 }, ctx.profile.goOpt || {});
   function hud() {
     const L = LV[st.lv], mine = st.me === 1 ? '黑' : '白';
     const turn = st.over ? (st.over === 'me' ? '🎉 你贏了' : st.over === 'ai' ? `${L.opp}贏了` : '平手') : st.turn === st.me ? `輪到你下${mine}子` : `${L.opp}思考中…`;
@@ -4421,18 +4429,22 @@ body.land .mode-seg button{padding:6px 8px}
   }
   function draw() {
     const svg = root.querySelector('#go-board');
-    let h = `<rect x="0" y="0" width="${N + 1}" height="${N + 1}" rx=".25" fill="#e8c27a"/>`;
-    for (let i = 1; i <= N; i++) h += `<line x1="1" y1="${i}" x2="${N}" y2="${i}" stroke="#6b4a1a" stroke-width=".04"/><line x1="${i}" y1="1" x2="${i}" y2="${N}" stroke="#6b4a1a" stroke-width=".04"/>`;
-    [[4, 4], [10, 4], [7, 7], [4, 10], [10, 10]].forEach(([x, y]) => { h += `<circle cx="${x}" cy="${y}" r=".11" fill="#6b4a1a"/>`; });
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const v = st.b[y][x]; if (!v) continue;
-      h += `<circle cx="${x + 1}" cy="${y + 1}" r=".44" fill="${v === 1 ? '#1d1d1d' : '#fbfbf6'}" stroke="${v === 1 ? '#000' : '#9a9a8a'}" stroke-width=".04"/>`;
-    }
+    const m = .42;  // 四周只留 0.58 格
+    svg.setAttribute('viewBox', `${m} ${m} ${N + 1 - 2 * m} ${N + 1 - 2 * m}`);
+    let h = `<defs><radialGradient id="gsB" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#7a7a7a"/><stop offset=".35" stop-color="#2b2b2b"/><stop offset="1" stop-color="#050505"/></radialGradient>
+      <radialGradient id="gsW" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#f1efe6"/><stop offset="1" stop-color="#bdb8a8"/></radialGradient>
+      <linearGradient id="gbd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0cf8c"/><stop offset="1" stop-color="#ddb36a"/></linearGradient></defs>`;
+    h += `<rect x="${m}" y="${m}" width="${N + 1 - 2 * m}" height="${N + 1 - 2 * m}" rx=".22" fill="url(#gbd)"/>`;
+    for (let i = 1; i <= N; i++) h += `<line x1="1" y1="${i}" x2="${N}" y2="${i}" stroke="#6b4a1a" stroke-width=".035"/><line x1="${i}" y1="1" x2="${i}" y2="${N}" stroke="#6b4a1a" stroke-width=".035"/>`;
+    const a = N >= 13 ? 4 : 3, c = (N + 1) / 2, z = N + 1 - a;
+    [[a, a], [z, a], [c, c], [a, z], [z, z]].forEach(([x, y]) => { h += `<circle cx="${x}" cy="${y}" r=".1" fill="#6b4a1a"/>`; });
+    const stone = (x, y, v, extra = '') => `<g ${extra}><circle cx="${x + 1.04}" cy="${y + 1.07}" r=".46" fill="rgba(60,35,5,.35)"/><circle cx="${x + 1}" cy="${y + 1}" r=".46" fill="url(#gs${v === 1 ? 'B' : 'W'})" stroke="${v === 1 ? '#000' : '#a8a493'}" stroke-width=".02"/></g>`;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const v = st.b[y][x]; if (v) h += stone(x, y, v); }
     const last = st.moves[st.moves.length - 1];
-    if (last) h += `<circle cx="${last[0] + 1}" cy="${last[1] + 1}" r=".13" fill="#e53935"/>`;
-    if (st.hintAt) h += `<circle class="go-hintc" cx="${st.hintAt[0] + 1}" cy="${st.hintAt[1] + 1}" r=".46" fill="none" stroke="#2e7d32" stroke-width=".09" stroke-dasharray=".18 .1"/>`;
-    if (st.pend) h += `<circle cx="${st.pend[0] + 1}" cy="${st.pend[1] + 1}" r=".44" fill="${st.me === 1 ? '#1d1d1d' : '#fbfbf6'}" opacity=".55" stroke="#e0a100" stroke-width=".08"/>`;
-    if (st.winLine) { const a = st.winLine[0], z = st.winLine[st.winLine.length - 1]; h += `<line x1="${a[0] + 1}" y1="${a[1] + 1}" x2="${z[0] + 1}" y2="${z[1] + 1}" stroke="#e53935" stroke-width=".14" stroke-linecap="round" opacity=".85"/>`; }
+    if (last) h += `<circle cx="${last[0] + 1}" cy="${last[1] + 1}" r=".12" fill="#e53935"/>`;
+    if (st.hintAt) h += `<circle class="go-hintc" cx="${st.hintAt[0] + 1}" cy="${st.hintAt[1] + 1}" r=".48" fill="none" stroke="#2e7d32" stroke-width=".09" stroke-dasharray=".18 .1"/>`;
+    if (st.pend) h += stone(st.pend[0], st.pend[1], st.me, 'opacity=".55"') + `<circle cx="${st.pend[0] + 1}" cy="${st.pend[1] + 1}" r=".48" fill="none" stroke="#e0a100" stroke-width=".08"/>`;
+    if (st.winLine) { const p0 = st.winLine[0], p1 = st.winLine[st.winLine.length - 1]; h += `<line x1="${p0[0] + 1}" y1="${p0[1] + 1}" x2="${p1[0] + 1}" y2="${p1[1] + 1}" stroke="#e53935" stroke-width=".14" stroke-linecap="round" opacity=".85"/>`; }
     svg.innerHTML = h;
   }
   function onBoard(e) {
@@ -4517,6 +4529,7 @@ body.land .mode-seg button{padding:6px 8px}
   }
   function newGame(lv, me) {
     const L = LV[lv];
+    N = opt().size === 13 ? 13 : 11;
     st = { lv, me, b: Array.from({ length: N }, () => Array(N).fill(0)), moves: [], turn: 1, over: null, pend: null, hintAt: null, winLine: null, undo: L.undo, hint: L.hint };
     ctx.profile.goLast = { lv, me };
     draw(); hud();
@@ -4544,9 +4557,11 @@ body.land .mode-seg button{padding:6px 8px}
     const ov = root.querySelector('#go-ov'), o = opt();
     ov.innerHTML = `<div class="m3-card go-card"><h2>⚙ 五子棋設定</h2>
       <div class="set-row"><span>下棋方式</span><div class="seg"><button data-t="1" class="${o.tap2 ? 'on' : ''}">點兩下確認</button><button data-t="0" class="${o.tap2 ? '' : 'on'}">點一下就下</button></div></div>
+      <div class="set-row"><span>棋盤大小</span><div class="seg"><button data-sz="11" class="${o.size !== 13 ? 'on' : ''}">11 路（格子大）</button><button data-sz="13" class="${o.size === 13 ? 'on' : ''}">13 路（標準）</button></div></div>
       <p class="label-sm">「點兩下確認」：第一下先出現半透明棋子，再點一次同一點（或按「下這裡」）才下，比較不會下錯。</p>
       <div class="row-btns"><button class="btn-pass" data-k="sys">聲音與字體</button><button class="btn-pass" data-k="new">換對手／重下</button><button class="btn-primary" data-k="ok">好了</button></div></div>`;
     ov.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { ctx.profile.goOpt = Object.assign(opt(), { tap2: b.dataset.t === '1' }); ctx.save(); showSet(); hud(); });
+    ov.querySelectorAll('[data-sz]').forEach(b => b.onclick = () => { ctx.profile.goOpt = Object.assign(opt(), { size: +b.dataset.sz }); ctx.save(); ctx.toast('棋盤大小下一盤開始生效'); showSet(); });
     ov.querySelector('[data-k=ok]').onclick = () => ov.classList.remove('show');
     ov.querySelector('[data-k=sys]').onclick = () => { ov.classList.remove('show'); ctx.settings && ctx.settings(); };
     ov.querySelector('[data-k=new]').onclick = () => { if (st && st.moves.length && !st.over && !confirm('這盤還沒下完，確定要重新開始嗎？')) return; chooser(); };
@@ -4569,6 +4584,7 @@ body.land .mode-seg button{padding:6px 8px}
   function open(c) {
     ctx = c; ensureRoot(); root.classList.add('show');
     gdata();
+    N = opt().size === 13 ? 13 : 11;
     st = { lv: 'easy', me: 1, b: Array.from({ length: N }, () => Array(N).fill(0)), moves: [], turn: 1, over: null, undo: 0, hint: 0 };
     draw(); hud(); chooser();
   }
@@ -5240,7 +5256,7 @@ body.land .mode-seg button{padding:6px 8px}
   const Acc = window.YJAccount;
   let profile = null;
   game.players[0].coins = 0;
-  const KIND_TXT = { quiz: '每日一題', mission: '牌型任務', arena: '節慶擂台過關', match: '一圈賽名次獎勵', badge: '勳章獎勵', redpack: '福氣紅包', academy: '學堂獎勵', newbie: '新手禮', m3: '消消樂坊', go: '五子棋', xq: '榕樹象棋', xqticket: '象棋跳級券', sign: '連續簽到加碼', lvup: '升級禮', shop: '商店', daily: '每日簽到', aid: '麻將館補滿 300', win: '胡牌', self: '自摸', deal: '放槍', paid: '被自摸', other: '別家胡', draw: '流局' };
+  const KIND_TXT = { quiz: '每日一題', mission: '牌型任務', arena: '節慶擂台過關', match: '一圈賽名次獎勵', badge: '勳章獎勵', redpack: '福氣紅包', academy: '學堂獎勵', newbie: '新手禮', m3: '消消樂坊', go: '五子棋', xq: '榕樹象棋', xqticket: '象棋跳級券', sign: '連續簽到加碼', fest: '節慶任務', lvup: '升級禮', shop: '商店', daily: '每日簽到', aid: '麻將館補滿 300', win: '胡牌', self: '自摸', deal: '放槍', paid: '被自摸', other: '別家胡', draw: '流局' };
 
   // ---------- 事件 ----------
   function onEvent(type, d) {
@@ -5752,7 +5768,7 @@ body.land .mode-seg button{padding:6px 8px}
       let kind = 'draw';
       if (r.type === 'win') kind = r.seat === 0 ? (r.selfDraw ? 'self' : 'win') : (r.selfDraw ? 'paid' : (r.from === 0 ? 'deal' : 'other'));
       const myTai = r.type === 'win' && r.seat === 0 ? r.tai + (r.seat === r.dealerSeat ? r.dealerTai : 0) : 0;
-      signActivity();
+      signActivity(); festTrack('mj');
       Acc.recordRound(profile, { kind, delta: delta[0], tai: myTai, coins: P[0].coins, mode: settings.mode, sec: ui.roundStart ? (Date.now() - ui.roundStart) / 1000 : 0 });
       const nb = roundBadges(r, myTai).concat(ui.pendingBadges || []); ui.pendingBadges = [];
       const ms = weeklyProgress(r, { kind, myTai, iWon: r.type === 'win' && r.seat === 0, mp: MPON });
@@ -6552,6 +6568,7 @@ body.land .mode-seg button{padding:6px 8px}
     { id: 'quiz7', ch: '題', name: '天天動腦', desc: '每日一題累計答對 7 題' },
     { id: 'newbie1', ch: '茶', name: '初入茶館', desc: '完成新手教學麻將' },
     { id: 'newbie7', ch: '鄰', name: '銀家新鄰居', desc: '完成新手七日任務' },
+    { id: 'xmas', ch: '聖', name: '聖誕快樂', desc: '完成聖誕節慶任務' },
     { id: 'xqstep', ch: '步', name: '一步一腳印', desc: '象棋 30 關一關一關打完、沒有跳關' },
   ];
   const BADGE_BY_ID = Object.fromEntries(BADGES.map(b => [b.id, b]));
@@ -7050,8 +7067,8 @@ body.land .mode-seg button{padding:6px 8px}
       const x = dayHTML(di);
       return `<details class="nb-day ${x.open ? '' : 'locked'}" ${x.claimable ? 'open' : ''}><summary>第 ${di + 1} 天${x.open ? (x.claimable ? '・🎁 可領' : '') : '（還沒開放）'}${di === 6 ? '・全完成送勳章' : ''}</summary>${x.open ? x.items : ''}</details>`;
     }).join('');
-    return `<div class="nb-box"><details class="nb-day" ${todayClaim ? 'open' : ''}><summary class="nb-title">🌱 新手第 ${d + 1} 天　<b>${todayDone}/${todayAll}</b>${todayClaim ? '・🎁 可領' : ''}　<small>看任務</small></summary>${today.items}</details>
-      <details class="nb-more" ${otherClaim ? 'open' : ''}><summary>其他天（7 天全完成送勳章「銀家新鄰居」）${otherClaim ? '・🎁 可領' : ''}</summary>${others}</details></div>`;
+    return `<div class="nb-box"><details class="nb-day" open><summary class="nb-title">🌱 新手第 ${d + 1} 天　<b>${todayDone}/${todayAll}</b>${todayClaim ? '・🎁 可領' : ''}</summary>${today.items}</details>
+      <p class="nb-other-h">其他天（7 天全完成送勳章「銀家新鄰居」）</p>${others}</div>`;
   }
   function bindNewbie(root, rerender) {
     root.querySelectorAll('.nb-claim').forEach(btn => btn.addEventListener('click', () => {
@@ -7082,7 +7099,7 @@ body.land .mode-seg button{padding:6px 8px}
       speak: (who, text) => AU.speakAs(who, text, settings.voice, false),
       sound: (kind, combo) => { if (kind === 'pop') tick(520 + Math.min(combo || 1, 5) * 90, .08); else if (kind === 'no') tick(220, .06); else tick(700, .03); },
       onWin: ({ lv, stars, first }) => {
-        signActivity();
+        signActivity(); festTrack('m3');
         const gx = addXP(8 + (stars >= 3 ? 4 : 0), true);
         const html = weeklyProgress({}, { m3: true, lv, stars, first }) + `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>`;
         const n = profile.newbie;
@@ -7108,7 +7125,7 @@ body.land .mode-seg button{padding:6px 8px}
     if (gap === 1) { g.streak++; g.fix = null; }
     else if (gap >= 2 && gap <= 3 && g.streak > 0) { g.fix = { prev: g.streak, date: d, miss: gap - 1 }; g.streak = 1; }   // 斷 1–2 天：今天玩一局就能接回
     else { g.streak = 1; g.fix = null; }
-    g.last = d;
+    g.last = d; festTrack('sign');
     const b = SIGN_BONUS[cyc(g.streak)];
     if (b) { Acc.grant(profile, b, 'sign'); setTimeout(() => toast(`📅 連續簽到第 ${cyc(g.streak)} 天，加碼 +${b} 銀幣`), 1600); }
     Acc.save(profile);
@@ -7128,18 +7145,65 @@ body.land .mode-seg button{padding:6px 8px}
     const g = signData(), d = Acc.today();
     if (g.shown === d || !g.last) return false;
     g.shown = d; Acc.save(profile);
-    const pos = cyc(g.streak);
     const sh = $('result-sheet'); sh.classList.add('pz-panel');
-    const cells = Array.from({ length: 7 }, (_, i) => { const n = i + 1, got = n <= pos; return `<div class="sg-day ${got ? 'got' : ''} ${n === pos ? 'today' : ''}"><b>第 ${n} 天</b><span>${got ? '✅' : SIGN_BONUS[n] ? '🎁' : '○'}</span><small>+${Acc.DAILY}${SIGN_BONUS[n] ? `＋${SIGN_BONUS[n]}` : ''}</small></div>`; }).join('');
-    sh.innerHTML = `<div class="pz-phead"><h2>📅 每日簽到</h2>${xBtn()}</div>
-      <p class="sg-top">今天簽到 <b>+${Acc.DAILY}</b> 銀幣　連續第 <b>${g.streak}</b> 天</p>
-      <div class="sg-grid">${cells}</div>
-      ${g.fix ? `<div class="sg-fix">⚠ 你斷簽了 ${g.fix.miss || 1} 天。<b>今天玩一局麻將、象棋、五子棋或消消樂，或完成每日一題、學堂一課</b>，就能補簽，連續天數接回第 ${g.fix.prev + 1} 天！</div>` : ''}
-      <p class="label-sm">7 天一輪：第 3 天加碼 ${SIGN_BONUS[3]}、第 7 天加碼 ${SIGN_BONUS[7]}。</p>
+    sh.innerHTML = `<div class="pz-phead"><h2>📅 每日簽到</h2>${xBtn()}</div>${signHTML()}
       <div class="row-btns sh-foot"><button class="btn-primary" id="sg-ok">好的</button></div>`;
     sh.querySelector('#sg-ok').addEventListener('click', () => $('ov-result').classList.remove('show'));
     $('ov-result').classList.add('show');
     return true;
+  }
+  function signHTML() {
+    const g = signData(), d = Acc.today(), pos = cyc(Math.max(1, g.streak));
+    const cells = Array.from({ length: 7 }, (_, i) => { const n = i + 1, got = n <= pos; return `<div class="sg-day ${got ? 'got' : ''} ${n === pos ? 'today' : ''}"><b>第 ${n} 天</b><span>${got ? '✅' : SIGN_BONUS[n] ? '🎁' : '○'}</span><small>+${Acc.DAILY}${SIGN_BONUS[n] ? `＋${SIGN_BONUS[n]}` : ''}</small></div>`; }).join('');
+    return `<p class="sg-top">${g.last === d ? `今天已簽到 <b>+${Acc.DAILY}</b> 銀幣` : '今天還沒簽到'}　連續第 <b>${g.streak}</b> 天</p>
+      <div class="sg-grid">${cells}</div>
+      ${g.fix ? `<div class="sg-fix">⚠ 你斷簽了 ${g.fix.miss || 1} 天。<b>今天玩一局麻將、象棋、五子棋或消消樂，或完成每日一題、學堂一課</b>，就能補簽，連續天數接回第 ${g.fix.prev + 1} 天！</div>` : ''}
+      <p class="label-sm">每天第一次進小鎮自動簽到。7 天一輪：第 3 天加碼 ${SIGN_BONUS[3]}、第 7 天加碼 ${SIGN_BONUS[7]}。斷簽 1–2 天，當天玩一局任何遊戲、每日一題或學堂一課就能補簽。</p>`;
+  }
+
+  // ================= v52 節慶任務（依月份自動開啟） =================
+  const FESTS = [
+    { key: 'xmas', name: '🎄 聖誕節慶任務', from: '12-01', to: '12-31', badge: 'xmas', all: 200,
+      tasks: [
+        { id: 'mj', kind: 'mj', text: '在麻將茶館打 10 局', need: 10, prize: 50 },
+        { id: 'm3', kind: 'm3', text: '消消樂坊過 10 關', need: 10, prize: 50 },
+        { id: 'chess', kind: 'chess', text: '下 5 盤棋（象棋或五子棋）', need: 5, prize: 50 },
+        { id: 'sign', kind: 'sign', text: '這個月簽到 15 天', need: 15, prize: 100 },
+      ] },
+  ];
+  function curFest() {
+    const d = Acc.today(), md = d.slice(5);
+    const f = FESTS.find(x => md >= x.from && md <= x.to);
+    if (!f || !profile) return null;
+    const id = f.key + d.slice(0, 4);
+    if (!profile.fest || profile.fest.id !== id) profile.fest = { id, prog: {}, done: {}, all: 0 };
+    return { f, st: profile.fest };
+  }
+  function festTrack(kind) {
+    const c = curFest(); if (!c) return;
+    let hit = false;
+    c.f.tasks.forEach(t => { if (t.kind === kind && !c.st.done[t.id] && (c.st.prog[t.id] || 0) < t.need) { c.st.prog[t.id] = (c.st.prog[t.id] || 0) + 1; hit = true; if (c.st.prog[t.id] >= t.need) toast(`🎄 節慶任務「${t.text}」完成，到任務領獎！`); } });
+    if (hit) Acc.save(profile);
+  }
+  function festHTML() {
+    const c = curFest(); if (!c) return '';
+    const { f, st } = c, allDone = f.tasks.every(t => st.done[t.id]);
+    return `<p class="wk-head">${f.name}　<b>${f.tasks.filter(t => st.done[t.id]).length}/${f.tasks.length}</b>　<small>${+f.from.slice(0, 2)}/${+f.from.slice(3)}–${+f.to.slice(0, 2)}/${+f.to.slice(3)}・全完成 +${f.all}＋勳章</small></p>
+      ${f.tasks.map(t => { const n = Math.min(t.need, st.prog[t.id] || 0), done = !!st.done[t.id], ok = n >= t.need;
+        return `<div class="nb-task ${done ? 'got' : ok ? 'ok' : ''}"><span>${done ? '✅' : ok ? '🎁' : '⬜'} ${t.text}<small class="fs-n">（${n}/${t.need}）</small></span>${done ? '<small>已領</small>' : ok ? `<button class="btn-primary fs-claim" data-k="${t.id}">領 ${t.prize}</button>` : `<small>+${t.prize}</small>`}</div>`; }).join('')}
+      ${allDone && !st.all ? `<button class="btn-primary fs-all">🎁 領全完成獎 ${f.all} 銀幣＋勳章</button>` : st.all ? '<p class="label-sm" style="text-align:center">🎉 節慶任務全部完成！</p>' : ''}`;
+  }
+  function bindFest(root, rerender) {
+    const c = curFest(); if (!c) return;
+    root.querySelectorAll('.fs-claim').forEach(b => b.addEventListener('click', () => {
+      const t = c.f.tasks.find(x => x.id === b.dataset.k); if (!t || c.st.done[t.id]) return;
+      c.st.done[t.id] = Date.now(); Acc.grant(profile, t.prize, 'fest'); addXP(10, false); tick(880, .06);
+      Acc.save(profile); P0sync(); refreshCoins(); toast(`🎄 +${t.prize} 銀幣`); rerender();
+    }));
+    const a = root.querySelector('.fs-all'); if (a) a.addEventListener('click', () => {
+      if (c.st.all) return; c.st.all = Date.now(); Acc.grant(profile, c.f.all, 'fest'); const out = []; tryAward(c.f.badge, out);
+      Acc.save(profile); P0sync(); refreshCoins(); toast(`🎉 節慶任務全部完成！+${c.f.all} 銀幣${out.length ? '，獲得勳章「' + out[0].name + '」' : ''}`); rerender();
+    });
   }
 
   // ================= v44 五子棋 =================
@@ -7154,7 +7218,7 @@ body.land .mode-seg button{padding:6px 8px}
       save: () => Acc.save(profile),
       speak: (who, text) => AU.speakAs(who, text, settings.voice, false),
       sound: kind => { if (kind === 'stone') tick(300, .09); else if (kind === 'no') tick(200, .06); else tick(700, .03); },
-      onEnd: ({ win }) => { signActivity(); const gx = addXP(6 + (win ? 4 : 0), true); P0sync(); Acc.save(profile); return `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>`; },
+      onEnd: ({ win }) => { signActivity(); festTrack('chess'); const gx = addXP(6 + (win ? 4 : 0), true); P0sync(); Acc.save(profile); return `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>`; },
       settings: () => showSettings('m3'),
       onExit: () => showPlaza(),
     });
@@ -7172,7 +7236,7 @@ body.land .mode-seg button{padding:6px 8px}
       save: () => Acc.save(profile),
       speak: (who, text) => AU.speakAs(who, text, settings.voice, false),
       sound: kind => { if (kind === 'stone') tick(320, .09); else if (kind === 'cap') { tick(260, .1); setTimeout(() => tick(520, .07), 90); } else if (kind === 'no') tick(200, .06); else tick(700, .03); },
-      onEnd: ({ win, promo, step }) => { signActivity(); const nb = []; if (step) tryAward('xqstep', nb); const gx = addXP(8 + (win ? 6 : 0), true); P0sync(); Acc.save(profile); return `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>${nb.length ? badgeGainHTML(nb) : ''}`; },
+      onEnd: ({ win, promo, step }) => { signActivity(); festTrack('chess'); const nb = []; if (step) tryAward('xqstep', nb); const gx = addXP(8 + (win ? 6 : 0), true); P0sync(); Acc.save(profile); return `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>${nb.length ? badgeGainHTML(nb) : ''}`; },
       spend: amt => { if (profile.coins < amt) return false; Acc.grant(profile, -amt, 'xqticket'); P0sync(); Acc.save(profile); return true; },
       settings: () => showSettings('m3'),
       onExit: () => showPlaza(),
@@ -7424,8 +7488,8 @@ body.land .mode-seg button{padding:6px 8px}
         <img class="pz-bg" src="${bgSrc()}" alt="銀家樂活小鎮">
         <button class="pz-hot hot-mj" data-go="mj" aria-label="進入麻將茶館"></button>
         <button class="pz-hot hot-match" data-go="match" aria-label="消消樂坊"></button>
-        <button class="pz-hot hot-xq" data-go="xq" aria-label="榕樹象棋"><span class="pz-tag new">🆕 新開張</span></button>
-        <button class="pz-hot hot-go" data-go="go" aria-label="五子棋室"><span class="pz-tag new">🆕 新開張</span></button>
+        <button class="pz-hot hot-xq" data-go="xq" aria-label="榕樹象棋"></button>
+        <button class="pz-hot hot-go" data-go="go" aria-label="五子棋室"></button>
         <button class="pz-hot hot-daily" data-go="daily" aria-label="長照日報"></button>
         <button class="pz-hot hot-map" data-go="map" aria-label="長照地圖"></button>
         <img class="pz-snow" src="assets/snowman.webp" alt="">
@@ -7700,14 +7764,28 @@ body.land .mode-seg button{padding:6px 8px}
     if (doneNow.length) setTimeout(() => { say(`恭喜完成本週任務，${doneNow.map(t => t.text.replace('消消樂坊', '消消樂')).join('、')}！`, true); toast('🏅 本週任務完成！'); }, 1800);
     return html;
   }
-  function showWeekly() {
+  let wkTab = null;
+  function showWeekly(tab) {
     const w = curWeekly(), tasks = weeklyTasks(w.wk);
-    const sh = $('result-sheet'); sh.classList.add('pz-panel');
-    sh.innerHTML = `<div class="pz-phead"><h2>📅 任務</h2>${fontBtnHTML()}${xBtn()}</div>${newbieHTML()}<p class="wk-head">本週任務　<b>${tasks.filter(t => w.done[t.id]).length}/${tasks.length}</b>　<small>全完成 +${WK_ALL}＋勳章</small></p>
+    const nbOn = nbActive(), fc = curFest();
+    const nbClaim = nbOn && /nb-claim/.test(newbieHTML()), fsClaim = fc && /fs-claim|fs-all/.test(festHTML());
+    const tabs = [['sign', '每日簽到'], ['week', '本週任務']].concat(nbOn ? [['nb', '新手任務']] : []).concat(fc ? [['fest', '節慶任務']] : []);
+    if (tab) wkTab = tab;
+    if (!wkTab || !tabs.some(t => t[0] === wkTab)) wkTab = nbClaim ? 'nb' : fsClaim ? 'fest' : 'week';
+    const dot = k => (k === 'nb' && nbClaim) || (k === 'fest' && fsClaim) ? '<i class="tab-dot"></i>' : '';
+    const body = wkTab === 'sign' ? signHTML()
+      : wkTab === 'nb' ? newbieHTML()
+      : wkTab === 'fest' ? festHTML()
+      : `<p class="wk-head">本週任務　<b>${tasks.filter(t => w.done[t.id]).length}/${tasks.length}</b>　<small>全完成 +${WK_ALL}＋勳章</small></p>
       ${tasks.map(t => { const n = Math.min(t.need, w.prog[t.id] || 0), done = !!w.done[t.id]; return `<div class="wk-row ${done ? 'done' : ''}"><span class="wk-lv lv${t.lv}">${['', '易', '中', '難'][t.lv]}</span><span class="wk-txt">${t.text}</span><span class="wk-bar"><i style="width:${Math.round(n / t.need * 100)}%"></i></span><span class="wk-n">${done ? '🏅 完成' : `${n}/${t.need}`}</span><span class="wk-pz">+${WK_PRIZE[t.lv]}</span></div>`; }).join('')}
-      <details class="fold sm"><summary>說明</summary><small>${w.wk.replace('-W', ' 年第 ')} 週・在麻將茶館打牌、在消消樂坊過關都會累計。全部完成再送 ${WK_ALL} 銀幣與「週任務達人」勳章。累計完成 ${w.total || 0} 個週任務。</small></details>
+      <details class="fold sm"><summary>說明</summary><small>${w.wk.replace('-W', ' 年第 ')} 週・在麻將茶館打牌、在消消樂坊過關都會累計。全部完成再送 ${WK_ALL} 銀幣與「週任務達人」勳章。累計完成 ${w.total || 0} 個週任務。</small></details>`;
+    const sh = $('result-sheet'); sh.classList.add('pz-panel');
+    sh.innerHTML = `<div class="pz-phead"><h2>📅 任務</h2>${fontBtnHTML()}${xBtn()}</div>
+      <div class="wk-tabs">${tabs.map(([k, n]) => `<button data-wt="${k}" class="${wkTab === k ? 'on' : ''}">${n}${dot(k)}</button>`).join('')}</div>
+      <div class="wk-body">${body}</div>
       <div class="row-btns sh-foot"><button class="btn-pass" id="wk-close">好了</button><button class="btn-primary" id="wk-go">去打牌</button></div>`;
-    bindNewbie(sh, showWeekly); bindFontBtn(sh);
+    bindNewbie(sh, () => showWeekly()); bindFest(sh, () => showWeekly()); bindFontBtn(sh);
+    sh.querySelectorAll('[data-wt]').forEach(b => b.addEventListener('click', () => { tick(600, .04); showWeekly(b.dataset.wt); sh.scrollTop = 0; }));
     sh.querySelector('#wk-close').addEventListener('click', () => $('ov-result').classList.remove('show'));
     sh.querySelector('#wk-go').addEventListener('click', () => { $('ov-result').classList.remove('show'); openMahjong(); });
     $('ov-result').classList.add('show');
@@ -7793,7 +7871,7 @@ body.land .mode-seg button{padding:6px 8px}
     mpSettle({ kind, delta, tai }) {
       if (!profile) return;
       const coins = profile.coins + delta + (window.MJ.RULES.JOIN_BONUS || 0);
-      signActivity();
+      signActivity(); festTrack('mj');
       Acc.recordRound(profile, { kind, delta, tai, coins, mode: settings.mode, sec: ui.roundStart ? (Date.now() - ui.roundStart) / 1000 : 0 });
       Acc.save(profile); P0sync();
       toast(`剛剛那一局結算：${delta >= 0 ? '+' : ''}${delta} 銀幣`);

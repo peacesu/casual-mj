@@ -1,6 +1,6 @@
 // ================= v44 五子棋（銀家自行開發；規則：自由五子棋，連成五子以上即勝） =================
 (function () {
-  const N = 13;                       // 13 路棋盤：手機上格子夠大，一盤 10–15 分鐘
+  let N = 11;                         // 預設 11 路（格子大）；設定可改 13 路
   const LV = {
     easy: { name: '輕鬆', who: 'ru', av: 'avru', opp: '小如姐', prize: 10, undo: 99, hint: 99, desc: '會讓你，適合剛開始' },
     normal: { name: '標準', who: 'dong', av: 'avdong', opp: '大東哥', prize: 20, undo: 3, hint: 3, desc: '會攻也會守' },
@@ -138,7 +138,7 @@
     root = document.createElement('div'); root.id = 'scr-go'; root.className = 'm3-scr go-scr';
     root.innerHTML = `<div class="m3-top go-top"><img class="home-logo" src="assets/icon-192.png" alt="回樂活小鎮" role="button" tabindex="0" id="go-logo"><button class="m3-back" id="go-back">← 樂活小鎮</button><div class="m3-title go-title">⚫ 五子棋</div><div class="m3-coins" id="go-coins"></div><button class="m3-set" id="go-set" aria-label="五子棋設定">⚙</button></div>
       <div class="go-hud" id="go-hud"></div>
-      <div class="go-board-wrap"><svg class="go-board" id="go-board" viewBox="0 0 ${N + 1} ${N + 1}" role="img" aria-label="五子棋棋盤"></svg></div>
+      <div class="go-board-wrap"><svg class="go-board" id="go-board" viewBox="0 0 12 12" role="img" aria-label="五子棋棋盤"></svg></div>
       <div class="go-tools"><button class="btn-pass" id="go-undo">↩ 悔棋</button><button class="btn-pass" id="go-hint">💡 提示</button><button class="btn-primary" id="go-put" disabled>✔ 下這裡</button></div>
       <div class="m3-ov" id="go-ov"></div>`;
     document.body.appendChild(root);
@@ -151,7 +151,7 @@
     root.querySelector('#go-board').addEventListener('click', onBoard);
     return root;
   }
-  const opt = () => Object.assign({ tap2: true }, ctx.profile.goOpt || {});
+  const opt = () => Object.assign({ tap2: true, size: 11 }, ctx.profile.goOpt || {});
   function hud() {
     const L = LV[st.lv], mine = st.me === 1 ? '黑' : '白';
     const turn = st.over ? (st.over === 'me' ? '🎉 你贏了' : st.over === 'ai' ? `${L.opp}贏了` : '平手') : st.turn === st.me ? `輪到你下${mine}子` : `${L.opp}思考中…`;
@@ -168,18 +168,22 @@
   }
   function draw() {
     const svg = root.querySelector('#go-board');
-    let h = `<rect x="0" y="0" width="${N + 1}" height="${N + 1}" rx=".25" fill="#e8c27a"/>`;
-    for (let i = 1; i <= N; i++) h += `<line x1="1" y1="${i}" x2="${N}" y2="${i}" stroke="#6b4a1a" stroke-width=".04"/><line x1="${i}" y1="1" x2="${i}" y2="${N}" stroke="#6b4a1a" stroke-width=".04"/>`;
-    [[4, 4], [10, 4], [7, 7], [4, 10], [10, 10]].forEach(([x, y]) => { h += `<circle cx="${x}" cy="${y}" r=".11" fill="#6b4a1a"/>`; });
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const v = st.b[y][x]; if (!v) continue;
-      h += `<circle cx="${x + 1}" cy="${y + 1}" r=".44" fill="${v === 1 ? '#1d1d1d' : '#fbfbf6'}" stroke="${v === 1 ? '#000' : '#9a9a8a'}" stroke-width=".04"/>`;
-    }
+    const m = .42;  // 四周只留 0.58 格
+    svg.setAttribute('viewBox', `${m} ${m} ${N + 1 - 2 * m} ${N + 1 - 2 * m}`);
+    let h = `<defs><radialGradient id="gsB" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#7a7a7a"/><stop offset=".35" stop-color="#2b2b2b"/><stop offset="1" stop-color="#050505"/></radialGradient>
+      <radialGradient id="gsW" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#f1efe6"/><stop offset="1" stop-color="#bdb8a8"/></radialGradient>
+      <linearGradient id="gbd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0cf8c"/><stop offset="1" stop-color="#ddb36a"/></linearGradient></defs>`;
+    h += `<rect x="${m}" y="${m}" width="${N + 1 - 2 * m}" height="${N + 1 - 2 * m}" rx=".22" fill="url(#gbd)"/>`;
+    for (let i = 1; i <= N; i++) h += `<line x1="1" y1="${i}" x2="${N}" y2="${i}" stroke="#6b4a1a" stroke-width=".035"/><line x1="${i}" y1="1" x2="${i}" y2="${N}" stroke="#6b4a1a" stroke-width=".035"/>`;
+    const a = N >= 13 ? 4 : 3, c = (N + 1) / 2, z = N + 1 - a;
+    [[a, a], [z, a], [c, c], [a, z], [z, z]].forEach(([x, y]) => { h += `<circle cx="${x}" cy="${y}" r=".1" fill="#6b4a1a"/>`; });
+    const stone = (x, y, v, extra = '') => `<g ${extra}><circle cx="${x + 1.04}" cy="${y + 1.07}" r=".46" fill="rgba(60,35,5,.35)"/><circle cx="${x + 1}" cy="${y + 1}" r=".46" fill="url(#gs${v === 1 ? 'B' : 'W'})" stroke="${v === 1 ? '#000' : '#a8a493'}" stroke-width=".02"/></g>`;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const v = st.b[y][x]; if (v) h += stone(x, y, v); }
     const last = st.moves[st.moves.length - 1];
-    if (last) h += `<circle cx="${last[0] + 1}" cy="${last[1] + 1}" r=".13" fill="#e53935"/>`;
-    if (st.hintAt) h += `<circle class="go-hintc" cx="${st.hintAt[0] + 1}" cy="${st.hintAt[1] + 1}" r=".46" fill="none" stroke="#2e7d32" stroke-width=".09" stroke-dasharray=".18 .1"/>`;
-    if (st.pend) h += `<circle cx="${st.pend[0] + 1}" cy="${st.pend[1] + 1}" r=".44" fill="${st.me === 1 ? '#1d1d1d' : '#fbfbf6'}" opacity=".55" stroke="#e0a100" stroke-width=".08"/>`;
-    if (st.winLine) { const a = st.winLine[0], z = st.winLine[st.winLine.length - 1]; h += `<line x1="${a[0] + 1}" y1="${a[1] + 1}" x2="${z[0] + 1}" y2="${z[1] + 1}" stroke="#e53935" stroke-width=".14" stroke-linecap="round" opacity=".85"/>`; }
+    if (last) h += `<circle cx="${last[0] + 1}" cy="${last[1] + 1}" r=".12" fill="#e53935"/>`;
+    if (st.hintAt) h += `<circle class="go-hintc" cx="${st.hintAt[0] + 1}" cy="${st.hintAt[1] + 1}" r=".48" fill="none" stroke="#2e7d32" stroke-width=".09" stroke-dasharray=".18 .1"/>`;
+    if (st.pend) h += stone(st.pend[0], st.pend[1], st.me, 'opacity=".55"') + `<circle cx="${st.pend[0] + 1}" cy="${st.pend[1] + 1}" r=".48" fill="none" stroke="#e0a100" stroke-width=".08"/>`;
+    if (st.winLine) { const p0 = st.winLine[0], p1 = st.winLine[st.winLine.length - 1]; h += `<line x1="${p0[0] + 1}" y1="${p0[1] + 1}" x2="${p1[0] + 1}" y2="${p1[1] + 1}" stroke="#e53935" stroke-width=".14" stroke-linecap="round" opacity=".85"/>`; }
     svg.innerHTML = h;
   }
   function onBoard(e) {
@@ -264,6 +268,7 @@
   }
   function newGame(lv, me) {
     const L = LV[lv];
+    N = opt().size === 13 ? 13 : 11;
     st = { lv, me, b: Array.from({ length: N }, () => Array(N).fill(0)), moves: [], turn: 1, over: null, pend: null, hintAt: null, winLine: null, undo: L.undo, hint: L.hint };
     ctx.profile.goLast = { lv, me };
     draw(); hud();
@@ -291,9 +296,11 @@
     const ov = root.querySelector('#go-ov'), o = opt();
     ov.innerHTML = `<div class="m3-card go-card"><h2>⚙ 五子棋設定</h2>
       <div class="set-row"><span>下棋方式</span><div class="seg"><button data-t="1" class="${o.tap2 ? 'on' : ''}">點兩下確認</button><button data-t="0" class="${o.tap2 ? '' : 'on'}">點一下就下</button></div></div>
+      <div class="set-row"><span>棋盤大小</span><div class="seg"><button data-sz="11" class="${o.size !== 13 ? 'on' : ''}">11 路（格子大）</button><button data-sz="13" class="${o.size === 13 ? 'on' : ''}">13 路（標準）</button></div></div>
       <p class="label-sm">「點兩下確認」：第一下先出現半透明棋子，再點一次同一點（或按「下這裡」）才下，比較不會下錯。</p>
       <div class="row-btns"><button class="btn-pass" data-k="sys">聲音與字體</button><button class="btn-pass" data-k="new">換對手／重下</button><button class="btn-primary" data-k="ok">好了</button></div></div>`;
     ov.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { ctx.profile.goOpt = Object.assign(opt(), { tap2: b.dataset.t === '1' }); ctx.save(); showSet(); hud(); });
+    ov.querySelectorAll('[data-sz]').forEach(b => b.onclick = () => { ctx.profile.goOpt = Object.assign(opt(), { size: +b.dataset.sz }); ctx.save(); ctx.toast('棋盤大小下一盤開始生效'); showSet(); });
     ov.querySelector('[data-k=ok]').onclick = () => ov.classList.remove('show');
     ov.querySelector('[data-k=sys]').onclick = () => { ov.classList.remove('show'); ctx.settings && ctx.settings(); };
     ov.querySelector('[data-k=new]').onclick = () => { if (st && st.moves.length && !st.over && !confirm('這盤還沒下完，確定要重新開始嗎？')) return; chooser(); };
@@ -316,6 +323,7 @@
   function open(c) {
     ctx = c; ensureRoot(); root.classList.add('show');
     gdata();
+    N = opt().size === 13 ? 13 : 11;
     st = { lv: 'easy', me: 1, b: Array.from({ length: N }, () => Array(N).fill(0)), moves: [], turn: 1, over: null, undo: 0, hint: 0 };
     draw(); hud(); chooser();
   }

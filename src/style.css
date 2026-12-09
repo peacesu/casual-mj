@@ -1350,3 +1350,11 @@ body.land .mode-seg button{padding:6px 8px}
 .sg-day.today{box-shadow:0 0 0 3px #f2c230}
 .sg-day:nth-child(7){grid-column:span 2;background:#fff3c4}
 .sg-fix{margin:10px 0 4px;padding:8px 10px;border-radius:12px;background:#fff1f0;border:2px solid #ef9a9a;font-size:.88em;line-height:1.5}
+/* v52 任務分頁 */
+.wk-tabs{display:flex;gap:4px;margin:0 0 8px;border-bottom:2px solid #e8d3a0}
+.wk-tabs button{flex:1 1 0;min-width:0;min-height:46px;padding:0 2px;border:2px solid #e8d3a0;border-bottom:none;border-radius:12px 12px 0 0;background:#f3e9d2;color:#6b5236;font-weight:800;font-size:.8em;position:relative;white-space:nowrap;margin-bottom:-2px}
+.wk-tabs button.on{background:#fffaf0;color:#3d2a00;border-color:#e0a100;border-bottom:2px solid #fffaf0}
+.tab-dot{position:absolute;top:5px;right:6px;width:10px;height:10px;border-radius:50%;background:#e53935}
+.nb-other-h{margin:8px 0 2px;font-size:.8em;color:#558b2f;font-weight:800}
+.fs-n{color:#8a6416;font-weight:700;margin-left:2px}
+.fs-all{width:100%;margin-top:8px;min-height:52px}
