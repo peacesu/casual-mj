@@ -17,6 +17,8 @@
   const prizeFor = k => 10 + (30 - k) * 2;                            // 首次通過該級的銀幣
   const PRACTICE_PRIZE = 5, DAY_PRIZE_CAP = 10;
   const PLACE = [20, 10];                                            // 定級賽：可直接挑戰的級
+  const TICKET = { 20: 50, 10: 100 };                                 // 跳級券（銀幣）
+  const forfeit = (from, to) => { let t = 0; for (let k = from; k > to; k--) t += prizeFor(k); return t; };   // 跳關放棄的首勝銀幣
   const OPP = { who: 'li', name: '榕樹下的棋友' };
   const LINES = {
     li: { start: ['來，下一盤。', '慢慢想，不急。'], check: ['將軍。', '將你一軍。'], eat: ['這子，我收了。'], lost: ['嗯，這步走得好。'], win: ['承讓了，再來一盤？'], lose: ['好棋！', '下得好，佩服。'] },
@@ -329,7 +331,7 @@
     const win = st.over === 'me';
     if (win) {
       d.w[k] = (d.w[k] || 0) + 1;
-      if (st.mode !== 'practice' && (d.grade == null || k < d.grade)) { promo = { from: d.grade, to: k }; d.grade = k; }
+      if (st.mode !== 'practice' && (d.grade == null || k < d.grade)) { promo = { from: d.grade, to: k }; d.grade = k; if (st.mode === 'place') d.skipped = 1; }
       if (!d.cleared[k] && st.mode !== 'practice') { prize = prizeFor(k); d.cleared[k] = 1; }
       else if (d.dayWins < DAY_PRIZE_CAP) { prize = PRACTICE_PRIZE; d.dayWins++; }
       else note = `今天練習已贏 ${DAY_PRIZE_CAP} 盤，銀幣明天再領`;
@@ -337,7 +339,7 @@
       if (!promo) ctx.speak(L.who, pick(LINES[L.who].lose));
     } else if (st.over === 'ai') { d.l[k] = (d.l[k] || 0) + 1; ctx.speak(L.who, pick(LINES[L.who].win)); }
     if (prize) ctx.grant(prize);
-    const extra = ctx.onEnd ? ctx.onEnd({ win, lv: k, promo }) : '';
+    const extra = ctx.onEnd ? ctx.onEnd({ win, lv: k, promo, step: !!(promo && k === 1 && !d.skipped) }) : '';
     ctx.save(); hud();
     const why = st.over === 'draw' ? '雙方很久都沒吃子，算和棋' : st.check ? '將死' : '困斃（沒有棋可以走）';
     // 重要晉級：大東哥出場；一般晉級：小如姐恭喜
@@ -398,7 +400,7 @@
           <small>共 30 關，一關贏一盤就升一級：第 1 關是 30 級，第 30 關是 1 級。已過 ${passed} 關。</small></div></div>
         <div class="xq-track" aria-label="30 關進度">${dots}</div>
         ${done ? '<p class="label-sm"><b>30 關全部完成！</b>切磋賽即將開放。</p>' : `<button class="btn-primary xq-go" data-k="go">第 ${stage(nx)} 關：挑戰 ${nx} 級 ▶<small>對手是 ${nx} 級電腦，贏了升為 ${nx} 級・首勝 +${prizeFor(nx)} 銀幣</small></button>`}
-        ${place.length ? `<details class="fold"><summary>已經會下棋？可以跳關定級</summary><div class="xq-place">${place.map(p => `<button class="btn-pass" data-place="${p}">跳到第 ${stage(p)} 關<br><small>挑戰 ${p} 級</small></button>`).join('')}</div><small>贏了直接升為該級，前面的關卡不用再打；輸了沒有影響。</small></details>` : ''}
+        ${place.length ? `<details class="fold"><summary>已經會下棋？可以跳關定級</summary><div class="xq-place">${place.map(p => { const f = forfeit(d.grade == null ? 30 : d.grade - 1, p); return `<button class="btn-pass" data-place="${p}">跳到第 ${stage(p)} 關（${p} 級）<br><small>跳級券 ${TICKET[p]} 銀幣・放棄前面首勝 ${f} 銀幣</small></button>`; }).join('')}</div><small>每次挑戰用掉一張跳級券；贏了直接升為該級，輸了要再買券。只有一關一關打完、沒跳關的人，能拿到「一步一腳印」勳章。</small></details>` : ''}
         ${cleared.length ? `<details class="fold"><summary>自由練習（已通過的關，不升級）</summary><div class="xq-place">${cleared.slice(0, 30).map(p => `<button class="btn-pass" data-prac="${p}">${p} 級</button>`).join('')}</div><small>練習贏棋 +${PRACTICE_PRIZE} 銀幣（每天前 ${DAY_PRIZE_CAP} 盤）。</small></details>` : ''}
         <div class="go-side"><span>我要</span><button data-me="1" class="${me > 0 ? 'on' : ''}"><b style="color:#c62828">帥</b> 紅（先）</button><button data-me="-1" class="${me < 0 ? 'on' : ''}"><b>將</b> 黑（後）</button></div>
         <div class="row-btns"><button class="btn-pass" data-k="exit">回小鎮</button><button class="btn-pass" data-k="rules">走法說明</button></div></div>`;
@@ -406,7 +408,14 @@
       ov.querySelector('[data-k=exit]').onclick = () => { ov.classList.remove('show'); close(true); };
       ov.querySelector('[data-k=rules]').onclick = () => rules();
       const go = ov.querySelector('[data-k=go]'); if (go) go.onclick = () => { ov.classList.remove('show'); newGame(nx, me, 'rank'); };
-      ov.querySelectorAll('[data-place]').forEach(b => b.onclick = () => { ov.classList.remove('show'); newGame(+b.dataset.place, me, 'place'); });
+      ov.querySelectorAll('[data-place]').forEach(b => b.onclick = () => {
+        const p = +b.dataset.place, price = TICKET[p];
+        if (ctx.profile.coins < price) { ctx.toast(`跳級券要 ${price} 銀幣，銀幣不夠喔`); return; }
+        if (!confirm(`用 ${price} 銀幣買一張跳級券，直接挑戰 ${p} 級？\n贏了升為 ${p} 級，前面關卡的首勝銀幣就領不到了；輸了券會用掉。`)) return;
+        if (!ctx.spend || !ctx.spend(price)) return;
+        ctx.save();
+        ov.classList.remove('show'); newGame(p, me, 'place');
+      });
       ov.querySelectorAll('[data-prac]').forEach(b => b.onclick = () => { ov.classList.remove('show'); newGame(+b.dataset.prac, me, 'practice'); });
     };
     render(); ov.classList.add('show');

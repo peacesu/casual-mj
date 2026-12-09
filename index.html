@@ -1352,6 +1352,22 @@ body.land .mode-seg button{padding:6px 8px}
 .xq-track i.mk{box-shadow:0 0 0 2px #c62828}
 .xq-place button small{font-size:13px;font-weight:600}
 .xq-place button{line-height:1.25;padding:4px 14px}
+/* v51 牌桌籌碼分區 */
+.zone-h{grid-column:1/-1;font-weight:900;font-size:1em;padding:6px 10px;border-radius:12px;margin-top:4px;color:#3d2a00}
+.zone-h.z10{background:#e3f4d8}.zone-h.z20{background:#ffe6c7}.zone-h.z30{background:#ffd6d3}
+.tcard.z10{border-color:#9ccc65}.tcard.z20{border-color:#ffb74d}.tcard.z30{border-color:#e57373}
+.stake-bd{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;font-weight:900;font-size:1.05em;padding:3px 10px;border-radius:10px;margin:4px 0}
+.stake-bd small{font-size:.75em;font-weight:700}
+.stake-bd.s10{background:#e3f4d8;color:#2e5d12}.stake-bd.s20{background:#ffe6c7;color:#8a4b00}.stake-bd.s30{background:#ffd6d3;color:#a31515}
+/* v51 簽到卡 */
+.sg-top{text-align:center;font-size:1.05em;margin:4px 0 8px}
+.sg-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.sg-day{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:12px;background:#f6ecd6;border:2px solid #e8d3a0}
+.sg-day b{font-size:.72em}.sg-day span{font-size:1.4em}.sg-day small{font-size:.66em;color:#8a6416;font-weight:700}
+.sg-day.got{background:#e8f5e0;border-color:#9ccc65}
+.sg-day.today{box-shadow:0 0 0 3px #f2c230}
+.sg-day:nth-child(7){grid-column:span 2;background:#fff3c4}
+.sg-fix{margin:10px 0 4px;padding:8px 10px;border-radius:12px;background:#fff1f0;border:2px solid #ef9a9a;font-size:.88em;line-height:1.5}
 </style>
 </head>
 <body>
@@ -2261,12 +2277,12 @@ body.land .mode-seg button{padding:6px 8px}
   const pad = n => String(n).padStart(2, '0');
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   // v21 營運參數：預設值，可由後台 config/game 覆寫
-  const RULES = { daily: 500, aid: 300, redpackMax: 5, redpackMul: 1, event: null };
+  const RULES = { daily: 100, aid: 300, redpackMax: 5, redpackMul: 1, event: null };
   const num = (v, lo, hi, d) => { v = Math.round(+v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
   let gameCfg = {};
   function setRules(c) {
     gameCfg = c && typeof c === 'object' ? c : {};
-    RULES.daily = num(gameCfg.daily, 0, 5000, 500); RULES.aid = num(gameCfg.aid, 0, 5000, 300);
+    RULES.daily = num(gameCfg.daily, 0, 5000, 100); RULES.aid = num(gameCfg.aid, 0, 5000, 300);
     RULES.redpackMax = num(gameCfg.redpackMax, 0, 20, 5); RULES.redpackMul = Math.max(0, Math.min(5, +gameCfg.redpackMul || 1));
     RULES.event = gameCfg.event && gameCfg.event.on ? gameCfg.event : null;
   }
@@ -2531,12 +2547,14 @@ body.land .mode-seg button{padding:6px 8px}
     return amt;
   }
 
+  // v51 麻將館補幣：每天第一次低於 300 時，補滿到 300（之後當天不再補）
   function grantAid(p) {
-    const d = today();
-    if (p.coins >= 100 || p.lastAid === d) return 0;
-    p.lastAid = d; p.coins += RULES.aid;
-    push(p, { kind: 'aid', delta: RULES.aid });
-    return RULES.aid;
+    const d = today(), floor = RULES.aid || 300;
+    if (p.coins >= floor || p.lastAid === d) return 0;
+    const amt = floor - p.coins;
+    p.lastAid = d; p.coins = floor;
+    push(p, { kind: 'aid', delta: amt });
+    return amt;
   }
 
   // kind: win | self | deal | paid | other | draw
@@ -2593,7 +2611,7 @@ body.land .mode-seg button{padding:6px 8px}
     return reward;
   }
   function grantMatch(p, amt) { p.coins += amt; push(p, { kind: 'match', delta: amt }); }
-  function grant(p, amt, kind) { if (amt > 0) { p.coins += amt; push(p, { kind, delta: amt }); } return amt; }
+  function grant(p, amt, kind) { if (amt > 0 || (amt < 0 && p.coins + amt >= 0)) { p.coins += amt; push(p, { kind, delta: amt }); } return amt; }
   // 每日一題：答對 streak+1；答錯留在同一級但重新累積
   function quizDone(p, ok, prize, lv) {
     p.quiz.date = today(); p.quiz.ok = ok; p.quiz.total++; if (ok) p.quiz.right++;
@@ -2942,6 +2960,10 @@ body.land .mode-seg button{padding:6px 8px}
   const LOCAL = qs.get('mp') === 'local';
   const TABLES = 8;
   const TABLE_NAMES = ['福', '祿', '壽', '喜', '財', '吉', '安', '康'];
+  // v51 牌桌依籌碼分區：1–4 號 10 銀幣桌、5–6 號 20、7–8 號 30（籌碼由桌號決定，桌長不能改）
+  const ZONE = n => +n <= 4 ? 10 : +n <= 6 ? 20 : 30;
+  const ZONE_TXT = { 10: '🟢 10 銀幣區（1–4 號桌）', 20: '🟠 20 銀幣區（5–6 號桌）', 30: '🔴 30 銀幣區（7–8 號桌）' };
+  const stakeBadge = v => `<span class="stake-bd s${v}">💰 ${v} 銀幣桌<small>每局最多輸 ${STAKES[v].cap}</small></span>`;
   const NPC_FILL = ['dong', 'ru'];
   const ELDERS = ['wang', 'li', 'chen'];
   const QUICK = ['你好，請多指教！', '打得好！', '等我一下喔', '謝謝你的牌', '好險好險', '再來一局吧！'];
@@ -3091,6 +3113,9 @@ body.land .mode-seg button{padding:6px 8px}
       if (S.filter === 'senior' && (st === 'empty' || t.mode !== 'senior')) continue;
       if (S.filter === 'general' && (st === 'empty' || t.mode !== 'general')) continue;
       if (S.filter === 'open' && !(st === 'waiting' || st === 'empty')) continue;
+      const z = ZONE(i);
+      if (!list.zones) list.zones = {};
+      if (!list.zones[z]) { list.zones[z] = 1; list.push(`<div class="zone-h z${z}">${ZONE_TXT[z]}</div>`); }
       list.push(tableCard(i, t, st));
     }
     const fl = H.flags();
@@ -3121,15 +3146,15 @@ body.land .mode-seg button{padding:6px 8px}
     return `<button class="seat empty join" data-join="${t.id}" data-seat="${i}">＋ 入座</button>`;
   }
   function tableCard(i, t, st) {
-    const tags = st === 'empty' ? '' : `<span class="tg ${t.mode}">${modeTxt(t.mode)}</span><span class="tg">${t.stake} 籌碼</span><span class="tg">${matchTxt(t.matchType)}</span>`;
-    return `<div class="tcard st-${st} ${S.seatTable === String(i) ? 'mine' : ''}"><div class="tc-head"><b>${i} 號${TABLE_NAMES[i - 1]}桌</b><span class="tc-st">● ${ST_TXT[st]}</span></div>
-      <div class="tc-tags">${tags}</div><div class="tc-seats">${[0, 1, 2, 3].map(s => seatHTML(Object.assign({ id: String(i) }, t), s, st)).join('')}</div>
+    const tags = st === 'empty' ? '' : `<span class="tg ${t.mode}">${modeTxt(t.mode)}</span><span class="tg">${matchTxt(t.matchType)}</span>`;
+    return `<div class="tcard z${ZONE(i)} st-${st} ${S.seatTable === String(i) ? 'mine' : ''}"><div class="tc-head"><b>${i} 號${TABLE_NAMES[i - 1]}桌</b><span class="tc-st">● ${ST_TXT[st]}</span></div>
+      ${stakeBadge(ZONE(i))}<div class="tc-tags">${tags}</div><div class="tc-seats">${[0, 1, 2, 3].map(s => seatHTML(Object.assign({ id: String(i) }, t), s, st)).join('')}</div>
       ${st === 'empty' && !S.seatTable ? `<button class="btn-pass tc-open" data-opent="${i}">在這桌開桌</button>` : ''}</div>`;
   }
   function myTableBox(t) {
     const amHost = t.hostUid === net.uid;
     const n = humans(t).length;
-    return `<div class="my-table"><div class="mt-title">你在 <b>${t.id} 號${TABLE_NAMES[t.id - 1]}桌</b>　${modeTxt(t.mode)}・${t.stake} 籌碼・${matchTxt(t.matchType)}</div>
+    return `<div class="my-table"><div class="mt-title">你在 <b>${t.id} 號${TABLE_NAMES[t.id - 1]}桌</b>　${modeTxt(t.mode)}・${matchTxt(t.matchType)}</div>${stakeBadge(ZONE(t.id))}
       <p class="label-sm">${amHost ? `你是桌長 👑，現在 ${n} 位真人，空位開局時補電腦。` : `等桌長開局（目前 ${n} 位真人）。`}</p>
       <div class="quick-say">${QUICK.map((q, i) => `<button data-q="${i}">${q}</button>`).join('')}</div>
       <div class="row-btns">${amHost ? '<button class="btn-pass" id="mt-set">桌設定</button>' : ''}<button class="btn-pass" id="mt-leave">離座</button>${amHost ? '<button class="btn-primary btn-big" id="mt-start">開局 ▶</button>' : ''}</div></div>`;
@@ -3147,12 +3172,12 @@ body.land .mode-seg button{padding:6px 8px}
   function openTableDialog(id, edit) {
     const p = P();
     const t = id ? tables[id] : null;
-    const cur = edit && t ? { mode: t.mode, stake: t.stake, matchType: t.matchType } : { mode: H.settings.mode || 'senior', stake: 10, matchType: 'single' };
+    const cur = edit && t ? { mode: t.mode, stake: ZONE(id), matchType: t.matchType } : { mode: H.settings.mode || 'senior', stake: id ? ZONE(id) : 10, matchType: 'single' };
     const sh = document.getElementById('result-sheet');
     const seg = (key, opts) => `<div class="seg mp-seg" data-k="${key}">${opts.map(([v, n, d]) => `<button data-v="${v}" class="${String(cur[key]) === String(v) ? 'on' : ''}" ${d ? 'disabled' : ''}>${n}</button>`).join('')}</div>`;
     sh.innerHTML = `<h2>${edit ? '桌設定' : '開桌設定'}</h2>
       <div class="set-row col"><span>模式</span>${seg('mode', [['senior', '高齡（出牌 45 秒）'], ['general', '一般（出牌 15 秒）']])}</div>
-      <div class="set-row col"><span>籌碼</span>${seg('stake', [10, 20, 30].map(v => [v, `${v}（上限 ${STAKES[v].cap}）`, p.coins < STAKES[v].cap]))}</div>
+      ${id ? `<div class="set-row col"><span>籌碼（依桌號固定）</span>${stakeBadge(ZONE(id))}</div>` : `<div class="set-row col"><span>要開哪一區的桌？</span>${seg('stake', [10, 20, 30].map(v => [v, `${v} 銀幣桌（最多輸 ${STAKES[v].cap}）`, p.coins < STAKES[v].cap]))}</div>`}
       <div class="set-row col"><span>賽制</span>${seg('matchType', [['single', '單局'], ['circle', '一圈 4 局']])}</div>
       <p class="label-sm">玩家銀幣要不少於單局上限才能入座。AI 輔助、代打、語音等由每位玩家在牌局裡自己設定。</p>
       <div class="row-btns"><button class="btn-pass" id="ot-cancel">取消</button><button class="btn-primary" id="ot-ok">${edit ? '儲存' : '開桌'}</button></div>`;
@@ -3163,7 +3188,7 @@ body.land .mode-seg button{padding:6px 8px}
     sh.querySelector('#ot-cancel').addEventListener('click', () => document.getElementById('ov-result').classList.remove('show'));
     sh.querySelector('#ot-ok').addEventListener('click', async () => {
       document.getElementById('ov-result').classList.remove('show');
-      if (edit) { await net.update(tPath(id), { mode: cur.mode, stake: cur.stake, matchType: cur.matchType, updatedAt: now() }); H.toast('桌設定已更新'); }
+      if (edit) { await net.update(tPath(id), { mode: cur.mode, stake: ZONE(id), matchType: cur.matchType, updatedAt: now() }); H.toast('桌設定已更新'); }
       else openTable(id, cur);
     });
     document.getElementById('ov-result').classList.add('show');
@@ -3179,7 +3204,8 @@ body.land .mode-seg button{padding:6px 8px}
   async function openTable(id, cfg) {
     if (!canSit(cfg.stake)) return;
     if (S.seatTable) await leaveSeat(true);
-    const ids = id ? [String(id)] : Array.from({ length: TABLES }, (_, i) => String(i + 1));
+    if (id) cfg.stake = ZONE(id);
+    const ids = id ? [String(id)] : Array.from({ length: TABLES }, (_, i) => String(i + 1)).filter(x => ZONE(x) === cfg.stake);
     const me = mySeatInfo();
     let got = null;
     for (const tid of ids) {
@@ -3188,21 +3214,23 @@ body.land .mode-seg button{padding:6px 8px}
           const cur = t.get(tPath(tid));
           const live = cur && cur.status !== 'empty' && humans(cur).some(x => !staleSeat(x));
           if (live) return null;
-          t.set(tPath(tid), { no: +tid, name: TABLE_NAMES[tid - 1], status: 'waiting', hostUid: me.uid, mode: cfg.mode, stake: cfg.stake, matchType: cfg.matchType,
+          t.set(tPath(tid), { no: +tid, name: TABLE_NAMES[tid - 1], status: 'waiting', hostUid: me.uid, mode: cfg.mode, stake: ZONE(tid), matchType: cfg.matchType,
             seats: { 0: me, 1: null, 2: null, 3: null }, createdAt: now(), updatedAt: now(), gameNo: (cur && cur.gameNo) || 0 });
           return tid;
         });
       } catch (e) { console.warn(e); }
       if (got) break;
     }
-    if (!got) { H.toast(id ? '這張桌子剛被別人開走了' : '目前沒有空桌，請入座別人的桌'); return; }
+    if (!got) { H.toast(id ? '這張桌子剛被別人開走了' : `${cfg.stake} 銀幣區目前沒有空桌，請入座別人的桌或換一區`); return; }
     sat(got, 0);
     H.toast(`開桌成功！你是 ${got} 號桌桌長`); H.say('開桌成功，你是桌長，隨時可以開局');
   }
 
   async function joinSeat(tid, seat) {
     const t = tables[tid];
-    if (!t || !canSit(t.stake)) return;
+    const zs = ZONE(tid);
+    if (!t || !canSit(zs)) return;
+    if (zs > 10 && !confirm(`這是 ${zs} 銀幣桌：底 ${STAKES[zs].base}、每台 ${STAKES[zs].perTai}，每局最多輸 ${STAKES[zs].cap} 銀幣。\n確定要入座嗎？`)) return;
     if (S.seatTable && S.seatTable !== tid) await leaveSeat(true);
     const me = mySeatInfo();
     const ok = await txn(net, [tPath(tid)], tx => {
@@ -3220,8 +3248,8 @@ body.land .mode-seg button{padding:6px 8px}
   }
   async function quickSeat() {
     const p = P();
-    const cand = Object.values(tables).filter(t => tableState(t) === 'waiting' && p.coins >= STAKES[t.stake].cap)
-      .sort((a, b) => (b.mode === H.settings.mode) - (a.mode === H.settings.mode) || humans(b).length - humans(a).length);
+    const cand = Object.values(tables).filter(t => tableState(t) === 'waiting' && p.coins >= STAKES[ZONE(t.id)].cap)
+      .sort((a, b) => ZONE(a.id) - ZONE(b.id) || (b.mode === H.settings.mode) - (a.mode === H.settings.mode) || humans(b).length - humans(a).length);
     for (const t of cand) { const i = seatsOf(t).findIndex(x => !x); if (i >= 0) return joinSeat(t.id, i); }
     openTableDialog();
   }
@@ -3372,7 +3400,7 @@ body.land .mode-seg button{padding:6px 8px}
     HOST = h;
     const g = new MJ.Game(null, { difficulty: 'normal', assistOn: true });
     h.g = g;
-    g.stake = Object.assign({}, STAKES[t.stake] || STAKES[10]);
+    g.stake = Object.assign({}, STAKES[ZONE(t.id || t.no)] || STAKES[10]);
     g.dealer = 0;
     const p = (seat) => g.players[seat];
     // ---- 發布狀態 ----
@@ -3524,7 +3552,7 @@ body.land .mode-seg button{padding:6px 8px}
   function enterGame(t) {
     S.gameId = t.gameNo; S.inGame = true; S.lastSeq = 0; S.phaseId = null; S.resultShown = null; S.state = null;
     if (S.savedMode == null) S.savedMode = H.settings.mode;
-    H.mpEnter({ mode: t.mode, stake: t.stake });
+    H.mpEnter({ mode: t.mode, stake: ZONE(t.id || t.no) });
     hallScreen().classList.remove('show');
     net.set(tPath(S.seatTable) + '/acts/' + S.seat, { uid: net.uid, hb: now() }, true).catch(() => { });
   }
@@ -3909,7 +3937,7 @@ body.land .mode-seg button{padding:6px 8px}
     { id: 'peach', name: '綠三角', color: '#f07fa8' },
     { id: 'tulip', name: '橘圓', color: '#f07a1a' },
   ];
-  const DAY_CAP = 300;          // 每天在花市最多賺的銀幣
+  const DAY_CAP = 150;          // 每天在樂坊最多賺的銀幣
   let phaserP = null, game = null, root = null, ctx = null, icons = null;
 
   function loadPhaser() {
@@ -4231,7 +4259,7 @@ body.land .mode-seg button{padding:6px 8px}
     normal: { name: '標準', who: 'dong', av: 'avdong', opp: '大東哥', prize: 20, undo: 3, hint: 3, desc: '會攻也會守' },
     hard: { name: '高手', who: 'li', av: 'av05m', opp: '李伯伯', prize: 40, undo: 1, hint: 1, desc: '會多想兩步' },
   };
-  const DAY_PRIZE_CAP = 10;           // 每天前 10 盤勝利有銀幣
+  const DAY_PRIZE_CAP = 5;            // 每天前 5 盤勝利有銀幣
   const LINES = {
     ru: { start: ['我們慢慢下，不急喔。', '準備好了嗎？你先想想看。'], block: ['這裡我先擋一下喔。', '差一點就讓你連起來了。'], warn: ['小心喔，我這邊快連起來了。'], win: ['我贏了這盤，你下得很好，再來一盤吧。'], lose: ['你贏了！下得真好。', '恭喜你，這盤很漂亮。'] },
     dong: { start: ['來吧，看誰先連五個！', '五子棋我可是很認真的喔！'], block: ['欸欸欸，被我發現了，擋！', '想偷連？沒那麼容易！'], warn: ['嘿嘿，我這排要來了喔～'], win: ['耶！這盤我贏啦，再來一盤！'], lose: ['哇，您太強了，我輸得心服口服！', '厲害厲害，我要回去練練！'] },
@@ -4566,6 +4594,8 @@ body.land .mode-seg button{padding:6px 8px}
   const prizeFor = k => 10 + (30 - k) * 2;                            // 首次通過該級的銀幣
   const PRACTICE_PRIZE = 5, DAY_PRIZE_CAP = 10;
   const PLACE = [20, 10];                                            // 定級賽：可直接挑戰的級
+  const TICKET = { 20: 50, 10: 100 };                                 // 跳級券（銀幣）
+  const forfeit = (from, to) => { let t = 0; for (let k = from; k > to; k--) t += prizeFor(k); return t; };   // 跳關放棄的首勝銀幣
   const OPP = { who: 'li', name: '榕樹下的棋友' };
   const LINES = {
     li: { start: ['來，下一盤。', '慢慢想，不急。'], check: ['將軍。', '將你一軍。'], eat: ['這子，我收了。'], lost: ['嗯，這步走得好。'], win: ['承讓了，再來一盤？'], lose: ['好棋！', '下得好，佩服。'] },
@@ -4878,7 +4908,7 @@ body.land .mode-seg button{padding:6px 8px}
     const win = st.over === 'me';
     if (win) {
       d.w[k] = (d.w[k] || 0) + 1;
-      if (st.mode !== 'practice' && (d.grade == null || k < d.grade)) { promo = { from: d.grade, to: k }; d.grade = k; }
+      if (st.mode !== 'practice' && (d.grade == null || k < d.grade)) { promo = { from: d.grade, to: k }; d.grade = k; if (st.mode === 'place') d.skipped = 1; }
       if (!d.cleared[k] && st.mode !== 'practice') { prize = prizeFor(k); d.cleared[k] = 1; }
       else if (d.dayWins < DAY_PRIZE_CAP) { prize = PRACTICE_PRIZE; d.dayWins++; }
       else note = `今天練習已贏 ${DAY_PRIZE_CAP} 盤，銀幣明天再領`;
@@ -4886,7 +4916,7 @@ body.land .mode-seg button{padding:6px 8px}
       if (!promo) ctx.speak(L.who, pick(LINES[L.who].lose));
     } else if (st.over === 'ai') { d.l[k] = (d.l[k] || 0) + 1; ctx.speak(L.who, pick(LINES[L.who].win)); }
     if (prize) ctx.grant(prize);
-    const extra = ctx.onEnd ? ctx.onEnd({ win, lv: k, promo }) : '';
+    const extra = ctx.onEnd ? ctx.onEnd({ win, lv: k, promo, step: !!(promo && k === 1 && !d.skipped) }) : '';
     ctx.save(); hud();
     const why = st.over === 'draw' ? '雙方很久都沒吃子，算和棋' : st.check ? '將死' : '困斃（沒有棋可以走）';
     // 重要晉級：大東哥出場；一般晉級：小如姐恭喜
@@ -4947,7 +4977,7 @@ body.land .mode-seg button{padding:6px 8px}
           <small>共 30 關，一關贏一盤就升一級：第 1 關是 30 級，第 30 關是 1 級。已過 ${passed} 關。</small></div></div>
         <div class="xq-track" aria-label="30 關進度">${dots}</div>
         ${done ? '<p class="label-sm"><b>30 關全部完成！</b>切磋賽即將開放。</p>' : `<button class="btn-primary xq-go" data-k="go">第 ${stage(nx)} 關：挑戰 ${nx} 級 ▶<small>對手是 ${nx} 級電腦，贏了升為 ${nx} 級・首勝 +${prizeFor(nx)} 銀幣</small></button>`}
-        ${place.length ? `<details class="fold"><summary>已經會下棋？可以跳關定級</summary><div class="xq-place">${place.map(p => `<button class="btn-pass" data-place="${p}">跳到第 ${stage(p)} 關<br><small>挑戰 ${p} 級</small></button>`).join('')}</div><small>贏了直接升為該級，前面的關卡不用再打；輸了沒有影響。</small></details>` : ''}
+        ${place.length ? `<details class="fold"><summary>已經會下棋？可以跳關定級</summary><div class="xq-place">${place.map(p => { const f = forfeit(d.grade == null ? 30 : d.grade - 1, p); return `<button class="btn-pass" data-place="${p}">跳到第 ${stage(p)} 關（${p} 級）<br><small>跳級券 ${TICKET[p]} 銀幣・放棄前面首勝 ${f} 銀幣</small></button>`; }).join('')}</div><small>每次挑戰用掉一張跳級券；贏了直接升為該級，輸了要再買券。只有一關一關打完、沒跳關的人，能拿到「一步一腳印」勳章。</small></details>` : ''}
         ${cleared.length ? `<details class="fold"><summary>自由練習（已通過的關，不升級）</summary><div class="xq-place">${cleared.slice(0, 30).map(p => `<button class="btn-pass" data-prac="${p}">${p} 級</button>`).join('')}</div><small>練習贏棋 +${PRACTICE_PRIZE} 銀幣（每天前 ${DAY_PRIZE_CAP} 盤）。</small></details>` : ''}
         <div class="go-side"><span>我要</span><button data-me="1" class="${me > 0 ? 'on' : ''}"><b style="color:#c62828">帥</b> 紅（先）</button><button data-me="-1" class="${me < 0 ? 'on' : ''}"><b>將</b> 黑（後）</button></div>
         <div class="row-btns"><button class="btn-pass" data-k="exit">回小鎮</button><button class="btn-pass" data-k="rules">走法說明</button></div></div>`;
@@ -4955,7 +4985,14 @@ body.land .mode-seg button{padding:6px 8px}
       ov.querySelector('[data-k=exit]').onclick = () => { ov.classList.remove('show'); close(true); };
       ov.querySelector('[data-k=rules]').onclick = () => rules();
       const go = ov.querySelector('[data-k=go]'); if (go) go.onclick = () => { ov.classList.remove('show'); newGame(nx, me, 'rank'); };
-      ov.querySelectorAll('[data-place]').forEach(b => b.onclick = () => { ov.classList.remove('show'); newGame(+b.dataset.place, me, 'place'); });
+      ov.querySelectorAll('[data-place]').forEach(b => b.onclick = () => {
+        const p = +b.dataset.place, price = TICKET[p];
+        if (ctx.profile.coins < price) { ctx.toast(`跳級券要 ${price} 銀幣，銀幣不夠喔`); return; }
+        if (!confirm(`用 ${price} 銀幣買一張跳級券，直接挑戰 ${p} 級？\n贏了升為 ${p} 級，前面關卡的首勝銀幣就領不到了；輸了券會用掉。`)) return;
+        if (!ctx.spend || !ctx.spend(price)) return;
+        ctx.save();
+        ov.classList.remove('show'); newGame(p, me, 'place');
+      });
       ov.querySelectorAll('[data-prac]').forEach(b => b.onclick = () => { ov.classList.remove('show'); newGame(+b.dataset.prac, me, 'practice'); });
     };
     render(); ov.classList.add('show');
@@ -5203,7 +5240,7 @@ body.land .mode-seg button{padding:6px 8px}
   const Acc = window.YJAccount;
   let profile = null;
   game.players[0].coins = 0;
-  const KIND_TXT = { quiz: '每日一題', mission: '牌型任務', arena: '節慶擂台過關', match: '一圈賽名次獎勵', badge: '勳章獎勵', redpack: '福氣紅包', academy: '學堂獎勵', newbie: '新手禮', m3: '消消樂坊', go: '五子棋', xq: '榕樹象棋', lvup: '升級禮', shop: '商店', daily: '每日基本銀幣', aid: '加碼補助', win: '胡牌', self: '自摸', deal: '放槍', paid: '被自摸', other: '別家胡', draw: '流局' };
+  const KIND_TXT = { quiz: '每日一題', mission: '牌型任務', arena: '節慶擂台過關', match: '一圈賽名次獎勵', badge: '勳章獎勵', redpack: '福氣紅包', academy: '學堂獎勵', newbie: '新手禮', m3: '消消樂坊', go: '五子棋', xq: '榕樹象棋', xqticket: '象棋跳級券', sign: '連續簽到加碼', lvup: '升級禮', shop: '商店', daily: '每日簽到', aid: '麻將館補滿 300', win: '胡牌', self: '自摸', deal: '放槍', paid: '被自摸', other: '別家胡', draw: '流局' };
 
   // ---------- 事件 ----------
   function onEvent(type, d) {
@@ -5715,6 +5752,7 @@ body.land .mode-seg button{padding:6px 8px}
       let kind = 'draw';
       if (r.type === 'win') kind = r.seat === 0 ? (r.selfDraw ? 'self' : 'win') : (r.selfDraw ? 'paid' : (r.from === 0 ? 'deal' : 'other'));
       const myTai = r.type === 'win' && r.seat === 0 ? r.tai + (r.seat === r.dealerSeat ? r.dealerTai : 0) : 0;
+      signActivity();
       Acc.recordRound(profile, { kind, delta: delta[0], tai: myTai, coins: P[0].coins, mode: settings.mode, sec: ui.roundStart ? (Date.now() - ui.roundStart) / 1000 : 0 });
       const nb = roundBadges(r, myTai).concat(ui.pendingBadges || []); ui.pendingBadges = [];
       const ms = weeklyProgress(r, { kind, myTai, iWon: r.type === 'win' && r.seat === 0, mp: MPON });
@@ -5726,7 +5764,7 @@ body.land .mode-seg button{padding:6px 8px}
       if (ui.lastRedpack) { chips.push(`🧧 紅包 +${ui.lastRedpack}`); ui.lastRedpack = 0; }
       if (nb.length) Rr += badgeGainHTML(nb);
       const aid = Acc.grantAid(profile);
-      if (aid) chips.push(`🎁 加碼補助 +${aid}`);
+      if (aid) chips.push(`🎁 今日補滿到 300 +${aid}`);
       P[0].coins = profile.coins;
       Acc.save(profile);
     }
@@ -5748,9 +5786,9 @@ body.land .mode-seg button{padding:6px 8px}
         if (m.tut) {
           tutEnd = true;
           const nbg = []; tryAward('newbie1', nbg);
-          if (profile) { Acc.grant(profile, 500, 'newbie'); NB().l1 = Date.now(); P0sync(); Acc.save(profile); }
+          if (profile) { Acc.grant(profile, 100, 'newbie'); NB().l1 = Date.now(); P0sync(); Acc.save(profile); }
           Rr += `<div class="match-box final"><div class="mb-title">🎓 第一課完成！四局教學麻將打完了</div><table class="coins-table">${rows}</table>
-            <p class="label-sm" style="text-align:center;color:#1b7a3e;font-weight:700">新手獎勵 +500 銀幣</p></div>${nbg.length ? badgeGainHTML(nbg) : ''}`;
+            <p class="label-sm" style="text-align:center;color:#1b7a3e;font-weight:700">新手獎勵 +100 銀幣</p></div>${nbg.length ? badgeGainHTML(nbg) : ''}`;
           setTimeout(() => AU.speakAs('ru', '恭喜你完成第一課！以後隨時都可以來茶館找我們打牌。', settings.voice, false), 2600);
           endTut();
         } else
@@ -6215,6 +6253,7 @@ body.land .mode-seg button{padding:6px 8px}
     if (CHARS[profile.avatar]) { settings.avatar = profile.avatar; store.set('settings', settings); }
     assignAvatars();
     const got = Acc.grantDaily(profile);
+    signIn(got);
     lvData(); if (got) addXP(20, false);
     game.players[0].coins = profile.coins;
     Acc.save(profile);
@@ -6513,6 +6552,7 @@ body.land .mode-seg button{padding:6px 8px}
     { id: 'quiz7', ch: '題', name: '天天動腦', desc: '每日一題累計答對 7 題' },
     { id: 'newbie1', ch: '茶', name: '初入茶館', desc: '完成新手教學麻將' },
     { id: 'newbie7', ch: '鄰', name: '銀家新鄰居', desc: '完成新手七日任務' },
+    { id: 'xqstep', ch: '步', name: '一步一腳印', desc: '象棋 30 關一關一關打完、沒有跳關' },
   ];
   const BADGE_BY_ID = Object.fromEntries(BADGES.map(b => [b.id, b]));
   function medalHTML(b, got) {
@@ -6712,7 +6752,8 @@ body.land .mode-seg button{padding:6px 8px}
       if (LESSONS.every(l => profile.academy.passed[l.id])) tryAward('student', nb);
       if (c === L.n) tryAward('perfect', nb);
       if (c >= L.pass) addXP(10, true);
-      if (c >= L.pass && !NB().l2) { NB().l2 = Date.now(); Acc.grant(profile, 300, 'newbie'); setTimeout(() => { toast('🎓 第二課完成！新手獎勵 +300 銀幣'); AU.speakAs('dong', '第二課完成！回小鎮，我帶你認識一下環境。', settings.voice, false); }, 1200); }
+      if (c >= L.pass) signActivity();
+      if (c >= L.pass && !NB().l2) { NB().l2 = Date.now(); Acc.grant(profile, 100, 'newbie'); setTimeout(() => { toast('🎓 第二課完成！新手獎勵 +100 銀幣'); AU.speakAs('dong', '第二課完成！回小鎮，我帶你認識一下環境。', settings.voice, false); }, 1200); }
       P0sync(); Acc.save(profile);
     }
     const pass = c >= L.pass;
@@ -6754,6 +6795,7 @@ body.land .mode-seg button{padding:6px 8px}
     nextQuestion();
   }
   function finishDaily() {
+    signActivity();
     const lv = quiz.lesson.daily, Q = QUIZ_LV[lv], ok = quiz.correct > 0;
     const nb = [];
     const got = Acc.quizDone(profile, ok, Q.prize, lv);
@@ -6882,7 +6924,7 @@ body.land .mode-seg button{padding:6px 8px}
 
 
   // ================= v32 新手引導（大東哥、小如姐）＋新手七日任務 =================
-  const NB_GIFT = 3000;
+  const NB_GIFT = 500;
   const RIG_HAND = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 13, 23, 24];   // 一二三萬 四五六萬 七八九萬 二三四筒 五五筒 五六條：聽四、七條
   const nb = () => { if (!profile.newbie || typeof profile.newbie !== 'object') profile.newbie = { claimed: {} }; if (!profile.newbie.claimed) profile.newbie.claimed = {}; return profile.newbie; };
   const NB = nb;
@@ -6970,8 +7012,8 @@ body.land .mode-seg button{padding:6px 8px}
       { t: '遇到問題，按這個舉手的按鈕告訴我們。', spot: '#pz-help' },
       '新手引導完成了！接下來七天，每天都有三個小任務，在「本週任務」裡就看得到喔。',
     ], end: [['ok', '好，我知道了']], skip: true });
-    n.l3 = Date.now(); Acc.grant(profile, 200, 'newbie'); Acc.save(profile); refreshCoins();
-    toast('🎓 新手引導完成！+200 銀幣');
+    n.l3 = Date.now(); Acc.grant(profile, 100, 'newbie'); Acc.save(profile); refreshCoins();
+    toast('🎓 新手引導完成！+100 銀幣');
   }
   // 新手七日任務：c(n, p, b) 判斷是否達成；b＝開始時的基準數字
   const NB_DAYS = [
@@ -6983,7 +7025,7 @@ body.land .mode-seg button{padding:6px 8px}
     [['累計胡牌 8 次', (n, p, b) => p.stats.wins - b.wins >= 8], ['累計登入 5 天', (n, p, b) => (p.loginDays || 0) - b.login >= 4], ['消消樂坊過 5 關', (n, p) => m3Clears(p) >= 5]],
     [['累計打 30 局', (n, p, b) => p.stats.rounds - b.rounds >= 30], ['麻將學堂三課全過', (n, p) => !!p.badges.student], ['累計登入 7 天', (n, p, b) => (p.loginDays || 0) - b.login >= 6]],
   ];
-  const NB_REWARD = 100;
+  const NB_REWARD = 30;
   const m3Clears = p => Object.keys((p.m3 && p.m3.stars) || {}).length;
   function nbDay() { const n = nb(); if (!n.day0) return -1; return Math.floor((new Date(Acc.today()) - new Date(n.day0)) / 864e5); }
   function nbActive() { const n = nb(); return !!n.day0 && !n.done && nbDay() < 21; }
@@ -7040,6 +7082,7 @@ body.land .mode-seg button{padding:6px 8px}
       speak: (who, text) => AU.speakAs(who, text, settings.voice, false),
       sound: (kind, combo) => { if (kind === 'pop') tick(520 + Math.min(combo || 1, 5) * 90, .08); else if (kind === 'no') tick(220, .06); else tick(700, .03); },
       onWin: ({ lv, stars, first }) => {
+        signActivity();
         const gx = addXP(8 + (stars >= 3 ? 4 : 0), true);
         const html = weeklyProgress({}, { m3: true, lv, stars, first }) + `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>`;
         const n = profile.newbie;
@@ -7050,6 +7093,53 @@ body.land .mode-seg button{padding:6px 8px}
       settings: () => showSettings('m3'),
       onExit: () => showPlaza(),
     });
+  }
+
+  // ================= v51 每日簽到＋連續簽到（7 天一輪；斷簽可用「今天玩一局」補簽） =================
+  const SIGN_BONUS = { 3: 50, 7: 200 };
+  const dayDiff = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5);
+  function signData() { if (!profile.sign || typeof profile.sign !== 'object') profile.sign = { last: '', streak: 0, fix: null, shown: '' }; return profile.sign; }
+  const cyc = n => ((n - 1) % 7) + 1;
+  function signIn(got) {                      // 每天第一次領基本銀幣時呼叫
+    if (!got || !profile) return;
+    const g = signData(), d = Acc.today();
+    if (g.last === d) return;
+    const gap = g.last ? dayDiff(g.last, d) : 99;
+    if (gap === 1) { g.streak++; g.fix = null; }
+    else if (gap >= 2 && gap <= 3 && g.streak > 0) { g.fix = { prev: g.streak, date: d, miss: gap - 1 }; g.streak = 1; }   // 斷 1–2 天：今天玩一局就能接回
+    else { g.streak = 1; g.fix = null; }
+    g.last = d;
+    const b = SIGN_BONUS[cyc(g.streak)];
+    if (b) { Acc.grant(profile, b, 'sign'); setTimeout(() => toast(`📅 連續簽到第 ${cyc(g.streak)} 天，加碼 +${b} 銀幣`), 1600); }
+    Acc.save(profile);
+  }
+  function signActivity() {                   // 玩完一局麻將／象棋／五子棋／消消樂、每日一題、學堂一課後呼叫
+    if (!profile) return;
+    const g = signData(), d = Acc.today();
+    if (!g.fix || g.fix.date !== d) return;
+    g.streak = g.fix.prev + 1; g.fix = null;
+    const b = SIGN_BONUS[cyc(g.streak)];
+    if (b) Acc.grant(profile, b, 'sign');
+    P0sync(); Acc.save(profile); refreshCoins && refreshCoins();
+    toast(`✅ 補簽成功！連續簽到接回第 ${g.streak} 天${b ? `，加碼 +${b} 銀幣` : ''}`);
+    AU.speakAs('ru', '補簽成功，連續簽到接回來了！', settings.voice, false);
+  }
+  function showSignCard() {
+    const g = signData(), d = Acc.today();
+    if (g.shown === d || !g.last) return false;
+    g.shown = d; Acc.save(profile);
+    const pos = cyc(g.streak);
+    const sh = $('result-sheet'); sh.classList.add('pz-panel');
+    const cells = Array.from({ length: 7 }, (_, i) => { const n = i + 1, got = n <= pos; return `<div class="sg-day ${got ? 'got' : ''} ${n === pos ? 'today' : ''}"><b>第 ${n} 天</b><span>${got ? '✅' : SIGN_BONUS[n] ? '🎁' : '○'}</span><small>+${Acc.DAILY}${SIGN_BONUS[n] ? `＋${SIGN_BONUS[n]}` : ''}</small></div>`; }).join('');
+    sh.innerHTML = `<div class="pz-phead"><h2>📅 每日簽到</h2>${xBtn()}</div>
+      <p class="sg-top">今天簽到 <b>+${Acc.DAILY}</b> 銀幣　連續第 <b>${g.streak}</b> 天</p>
+      <div class="sg-grid">${cells}</div>
+      ${g.fix ? `<div class="sg-fix">⚠ 你斷簽了 ${g.fix.miss || 1} 天。<b>今天玩一局麻將、象棋、五子棋或消消樂，或完成每日一題、學堂一課</b>，就能補簽，連續天數接回第 ${g.fix.prev + 1} 天！</div>` : ''}
+      <p class="label-sm">7 天一輪：第 3 天加碼 ${SIGN_BONUS[3]}、第 7 天加碼 ${SIGN_BONUS[7]}。</p>
+      <div class="row-btns sh-foot"><button class="btn-primary" id="sg-ok">好的</button></div>`;
+    sh.querySelector('#sg-ok').addEventListener('click', () => $('ov-result').classList.remove('show'));
+    $('ov-result').classList.add('show');
+    return true;
   }
 
   // ================= v44 五子棋 =================
@@ -7064,7 +7154,7 @@ body.land .mode-seg button{padding:6px 8px}
       save: () => Acc.save(profile),
       speak: (who, text) => AU.speakAs(who, text, settings.voice, false),
       sound: kind => { if (kind === 'stone') tick(300, .09); else if (kind === 'no') tick(200, .06); else tick(700, .03); },
-      onEnd: ({ win }) => { const gx = addXP(6 + (win ? 4 : 0), true); P0sync(); Acc.save(profile); return `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>`; },
+      onEnd: ({ win }) => { signActivity(); const gx = addXP(6 + (win ? 4 : 0), true); P0sync(); Acc.save(profile); return `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>`; },
       settings: () => showSettings('m3'),
       onExit: () => showPlaza(),
     });
@@ -7082,7 +7172,8 @@ body.land .mode-seg button{padding:6px 8px}
       save: () => Acc.save(profile),
       speak: (who, text) => AU.speakAs(who, text, settings.voice, false),
       sound: kind => { if (kind === 'stone') tick(320, .09); else if (kind === 'cap') { tick(260, .1); setTimeout(() => tick(520, .07), 90); } else if (kind === 'no') tick(200, .06); else tick(700, .03); },
-      onEnd: ({ win }) => { const gx = addXP(8 + (win ? 6 : 0), true); P0sync(); Acc.save(profile); return `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>`; },
+      onEnd: ({ win, promo, step }) => { signActivity(); const nb = []; if (step) tryAward('xqstep', nb); const gx = addXP(8 + (win ? 6 : 0), true); P0sync(); Acc.save(profile); return `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>${nb.length ? badgeGainHTML(nb) : ''}`; },
+      spend: amt => { if (profile.coins < amt) return false; Acc.grant(profile, -amt, 'xqticket'); P0sync(); Acc.save(profile); return true; },
       settings: () => showSettings('m3'),
       onExit: () => showPlaza(),
     });
@@ -7367,6 +7458,7 @@ body.land .mode-seg button{padding:6px 8px}
     const ib = s.querySelector('#pz-inst'); if (ib) ib.addEventListener('click', installApp);
     s.classList.add('show');
     setTimeout(checkNewbie, 600);
+    setTimeout(() => { if (!document.querySelector('.overlay.show, .ov-block.show, .ov-guide.show, .ov-lvup.show') && $('scr-plaza').classList.contains('show')) showSignCard(); }, 1700);
     // 預設把麻將茶館和自己的角色放在畫面中間
     requestAnimationFrame(() => { const sc = $('pz-scroll'), st = $('pz-stage'); if (sc && st) sc.scrollLeft = Math.max(0, st.offsetWidth * (sc.clientWidth < 700 ? 0.53 : 0.45) - sc.clientWidth / 2); });
   }
@@ -7486,6 +7578,7 @@ body.land .mode-seg button{padding:6px 8px}
     if (profile && nb().intro && !store.get('tut')) store.set('tut', true);
     $('scr-plaza') && $('scr-plaza').classList.remove('show');
     showMjHome();
+    if (profile && store.get('tut', false)) { const aid = Acc.grantAid(profile); if (aid) { P0sync(); Acc.save(profile); setTimeout(() => { toast(`🎁 今天第一次銀幣不到 300，幫你補滿到 300（+${aid}）`); say('銀幣幫你補到三百了，慢慢玩'); }, 900); } }
     if (!store.get('tut', false)) showTutorial(0);
     else say(`歡迎來到麻將茶館`);
   }
@@ -7700,6 +7793,7 @@ body.land .mode-seg button{padding:6px 8px}
     mpSettle({ kind, delta, tai }) {
       if (!profile) return;
       const coins = profile.coins + delta + (window.MJ.RULES.JOIN_BONUS || 0);
+      signActivity();
       Acc.recordRound(profile, { kind, delta, tai, coins, mode: settings.mode, sec: ui.roundStart ? (Date.now() - ui.roundStart) / 1000 : 0 });
       Acc.save(profile); P0sync();
       toast(`剛剛那一局結算：${delta >= 0 ? '+' : ''}${delta} 銀幣`);
@@ -7735,6 +7829,7 @@ body.land .mode-seg button{padding:6px 8px}
     if (settings.bgm) AU.bgm.start();
     if (profile) {
       const got = Acc.grantDaily(profile);
+      signIn(got);
       if (got) { addXP(20, false); P0sync(); Acc.save(profile); toast(`今日基本銀幣 +${got}`); say(`新的一天，送你${got}銀幣`); }
     }
     if (!ui.match || ui.match.n === 0) applyStake();

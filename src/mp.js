@@ -12,6 +12,10 @@
   const LOCAL = qs.get('mp') === 'local';
   const TABLES = 8;
   const TABLE_NAMES = ['福', '祿', '壽', '喜', '財', '吉', '安', '康'];
+  // v51 牌桌依籌碼分區：1–4 號 10 銀幣桌、5–6 號 20、7–8 號 30（籌碼由桌號決定，桌長不能改）
+  const ZONE = n => +n <= 4 ? 10 : +n <= 6 ? 20 : 30;
+  const ZONE_TXT = { 10: '🟢 10 銀幣區（1–4 號桌）', 20: '🟠 20 銀幣區（5–6 號桌）', 30: '🔴 30 銀幣區（7–8 號桌）' };
+  const stakeBadge = v => `<span class="stake-bd s${v}">💰 ${v} 銀幣桌<small>每局最多輸 ${STAKES[v].cap}</small></span>`;
   const NPC_FILL = ['dong', 'ru'];
   const ELDERS = ['wang', 'li', 'chen'];
   const QUICK = ['你好，請多指教！', '打得好！', '等我一下喔', '謝謝你的牌', '好險好險', '再來一局吧！'];
@@ -161,6 +165,9 @@
       if (S.filter === 'senior' && (st === 'empty' || t.mode !== 'senior')) continue;
       if (S.filter === 'general' && (st === 'empty' || t.mode !== 'general')) continue;
       if (S.filter === 'open' && !(st === 'waiting' || st === 'empty')) continue;
+      const z = ZONE(i);
+      if (!list.zones) list.zones = {};
+      if (!list.zones[z]) { list.zones[z] = 1; list.push(`<div class="zone-h z${z}">${ZONE_TXT[z]}</div>`); }
       list.push(tableCard(i, t, st));
     }
     const fl = H.flags();
@@ -191,15 +198,15 @@
     return `<button class="seat empty join" data-join="${t.id}" data-seat="${i}">＋ 入座</button>`;
   }
   function tableCard(i, t, st) {
-    const tags = st === 'empty' ? '' : `<span class="tg ${t.mode}">${modeTxt(t.mode)}</span><span class="tg">${t.stake} 籌碼</span><span class="tg">${matchTxt(t.matchType)}</span>`;
-    return `<div class="tcard st-${st} ${S.seatTable === String(i) ? 'mine' : ''}"><div class="tc-head"><b>${i} 號${TABLE_NAMES[i - 1]}桌</b><span class="tc-st">● ${ST_TXT[st]}</span></div>
-      <div class="tc-tags">${tags}</div><div class="tc-seats">${[0, 1, 2, 3].map(s => seatHTML(Object.assign({ id: String(i) }, t), s, st)).join('')}</div>
+    const tags = st === 'empty' ? '' : `<span class="tg ${t.mode}">${modeTxt(t.mode)}</span><span class="tg">${matchTxt(t.matchType)}</span>`;
+    return `<div class="tcard z${ZONE(i)} st-${st} ${S.seatTable === String(i) ? 'mine' : ''}"><div class="tc-head"><b>${i} 號${TABLE_NAMES[i - 1]}桌</b><span class="tc-st">● ${ST_TXT[st]}</span></div>
+      ${stakeBadge(ZONE(i))}<div class="tc-tags">${tags}</div><div class="tc-seats">${[0, 1, 2, 3].map(s => seatHTML(Object.assign({ id: String(i) }, t), s, st)).join('')}</div>
       ${st === 'empty' && !S.seatTable ? `<button class="btn-pass tc-open" data-opent="${i}">在這桌開桌</button>` : ''}</div>`;
   }
   function myTableBox(t) {
     const amHost = t.hostUid === net.uid;
     const n = humans(t).length;
-    return `<div class="my-table"><div class="mt-title">你在 <b>${t.id} 號${TABLE_NAMES[t.id - 1]}桌</b>　${modeTxt(t.mode)}・${t.stake} 籌碼・${matchTxt(t.matchType)}</div>
+    return `<div class="my-table"><div class="mt-title">你在 <b>${t.id} 號${TABLE_NAMES[t.id - 1]}桌</b>　${modeTxt(t.mode)}・${matchTxt(t.matchType)}</div>${stakeBadge(ZONE(t.id))}
       <p class="label-sm">${amHost ? `你是桌長 👑，現在 ${n} 位真人，空位開局時補電腦。` : `等桌長開局（目前 ${n} 位真人）。`}</p>
       <div class="quick-say">${QUICK.map((q, i) => `<button data-q="${i}">${q}</button>`).join('')}</div>
       <div class="row-btns">${amHost ? '<button class="btn-pass" id="mt-set">桌設定</button>' : ''}<button class="btn-pass" id="mt-leave">離座</button>${amHost ? '<button class="btn-primary btn-big" id="mt-start">開局 ▶</button>' : ''}</div></div>`;
@@ -217,12 +224,12 @@
   function openTableDialog(id, edit) {
     const p = P();
     const t = id ? tables[id] : null;
-    const cur = edit && t ? { mode: t.mode, stake: t.stake, matchType: t.matchType } : { mode: H.settings.mode || 'senior', stake: 10, matchType: 'single' };
+    const cur = edit && t ? { mode: t.mode, stake: ZONE(id), matchType: t.matchType } : { mode: H.settings.mode || 'senior', stake: id ? ZONE(id) : 10, matchType: 'single' };
     const sh = document.getElementById('result-sheet');
     const seg = (key, opts) => `<div class="seg mp-seg" data-k="${key}">${opts.map(([v, n, d]) => `<button data-v="${v}" class="${String(cur[key]) === String(v) ? 'on' : ''}" ${d ? 'disabled' : ''}>${n}</button>`).join('')}</div>`;
     sh.innerHTML = `<h2>${edit ? '桌設定' : '開桌設定'}</h2>
       <div class="set-row col"><span>模式</span>${seg('mode', [['senior', '高齡（出牌 45 秒）'], ['general', '一般（出牌 15 秒）']])}</div>
-      <div class="set-row col"><span>籌碼</span>${seg('stake', [10, 20, 30].map(v => [v, `${v}（上限 ${STAKES[v].cap}）`, p.coins < STAKES[v].cap]))}</div>
+      ${id ? `<div class="set-row col"><span>籌碼（依桌號固定）</span>${stakeBadge(ZONE(id))}</div>` : `<div class="set-row col"><span>要開哪一區的桌？</span>${seg('stake', [10, 20, 30].map(v => [v, `${v} 銀幣桌（最多輸 ${STAKES[v].cap}）`, p.coins < STAKES[v].cap]))}</div>`}
       <div class="set-row col"><span>賽制</span>${seg('matchType', [['single', '單局'], ['circle', '一圈 4 局']])}</div>
       <p class="label-sm">玩家銀幣要不少於單局上限才能入座。AI 輔助、代打、語音等由每位玩家在牌局裡自己設定。</p>
       <div class="row-btns"><button class="btn-pass" id="ot-cancel">取消</button><button class="btn-primary" id="ot-ok">${edit ? '儲存' : '開桌'}</button></div>`;
@@ -233,7 +240,7 @@
     sh.querySelector('#ot-cancel').addEventListener('click', () => document.getElementById('ov-result').classList.remove('show'));
     sh.querySelector('#ot-ok').addEventListener('click', async () => {
       document.getElementById('ov-result').classList.remove('show');
-      if (edit) { await net.update(tPath(id), { mode: cur.mode, stake: cur.stake, matchType: cur.matchType, updatedAt: now() }); H.toast('桌設定已更新'); }
+      if (edit) { await net.update(tPath(id), { mode: cur.mode, stake: ZONE(id), matchType: cur.matchType, updatedAt: now() }); H.toast('桌設定已更新'); }
       else openTable(id, cur);
     });
     document.getElementById('ov-result').classList.add('show');
@@ -249,7 +256,8 @@
   async function openTable(id, cfg) {
     if (!canSit(cfg.stake)) return;
     if (S.seatTable) await leaveSeat(true);
-    const ids = id ? [String(id)] : Array.from({ length: TABLES }, (_, i) => String(i + 1));
+    if (id) cfg.stake = ZONE(id);
+    const ids = id ? [String(id)] : Array.from({ length: TABLES }, (_, i) => String(i + 1)).filter(x => ZONE(x) === cfg.stake);
     const me = mySeatInfo();
     let got = null;
     for (const tid of ids) {
@@ -258,21 +266,23 @@
           const cur = t.get(tPath(tid));
           const live = cur && cur.status !== 'empty' && humans(cur).some(x => !staleSeat(x));
           if (live) return null;
-          t.set(tPath(tid), { no: +tid, name: TABLE_NAMES[tid - 1], status: 'waiting', hostUid: me.uid, mode: cfg.mode, stake: cfg.stake, matchType: cfg.matchType,
+          t.set(tPath(tid), { no: +tid, name: TABLE_NAMES[tid - 1], status: 'waiting', hostUid: me.uid, mode: cfg.mode, stake: ZONE(tid), matchType: cfg.matchType,
             seats: { 0: me, 1: null, 2: null, 3: null }, createdAt: now(), updatedAt: now(), gameNo: (cur && cur.gameNo) || 0 });
           return tid;
         });
       } catch (e) { console.warn(e); }
       if (got) break;
     }
-    if (!got) { H.toast(id ? '這張桌子剛被別人開走了' : '目前沒有空桌，請入座別人的桌'); return; }
+    if (!got) { H.toast(id ? '這張桌子剛被別人開走了' : `${cfg.stake} 銀幣區目前沒有空桌，請入座別人的桌或換一區`); return; }
     sat(got, 0);
     H.toast(`開桌成功！你是 ${got} 號桌桌長`); H.say('開桌成功，你是桌長，隨時可以開局');
   }
 
   async function joinSeat(tid, seat) {
     const t = tables[tid];
-    if (!t || !canSit(t.stake)) return;
+    const zs = ZONE(tid);
+    if (!t || !canSit(zs)) return;
+    if (zs > 10 && !confirm(`這是 ${zs} 銀幣桌：底 ${STAKES[zs].base}、每台 ${STAKES[zs].perTai}，每局最多輸 ${STAKES[zs].cap} 銀幣。\n確定要入座嗎？`)) return;
     if (S.seatTable && S.seatTable !== tid) await leaveSeat(true);
     const me = mySeatInfo();
     const ok = await txn(net, [tPath(tid)], tx => {
@@ -290,8 +300,8 @@
   }
   async function quickSeat() {
     const p = P();
-    const cand = Object.values(tables).filter(t => tableState(t) === 'waiting' && p.coins >= STAKES[t.stake].cap)
-      .sort((a, b) => (b.mode === H.settings.mode) - (a.mode === H.settings.mode) || humans(b).length - humans(a).length);
+    const cand = Object.values(tables).filter(t => tableState(t) === 'waiting' && p.coins >= STAKES[ZONE(t.id)].cap)
+      .sort((a, b) => ZONE(a.id) - ZONE(b.id) || (b.mode === H.settings.mode) - (a.mode === H.settings.mode) || humans(b).length - humans(a).length);
     for (const t of cand) { const i = seatsOf(t).findIndex(x => !x); if (i >= 0) return joinSeat(t.id, i); }
     openTableDialog();
   }
@@ -442,7 +452,7 @@
     HOST = h;
     const g = new MJ.Game(null, { difficulty: 'normal', assistOn: true });
     h.g = g;
-    g.stake = Object.assign({}, STAKES[t.stake] || STAKES[10]);
+    g.stake = Object.assign({}, STAKES[ZONE(t.id || t.no)] || STAKES[10]);
     g.dealer = 0;
     const p = (seat) => g.players[seat];
     // ---- 發布狀態 ----
@@ -594,7 +604,7 @@
   function enterGame(t) {
     S.gameId = t.gameNo; S.inGame = true; S.lastSeq = 0; S.phaseId = null; S.resultShown = null; S.state = null;
     if (S.savedMode == null) S.savedMode = H.settings.mode;
-    H.mpEnter({ mode: t.mode, stake: t.stake });
+    H.mpEnter({ mode: t.mode, stake: ZONE(t.id || t.no) });
     hallScreen().classList.remove('show');
     net.set(tPath(S.seatTable) + '/acts/' + S.seat, { uid: net.uid, hb: now() }, true).catch(() => { });
   }

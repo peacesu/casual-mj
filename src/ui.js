@@ -218,7 +218,7 @@
   const Acc = window.YJAccount;
   let profile = null;
   game.players[0].coins = 0;
-  const KIND_TXT = { quiz: '每日一題', mission: '牌型任務', arena: '節慶擂台過關', match: '一圈賽名次獎勵', badge: '勳章獎勵', redpack: '福氣紅包', academy: '學堂獎勵', newbie: '新手禮', m3: '消消樂坊', go: '五子棋', xq: '榕樹象棋', lvup: '升級禮', shop: '商店', daily: '每日基本銀幣', aid: '加碼補助', win: '胡牌', self: '自摸', deal: '放槍', paid: '被自摸', other: '別家胡', draw: '流局' };
+  const KIND_TXT = { quiz: '每日一題', mission: '牌型任務', arena: '節慶擂台過關', match: '一圈賽名次獎勵', badge: '勳章獎勵', redpack: '福氣紅包', academy: '學堂獎勵', newbie: '新手禮', m3: '消消樂坊', go: '五子棋', xq: '榕樹象棋', xqticket: '象棋跳級券', sign: '連續簽到加碼', lvup: '升級禮', shop: '商店', daily: '每日簽到', aid: '麻將館補滿 300', win: '胡牌', self: '自摸', deal: '放槍', paid: '被自摸', other: '別家胡', draw: '流局' };
 
   // ---------- 事件 ----------
   function onEvent(type, d) {
@@ -730,6 +730,7 @@
       let kind = 'draw';
       if (r.type === 'win') kind = r.seat === 0 ? (r.selfDraw ? 'self' : 'win') : (r.selfDraw ? 'paid' : (r.from === 0 ? 'deal' : 'other'));
       const myTai = r.type === 'win' && r.seat === 0 ? r.tai + (r.seat === r.dealerSeat ? r.dealerTai : 0) : 0;
+      signActivity();
       Acc.recordRound(profile, { kind, delta: delta[0], tai: myTai, coins: P[0].coins, mode: settings.mode, sec: ui.roundStart ? (Date.now() - ui.roundStart) / 1000 : 0 });
       const nb = roundBadges(r, myTai).concat(ui.pendingBadges || []); ui.pendingBadges = [];
       const ms = weeklyProgress(r, { kind, myTai, iWon: r.type === 'win' && r.seat === 0, mp: MPON });
@@ -741,7 +742,7 @@
       if (ui.lastRedpack) { chips.push(`🧧 紅包 +${ui.lastRedpack}`); ui.lastRedpack = 0; }
       if (nb.length) Rr += badgeGainHTML(nb);
       const aid = Acc.grantAid(profile);
-      if (aid) chips.push(`🎁 加碼補助 +${aid}`);
+      if (aid) chips.push(`🎁 今日補滿到 300 +${aid}`);
       P[0].coins = profile.coins;
       Acc.save(profile);
     }
@@ -763,9 +764,9 @@
         if (m.tut) {
           tutEnd = true;
           const nbg = []; tryAward('newbie1', nbg);
-          if (profile) { Acc.grant(profile, 500, 'newbie'); NB().l1 = Date.now(); P0sync(); Acc.save(profile); }
+          if (profile) { Acc.grant(profile, 100, 'newbie'); NB().l1 = Date.now(); P0sync(); Acc.save(profile); }
           Rr += `<div class="match-box final"><div class="mb-title">🎓 第一課完成！四局教學麻將打完了</div><table class="coins-table">${rows}</table>
-            <p class="label-sm" style="text-align:center;color:#1b7a3e;font-weight:700">新手獎勵 +500 銀幣</p></div>${nbg.length ? badgeGainHTML(nbg) : ''}`;
+            <p class="label-sm" style="text-align:center;color:#1b7a3e;font-weight:700">新手獎勵 +100 銀幣</p></div>${nbg.length ? badgeGainHTML(nbg) : ''}`;
           setTimeout(() => AU.speakAs('ru', '恭喜你完成第一課！以後隨時都可以來茶館找我們打牌。', settings.voice, false), 2600);
           endTut();
         } else
@@ -1230,6 +1231,7 @@
     if (CHARS[profile.avatar]) { settings.avatar = profile.avatar; store.set('settings', settings); }
     assignAvatars();
     const got = Acc.grantDaily(profile);
+    signIn(got);
     lvData(); if (got) addXP(20, false);
     game.players[0].coins = profile.coins;
     Acc.save(profile);
@@ -1528,6 +1530,7 @@
     { id: 'quiz7', ch: '題', name: '天天動腦', desc: '每日一題累計答對 7 題' },
     { id: 'newbie1', ch: '茶', name: '初入茶館', desc: '完成新手教學麻將' },
     { id: 'newbie7', ch: '鄰', name: '銀家新鄰居', desc: '完成新手七日任務' },
+    { id: 'xqstep', ch: '步', name: '一步一腳印', desc: '象棋 30 關一關一關打完、沒有跳關' },
   ];
   const BADGE_BY_ID = Object.fromEntries(BADGES.map(b => [b.id, b]));
   function medalHTML(b, got) {
@@ -1727,7 +1730,8 @@
       if (LESSONS.every(l => profile.academy.passed[l.id])) tryAward('student', nb);
       if (c === L.n) tryAward('perfect', nb);
       if (c >= L.pass) addXP(10, true);
-      if (c >= L.pass && !NB().l2) { NB().l2 = Date.now(); Acc.grant(profile, 300, 'newbie'); setTimeout(() => { toast('🎓 第二課完成！新手獎勵 +300 銀幣'); AU.speakAs('dong', '第二課完成！回小鎮，我帶你認識一下環境。', settings.voice, false); }, 1200); }
+      if (c >= L.pass) signActivity();
+      if (c >= L.pass && !NB().l2) { NB().l2 = Date.now(); Acc.grant(profile, 100, 'newbie'); setTimeout(() => { toast('🎓 第二課完成！新手獎勵 +100 銀幣'); AU.speakAs('dong', '第二課完成！回小鎮，我帶你認識一下環境。', settings.voice, false); }, 1200); }
       P0sync(); Acc.save(profile);
     }
     const pass = c >= L.pass;
@@ -1769,6 +1773,7 @@
     nextQuestion();
   }
   function finishDaily() {
+    signActivity();
     const lv = quiz.lesson.daily, Q = QUIZ_LV[lv], ok = quiz.correct > 0;
     const nb = [];
     const got = Acc.quizDone(profile, ok, Q.prize, lv);
@@ -1897,7 +1902,7 @@
 
 
   // ================= v32 新手引導（大東哥、小如姐）＋新手七日任務 =================
-  const NB_GIFT = 3000;
+  const NB_GIFT = 500;
   const RIG_HAND = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 13, 23, 24];   // 一二三萬 四五六萬 七八九萬 二三四筒 五五筒 五六條：聽四、七條
   const nb = () => { if (!profile.newbie || typeof profile.newbie !== 'object') profile.newbie = { claimed: {} }; if (!profile.newbie.claimed) profile.newbie.claimed = {}; return profile.newbie; };
   const NB = nb;
@@ -1985,8 +1990,8 @@
       { t: '遇到問題，按這個舉手的按鈕告訴我們。', spot: '#pz-help' },
       '新手引導完成了！接下來七天，每天都有三個小任務，在「本週任務」裡就看得到喔。',
     ], end: [['ok', '好，我知道了']], skip: true });
-    n.l3 = Date.now(); Acc.grant(profile, 200, 'newbie'); Acc.save(profile); refreshCoins();
-    toast('🎓 新手引導完成！+200 銀幣');
+    n.l3 = Date.now(); Acc.grant(profile, 100, 'newbie'); Acc.save(profile); refreshCoins();
+    toast('🎓 新手引導完成！+100 銀幣');
   }
   // 新手七日任務：c(n, p, b) 判斷是否達成；b＝開始時的基準數字
   const NB_DAYS = [
@@ -1998,7 +2003,7 @@
     [['累計胡牌 8 次', (n, p, b) => p.stats.wins - b.wins >= 8], ['累計登入 5 天', (n, p, b) => (p.loginDays || 0) - b.login >= 4], ['消消樂坊過 5 關', (n, p) => m3Clears(p) >= 5]],
     [['累計打 30 局', (n, p, b) => p.stats.rounds - b.rounds >= 30], ['麻將學堂三課全過', (n, p) => !!p.badges.student], ['累計登入 7 天', (n, p, b) => (p.loginDays || 0) - b.login >= 6]],
   ];
-  const NB_REWARD = 100;
+  const NB_REWARD = 30;
   const m3Clears = p => Object.keys((p.m3 && p.m3.stars) || {}).length;
   function nbDay() { const n = nb(); if (!n.day0) return -1; return Math.floor((new Date(Acc.today()) - new Date(n.day0)) / 864e5); }
   function nbActive() { const n = nb(); return !!n.day0 && !n.done && nbDay() < 21; }
@@ -2055,6 +2060,7 @@
       speak: (who, text) => AU.speakAs(who, text, settings.voice, false),
       sound: (kind, combo) => { if (kind === 'pop') tick(520 + Math.min(combo || 1, 5) * 90, .08); else if (kind === 'no') tick(220, .06); else tick(700, .03); },
       onWin: ({ lv, stars, first }) => {
+        signActivity();
         const gx = addXP(8 + (stars >= 3 ? 4 : 0), true);
         const html = weeklyProgress({}, { m3: true, lv, stars, first }) + `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>`;
         const n = profile.newbie;
@@ -2065,6 +2071,53 @@
       settings: () => showSettings('m3'),
       onExit: () => showPlaza(),
     });
+  }
+
+  // ================= v51 每日簽到＋連續簽到（7 天一輪；斷簽可用「今天玩一局」補簽） =================
+  const SIGN_BONUS = { 3: 50, 7: 200 };
+  const dayDiff = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5);
+  function signData() { if (!profile.sign || typeof profile.sign !== 'object') profile.sign = { last: '', streak: 0, fix: null, shown: '' }; return profile.sign; }
+  const cyc = n => ((n - 1) % 7) + 1;
+  function signIn(got) {                      // 每天第一次領基本銀幣時呼叫
+    if (!got || !profile) return;
+    const g = signData(), d = Acc.today();
+    if (g.last === d) return;
+    const gap = g.last ? dayDiff(g.last, d) : 99;
+    if (gap === 1) { g.streak++; g.fix = null; }
+    else if (gap >= 2 && gap <= 3 && g.streak > 0) { g.fix = { prev: g.streak, date: d, miss: gap - 1 }; g.streak = 1; }   // 斷 1–2 天：今天玩一局就能接回
+    else { g.streak = 1; g.fix = null; }
+    g.last = d;
+    const b = SIGN_BONUS[cyc(g.streak)];
+    if (b) { Acc.grant(profile, b, 'sign'); setTimeout(() => toast(`📅 連續簽到第 ${cyc(g.streak)} 天，加碼 +${b} 銀幣`), 1600); }
+    Acc.save(profile);
+  }
+  function signActivity() {                   // 玩完一局麻將／象棋／五子棋／消消樂、每日一題、學堂一課後呼叫
+    if (!profile) return;
+    const g = signData(), d = Acc.today();
+    if (!g.fix || g.fix.date !== d) return;
+    g.streak = g.fix.prev + 1; g.fix = null;
+    const b = SIGN_BONUS[cyc(g.streak)];
+    if (b) Acc.grant(profile, b, 'sign');
+    P0sync(); Acc.save(profile); refreshCoins && refreshCoins();
+    toast(`✅ 補簽成功！連續簽到接回第 ${g.streak} 天${b ? `，加碼 +${b} 銀幣` : ''}`);
+    AU.speakAs('ru', '補簽成功，連續簽到接回來了！', settings.voice, false);
+  }
+  function showSignCard() {
+    const g = signData(), d = Acc.today();
+    if (g.shown === d || !g.last) return false;
+    g.shown = d; Acc.save(profile);
+    const pos = cyc(g.streak);
+    const sh = $('result-sheet'); sh.classList.add('pz-panel');
+    const cells = Array.from({ length: 7 }, (_, i) => { const n = i + 1, got = n <= pos; return `<div class="sg-day ${got ? 'got' : ''} ${n === pos ? 'today' : ''}"><b>第 ${n} 天</b><span>${got ? '✅' : SIGN_BONUS[n] ? '🎁' : '○'}</span><small>+${Acc.DAILY}${SIGN_BONUS[n] ? `＋${SIGN_BONUS[n]}` : ''}</small></div>`; }).join('');
+    sh.innerHTML = `<div class="pz-phead"><h2>📅 每日簽到</h2>${xBtn()}</div>
+      <p class="sg-top">今天簽到 <b>+${Acc.DAILY}</b> 銀幣　連續第 <b>${g.streak}</b> 天</p>
+      <div class="sg-grid">${cells}</div>
+      ${g.fix ? `<div class="sg-fix">⚠ 你斷簽了 ${g.fix.miss || 1} 天。<b>今天玩一局麻將、象棋、五子棋或消消樂，或完成每日一題、學堂一課</b>，就能補簽，連續天數接回第 ${g.fix.prev + 1} 天！</div>` : ''}
+      <p class="label-sm">7 天一輪：第 3 天加碼 ${SIGN_BONUS[3]}、第 7 天加碼 ${SIGN_BONUS[7]}。</p>
+      <div class="row-btns sh-foot"><button class="btn-primary" id="sg-ok">好的</button></div>`;
+    sh.querySelector('#sg-ok').addEventListener('click', () => $('ov-result').classList.remove('show'));
+    $('ov-result').classList.add('show');
+    return true;
   }
 
   // ================= v44 五子棋 =================
@@ -2079,7 +2132,7 @@
       save: () => Acc.save(profile),
       speak: (who, text) => AU.speakAs(who, text, settings.voice, false),
       sound: kind => { if (kind === 'stone') tick(300, .09); else if (kind === 'no') tick(200, .06); else tick(700, .03); },
-      onEnd: ({ win }) => { const gx = addXP(6 + (win ? 4 : 0), true); P0sync(); Acc.save(profile); return `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>`; },
+      onEnd: ({ win }) => { signActivity(); const gx = addXP(6 + (win ? 4 : 0), true); P0sync(); Acc.save(profile); return `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>`; },
       settings: () => showSettings('m3'),
       onExit: () => showPlaza(),
     });
@@ -2097,7 +2150,8 @@
       save: () => Acc.save(profile),
       speak: (who, text) => AU.speakAs(who, text, settings.voice, false),
       sound: kind => { if (kind === 'stone') tick(320, .09); else if (kind === 'cap') { tick(260, .1); setTimeout(() => tick(520, .07), 90); } else if (kind === 'no') tick(200, .06); else tick(700, .03); },
-      onEnd: ({ win }) => { const gx = addXP(8 + (win ? 6 : 0), true); P0sync(); Acc.save(profile); return `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>`; },
+      onEnd: ({ win, promo, step }) => { signActivity(); const nb = []; if (step) tryAward('xqstep', nb); const gx = addXP(8 + (win ? 6 : 0), true); P0sync(); Acc.save(profile); return `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>${nb.length ? badgeGainHTML(nb) : ''}`; },
+      spend: amt => { if (profile.coins < amt) return false; Acc.grant(profile, -amt, 'xqticket'); P0sync(); Acc.save(profile); return true; },
       settings: () => showSettings('m3'),
       onExit: () => showPlaza(),
     });
@@ -2382,6 +2436,7 @@
     const ib = s.querySelector('#pz-inst'); if (ib) ib.addEventListener('click', installApp);
     s.classList.add('show');
     setTimeout(checkNewbie, 600);
+    setTimeout(() => { if (!document.querySelector('.overlay.show, .ov-block.show, .ov-guide.show, .ov-lvup.show') && $('scr-plaza').classList.contains('show')) showSignCard(); }, 1700);
     // 預設把麻將茶館和自己的角色放在畫面中間
     requestAnimationFrame(() => { const sc = $('pz-scroll'), st = $('pz-stage'); if (sc && st) sc.scrollLeft = Math.max(0, st.offsetWidth * (sc.clientWidth < 700 ? 0.53 : 0.45) - sc.clientWidth / 2); });
   }
@@ -2501,6 +2556,7 @@
     if (profile && nb().intro && !store.get('tut')) store.set('tut', true);
     $('scr-plaza') && $('scr-plaza').classList.remove('show');
     showMjHome();
+    if (profile && store.get('tut', false)) { const aid = Acc.grantAid(profile); if (aid) { P0sync(); Acc.save(profile); setTimeout(() => { toast(`🎁 今天第一次銀幣不到 300，幫你補滿到 300（+${aid}）`); say('銀幣幫你補到三百了，慢慢玩'); }, 900); } }
     if (!store.get('tut', false)) showTutorial(0);
     else say(`歡迎來到麻將茶館`);
   }
@@ -2715,6 +2771,7 @@
     mpSettle({ kind, delta, tai }) {
       if (!profile) return;
       const coins = profile.coins + delta + (window.MJ.RULES.JOIN_BONUS || 0);
+      signActivity();
       Acc.recordRound(profile, { kind, delta, tai, coins, mode: settings.mode, sec: ui.roundStart ? (Date.now() - ui.roundStart) / 1000 : 0 });
       Acc.save(profile); P0sync();
       toast(`剛剛那一局結算：${delta >= 0 ? '+' : ''}${delta} 銀幣`);
@@ -2750,6 +2807,7 @@
     if (settings.bgm) AU.bgm.start();
     if (profile) {
       const got = Acc.grantDaily(profile);
+      signIn(got);
       if (got) { addXP(20, false); P0sync(); Acc.save(profile); toast(`今日基本銀幣 +${got}`); say(`新的一天，送你${got}銀幣`); }
     }
     if (!ui.match || ui.match.n === 0) applyStake();

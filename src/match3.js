@@ -21,7 +21,7 @@
     { id: 'peach', name: '綠三角', color: '#f07fa8' },
     { id: 'tulip', name: '橘圓', color: '#f07a1a' },
   ];
-  const DAY_CAP = 300;          // 每天在花市最多賺的銀幣
+  const DAY_CAP = 150;          // 每天在樂坊最多賺的銀幣
   let phaserP = null, game = null, root = null, ctx = null, icons = null;
 
   function loadPhaser() {

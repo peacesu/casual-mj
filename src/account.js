@@ -16,12 +16,12 @@
   const pad = n => String(n).padStart(2, '0');
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   // v21 營運參數：預設值，可由後台 config/game 覆寫
-  const RULES = { daily: 500, aid: 300, redpackMax: 5, redpackMul: 1, event: null };
+  const RULES = { daily: 100, aid: 300, redpackMax: 5, redpackMul: 1, event: null };
   const num = (v, lo, hi, d) => { v = Math.round(+v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
   let gameCfg = {};
   function setRules(c) {
     gameCfg = c && typeof c === 'object' ? c : {};
-    RULES.daily = num(gameCfg.daily, 0, 5000, 500); RULES.aid = num(gameCfg.aid, 0, 5000, 300);
+    RULES.daily = num(gameCfg.daily, 0, 5000, 100); RULES.aid = num(gameCfg.aid, 0, 5000, 300);
     RULES.redpackMax = num(gameCfg.redpackMax, 0, 20, 5); RULES.redpackMul = Math.max(0, Math.min(5, +gameCfg.redpackMul || 1));
     RULES.event = gameCfg.event && gameCfg.event.on ? gameCfg.event : null;
   }
@@ -286,12 +286,14 @@
     return amt;
   }
 
+  // v51 麻將館補幣：每天第一次低於 300 時，補滿到 300（之後當天不再補）
   function grantAid(p) {
-    const d = today();
-    if (p.coins >= 100 || p.lastAid === d) return 0;
-    p.lastAid = d; p.coins += RULES.aid;
-    push(p, { kind: 'aid', delta: RULES.aid });
-    return RULES.aid;
+    const d = today(), floor = RULES.aid || 300;
+    if (p.coins >= floor || p.lastAid === d) return 0;
+    const amt = floor - p.coins;
+    p.lastAid = d; p.coins = floor;
+    push(p, { kind: 'aid', delta: amt });
+    return amt;
   }
 
   // kind: win | self | deal | paid | other | draw
@@ -348,7 +350,7 @@
     return reward;
   }
   function grantMatch(p, amt) { p.coins += amt; push(p, { kind: 'match', delta: amt }); }
-  function grant(p, amt, kind) { if (amt > 0) { p.coins += amt; push(p, { kind, delta: amt }); } return amt; }
+  function grant(p, amt, kind) { if (amt > 0 || (amt < 0 && p.coins + amt >= 0)) { p.coins += amt; push(p, { kind, delta: amt }); } return amt; }
   // 每日一題：答對 streak+1；答錯留在同一級但重新累積
   function quizDone(p, ok, prize, lv) {
     p.quiz.date = today(); p.quiz.ok = ok; p.quiz.total++; if (ok) p.quiz.right++;

@@ -1334,3 +1334,19 @@ body.land .mode-seg button{padding:6px 8px}
 .xq-track i.mk{box-shadow:0 0 0 2px #c62828}
 .xq-place button small{font-size:13px;font-weight:600}
 .xq-place button{line-height:1.25;padding:4px 14px}
+/* v51 牌桌籌碼分區 */
+.zone-h{grid-column:1/-1;font-weight:900;font-size:1em;padding:6px 10px;border-radius:12px;margin-top:4px;color:#3d2a00}
+.zone-h.z10{background:#e3f4d8}.zone-h.z20{background:#ffe6c7}.zone-h.z30{background:#ffd6d3}
+.tcard.z10{border-color:#9ccc65}.tcard.z20{border-color:#ffb74d}.tcard.z30{border-color:#e57373}
+.stake-bd{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;font-weight:900;font-size:1.05em;padding:3px 10px;border-radius:10px;margin:4px 0}
+.stake-bd small{font-size:.75em;font-weight:700}
+.stake-bd.s10{background:#e3f4d8;color:#2e5d12}.stake-bd.s20{background:#ffe6c7;color:#8a4b00}.stake-bd.s30{background:#ffd6d3;color:#a31515}
+/* v51 簽到卡 */
+.sg-top{text-align:center;font-size:1.05em;margin:4px 0 8px}
+.sg-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.sg-day{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:12px;background:#f6ecd6;border:2px solid #e8d3a0}
+.sg-day b{font-size:.72em}.sg-day span{font-size:1.4em}.sg-day small{font-size:.66em;color:#8a6416;font-weight:700}
+.sg-day.got{background:#e8f5e0;border-color:#9ccc65}
+.sg-day.today{box-shadow:0 0 0 3px #f2c230}
+.sg-day:nth-child(7){grid-column:span 2;background:#fff3c4}
+.sg-fix{margin:10px 0 4px;padding:8px 10px;border-radius:12px;background:#fff1f0;border:2px solid #ef9a9a;font-size:.88em;line-height:1.5}
