@@ -225,7 +225,7 @@
     const p = d && d.seat != null ? game.players[d.seat] : null;
     switch (type) {
       case 'dealt':
-        ui.tingSaid = {}; ui.speechWait = null; ui.declared = false;
+        ui.tingSaid = {}; ui.speechWait = null; ui.declared = false; ui.roundEnded = false; ui.resultShown = false; ui.roundEndAt = 0;
         ui.lastDiscard = null; setMsg(`${game.players[game.dealer].name}當莊，開始囉！`);
         break;
       case 'draw':
@@ -263,7 +263,7 @@
         break;
       }
       case 'roundEnd':
-        ui.mode = 'idle';
+        ui.mode = 'idle'; ui.roundEnded = true; ui.roundEndAt = Date.now();
         if (d.type === 'win') celebrate(d);
         setTimeout(() => maybeRedpack(d).catch(e => reportErr(e, 'redpack')).then(() => { try { showResult(d); } catch (e) { reportErr(e, 'showResult'); showResultFallback(d); } }), d.type === 'win' ? M().celebrateMs + 100 : 700);
         break;
@@ -581,6 +581,11 @@
       const b = document.createElement('button'); b.className = cls; b.innerHTML = txt; b.disabled = !!dis;
       b.addEventListener('click', fn); el.appendChild(b); return b;
     };
+    if (!MPON && ui.roundEnded && !$('ov-result').classList.contains('show') && game.wall.length) {   // 一局打完、結算關掉後：一定給出路
+      btn('離開牌桌', 'btn-pass', () => { ui.match = null; running = false; showExit(); });
+      btn('再來一局 ▶', 'btn-primary', () => startRound());
+      return;
+    }
     if (MPON && ui.mode !== 'myTurn' && ui.mode !== 'claim') {   // 多人牌局：等別人時顯示快捷語與離開
       const qs = document.createElement('div'); qs.className = 'quick-say in-game';
       qs.innerHTML = window.YJMP.QUICK.map((q, i) => `<button data-q="${i}">${q}</button>`).join('');
@@ -672,6 +677,7 @@
 
   // ---------- 結算 ----------
   function showResult(r) {
+    ui.resultShown = true;
     const P = game.players;
     const sh = $('result-sheet'); sh.classList.remove('pz-panel');
     let html = '';
@@ -859,6 +865,7 @@
       <div class="set-row"><span>語音與音效</span>${seg('voice', [[true, '開'], [false, '關']])}</div>
       <div class="set-row"><span>畫面動畫</span>${seg('anim', [[true, '開'], [false, '關']])}</div>
       <div class="row-btns"><button class="btn-ghost" style="color:#333;border-color:#ccc" id="btn-tut">看教學</button><button class="btn-ghost" style="color:#333;border-color:#ccc" id="btn-acad"${running ? ' disabled' : ''}>麻將學堂</button><button class="btn-primary" id="btn-close-set">好了</button></div>
+      ${!MPON && (running || game.wall.length) && document.body.classList.contains('playing') ? '<button class="btn-pass set-leave" id="btn-leave-table">🚪 離開牌桌，回麻將茶館</button>' : ''}
       <p class="credit">原型改寫自開源專案 chiisen/mahjang-game（MIT 授權）</p>`;
     sh.querySelectorAll('.seg').forEach(g => g.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -872,6 +879,14 @@
       if (profile) { profile.avatar = settings.avatar; Acc.save(profile); }
       applySettings(); showSettings();
     }));
+    const lt = sh.querySelector('#btn-leave-table');
+    if (lt) lt.addEventListener('click', () => {
+      if (running && !ui.roundEnded && !confirm('這一局還沒打完，離開的話這局不算。確定要離開嗎？')) return;
+      game.abort(); roundGen++; running = false; ui.roundEnded = true; ui.match = null; stopTimer();
+      ui.resolveTurn = null; ui.resolveClaim = null; ui.mode = 'idle'; ui.autoPlay = false; game.wall.length = 0;
+      ['ov-settings', 'ov-claim', 'ov-result', 'redpack', 'stage'].forEach(id => { const e = $(id); if (e) e.classList.remove('show'); });
+      showMjHome();
+    });
     if (profile && P) {
       sh.querySelector('#acct-nick').textContent = profile.nickname; sh.querySelector('#nick-input').value = profile.nickname;
       sh.querySelector('#acct-nickbtn').addEventListener('click', () => { const b = sh.querySelector('#nick-box'); b.hidden = !b.hidden; if (!b.hidden) sh.querySelector('#nick-input').focus(); });
@@ -2231,6 +2246,12 @@
     sh.querySelector('#fb-leave').onclick = () => { $('ov-result').classList.remove('show'); ui.match = null; running = false; showExit(); };
   }
 
+  setInterval(() => {
+    if (MPON || !ui.roundEnded || !ui.roundEndAt || Date.now() - ui.roundEndAt < 9000) return;
+    const busy = ['ov-result', 'redpack', 'ov-settings', 'ov-lvup'].some(id => { const e = $(id); return e && e.classList.contains('show'); });
+    if (!busy && !ui.resultShown) { ui.resultShown = true; reportErr(new Error('結算沒有出現'), 'watchdog'); showResultFallback({ type: 'draw' }); }
+  }, 3000);
+
   // ================= v18：平台首頁（銀家樂活小鎮）＋麻將首頁＋本週任務 =================
   const SITE_DAILY = 'https://peacesu.github.io/ltc-daily/', SITE_MAP = 'https://peacesu.github.io/ltc-map/';
   const mkScreen = (id, cls) => { let s = $(id); if (!s) { s = document.createElement('section'); s.id = id; s.className = cls; document.body.appendChild(s); } return s; };
@@ -2619,8 +2640,19 @@
 
   // ---------- 開局 ----------
   let running = false;
+  // v40：開新局一律走這裡。舊的一局如果還卡著（已結束但流程沒收尾），直接作廢、開新局
+  let roundGen = 0;
   async function startRound() {
-    if (running) return;
+    if (running && !ui.roundEnded) return;
+    const gen = ++roundGen;
+    running = true; ui.roundEnded = false;
+    stopTimer(); ui.resolveTurn = null; ui.resolveClaim = null; ui.claimC = null; ui.mode = 'idle'; ui.declared = false; ui.autoTurnTok = null;
+    ['ov-claim', 'ov-result', 'redpack', 'stage'].forEach(id => { const e = $(id); if (e) e.classList.remove('show'); });
+    try { await startRoundInner(gen); }
+    catch (e) { reportErr(e, 'startRound'); setMsg('出了點問題，請按「再來一局」或「離開牌桌」'); ui.roundEnded = true; }
+    finally { if (gen === roundGen) { running = false; render(); } }
+  }
+  async function startRoundInner(gen) {
     const TUT = ui.match && ui.match.tut;
     if (!TUT && profile && Acc.roundsToday(profile) >= dailyLimit()) { toast(`今天 ${dailyLimit()} 局打完了`); say('今天的局數打完了，明天再來喔'); render(); return; }
     if (!ui.match && settings.matchType !== 'single') {
@@ -2633,7 +2665,6 @@
     game.opts.rig = TUT && ui.match.n === 3 ? { hand: RIG_HAND, luckyAt: 2 } : null;
     ui.roundStart = Date.now();
     if (settings.bgm) AU.bgm.start();
-    running = true;
     if (profile) {
       const got = Acc.grantDaily(profile);
       if (got) { addXP(20, false); P0sync(); Acc.save(profile); toast(`今日基本銀幣 +${got}`); say(`新的一天，送你${got}銀幣`); }
@@ -2644,9 +2675,8 @@
     render();
     if (TUT) tutTip(ui.match.n);
     if (settings.anim) await showStage();
-    try { await game.playRound(); }
-    catch (e) { console.error(e); setMsg('出了點問題，請重新整理頁面再試一次'); }
-    finally { running = false; }
+    if (gen !== roundGen) return;   // 開局動畫期間玩家已離開牌桌
+    await game.playRound();
   }
 
   $('btn-settings').addEventListener('click', () => showSettings('mj'));
@@ -2681,6 +2711,6 @@
   setMsg('');
   bootAccount();
 
-  window.__yinjia = { maybeRedpack, celebrate, _els: () => trk.els, music: () => ({ scene: musicScene, key: trk.key, n: trk.els.length, blocked: trk.blocked, src: trk.els.map(a => a.src.split('/').pop() + '@' + a.currentTime.toFixed(1) + ' v' + a.volume.toFixed(2)) }), addXP: (n, g) => addXP(n, g), showClaim, game, ui, settings, showPlaza, showMjHome, openMahjong, weeklyTasks, curWeekly, MP: () => MPON, showRecords, installApp, Acc, openDaily, declareTing, MISSIONS, ARENA, AU, npcTalk, celebrate, showStage, maybeRedpack, openAcademy, getProfile: () => profile };
+  window.__yinjia = { render: () => render(), _stuck: () => { running = true; }, _running: () => running, maybeRedpack, celebrate, _els: () => trk.els, music: () => ({ scene: musicScene, key: trk.key, n: trk.els.length, blocked: trk.blocked, src: trk.els.map(a => a.src.split('/').pop() + '@' + a.currentTime.toFixed(1) + ' v' + a.volume.toFixed(2)) }), addXP: (n, g) => addXP(n, g), showClaim, game, ui, settings, showPlaza, showMjHome, openMahjong, weeklyTasks, curWeekly, MP: () => MPON, showRecords, installApp, Acc, openDaily, declareTing, MISSIONS, ARENA, AU, npcTalk, celebrate, showStage, maybeRedpack, openAcademy, getProfile: () => profile };
   window.__yinjiaSetRounds = n => { if (profile) { profile.daily = { date: Acc.today(), rounds: n }; render(); } };   // 方便測試
 })();

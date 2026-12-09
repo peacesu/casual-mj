@@ -286,8 +286,10 @@
     }
 
     // ---------- 一局 ----------
+    abort() { this.gen = (this.gen || 0) + 1; }   // v40：作廢進行中的一局（舊流程醒來後會自己停下）
     async playRound() {
       this.roundNo++;
+      const gen = this.gen = (this.gen || 0) + 1;
       this.wall = this.newWall();
       for (const p of this.players) { p.hand = []; p.melds = []; p.flowers = []; p.river = []; }
       this.stats = { discards: 0, claims: 0, readyTurns: 0, hintsUsed: 0 };
@@ -324,6 +326,7 @@
           const act = p.human
             ? await this.io.humanTurn({ drawn, canWin, kongs }, turn)
             : this.aiTurn(p, { drawn, canWin, kongs });
+          if (this.gen !== gen) return null;
           if (act.type === 'win') {
             return this.finishWin(p, {
               selfDraw: true, winTile: drawn, from: null, afterKong,
@@ -335,6 +338,7 @@
             this.doSelfKong(p, act.k, act.kind);
             this.io.event('kong', { seat: turn, k: act.k, kind: act.kind });
             await this.io.pause('action');
+            if (this.gen !== gen) return null;
             drawn = this.drawFor(p);
             if (drawn === null) return this.finishDraw();
             this.io.event('draw', { seat: turn, k: drawn });
@@ -352,8 +356,11 @@
         if (p.human) this.stats.discards++;
         this.io.event('discard', { seat: turn, k: discardK });
         await this.io.pause('discard');
+        if (this.gen !== gen) return null;
 
         const claim = await this.resolveClaims(turn, discardK);
+
+        if (this.gen !== gen) return null;
         if (!claim) { turn = (turn + 1) % 4; continue; }
         const cp = this.players[claim.seat];
         if (claim.type === 'win') {
@@ -383,6 +390,7 @@
         }
         this.io.event(claim.type, { seat: claim.seat, k: discardK, from: turn });
         await this.io.pause('action');
+        if (this.gen !== gen) return null;
         turn = claim.seat;
         if (claim.type === 'kong') {
           // 明槓後補牌並延續 afterKong 狀態

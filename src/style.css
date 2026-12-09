@@ -1092,3 +1092,5 @@ body.land .rp-card h2{grid-area:h;margin:0}
 body.land .rp-card p{grid-area:p;margin:4px 0}
 body.land .rp-card button{grid-area:b}
 body.land .cel-card,body.land .celebrate .card{max-height:calc(90 * var(--vhx,1dvh))}
+.set-leave{display:block;width:100%;min-height:50px;margin-top:10px;border:2px solid #d9a4a4!important;color:#9b2c2c!important;background:#fff6f6!important}
+body.land .actions:not(:empty) .btn-primary:last-child:only-of-type{}
