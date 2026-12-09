@@ -1293,3 +1293,8 @@ body.land .mode-seg button{padding:6px 8px}
 /* v45 新小鎮：五子棋室、榕樹象棋（即將開放） */
 .hot-xq .pz-tag,.hot-go .pz-tag{top:auto;bottom:-2%}
 .pz-tag.new{background:#c62828;color:#fff;border-color:#ffe08a}
+
+/* ===== v48 榕樹象棋 ===== */
+.xq-board{aspect-ratio:10/11;width:min(100%, calc((100dvh - 250px) * 10 / 11), 600px)}
+.go-turn.warn{background:#ffebee;border-color:#e53935;color:#b71c1c}
+@media (orientation:landscape) and (max-height:560px){ .xq-board{width:min(calc((100dvh - 70px) * 10 / 11),520px)} }
