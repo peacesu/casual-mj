@@ -1327,3 +1327,10 @@ body.land .mode-seg button{padding:6px 8px}
 .xq-rules td:first-child{white-space:nowrap;width:1%}
 .xq-rules i{font-style:normal;display:inline-flex;width:30px;height:30px;border-radius:50%;border:2px solid #222;align-items:center;justify-content:center;font-weight:900;background:#fdf1d6;margin-right:3px;font-family:'Noto Serif TC',serif}
 .xq-rules i.r{border-color:#b71c1c;color:#c62828}
+.xq-track{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:3px;margin:2px 0 8px}
+.xq-track i{aspect-ratio:1;border-radius:50%;background:#efe3c8;border:1.5px solid #dcc79a;font-style:normal;font-size:9px;display:flex;align-items:center;justify-content:center;color:#fff}
+.xq-track i.ok{background:#2e7d32;border-color:#1b5e20}
+.xq-track i.now{background:#e0a100;border-color:#b07a00}
+.xq-track i.mk{box-shadow:0 0 0 2px #c62828}
+.xq-place button small{font-size:13px;font-weight:600}
+.xq-place button{line-height:1.25;padding:4px 14px}

@@ -217,7 +217,7 @@
   const unview = (x, y) => st.me > 0 ? y * 9 + x : (9 - y) * 9 + (8 - x);
   function hud() {
     const turn = st.over ? (st.over === 'me' ? '🎉 你贏了' : st.over === 'ai' ? '電腦贏了' : '和棋') : st.turn === st.me ? (st.check ? '⚠ 被將軍了！' : `輪到你（${st.me > 0 ? '紅' : '黑'}方）`) : '電腦思考中…';
-    const tag = st.mode === 'place' ? '定級賽' : st.mode === 'practice' ? '練習' : '級位檢測';
+    const tag = st.mode === 'place' ? `跳關・第 ${31 - st.lv} 關` : st.mode === 'practice' ? '自由練習' : `第 ${31 - st.lv} 關`;
     root.querySelector('#xq-hud').innerHTML = `<div class="go-opp"><span class="xq-lvbadge">${st.lv}<small>級</small></span><div><b>${tag}</b><small>電腦 ${st.lv} 級</small></div></div>
       <div class="go-turn ${st.turn === st.me && !st.over ? 'me' : ''} ${st.check && st.turn === st.me && !st.over ? 'warn' : ''}">${turn}</div>`;
     root.querySelector('#xq-coins').innerHTML = `<i class="coin"></i>${ctx.profile.coins}`;
@@ -389,13 +389,17 @@
       const place = PLACE.filter(p => d.grade == null || d.grade > p);
       const cleared = Object.keys(d.cleared).map(Number).sort((a, b) => b - a);
       const done = d.grade === 1;
+      const stage = k => 31 - k;                    // 30 級＝第 1 關 … 1 級＝第 30 關
+      const passed = d.grade == null ? 0 : stage(d.grade);
+      const dots = Array.from({ length: 30 }, (_, i) => { const n = i + 1; return `<i class="${n <= passed ? 'ok' : n === passed + 1 && !done ? 'now' : ''} ${n === 11 || n === 21 ? 'mk' : ''}">${n === passed + 1 && !done ? '▶' : ''}</i>`; }).join('');
       ov.innerHTML = `<div class="m3-card go-card xq-home"><h2>榕樹象棋・級位檢測</h2>
         <div class="xq-grade"><span class="xq-lvbadge big">${d.grade == null ? '—' : d.grade}<small>${d.grade == null ? '' : '級'}</small></span>
-          <div><b>${d.grade == null ? '還沒定級' : `銀家 ${d.grade} 級`}</b><div class="lv-bar big"><i style="width:${d.grade == null ? 0 : Math.round((30 - d.grade + 1) / 30 * 100)}%"></i></div>
-          <small>${done ? '30 關全部完成！切磋賽即將開放' : `下一關：挑戰電腦 ${nx} 級，贏了升 ${nx} 級`}</small></div></div>
-        ${done ? '' : `<button class="btn-primary xq-go" data-k="go">挑戰 ${nx} 級 ▶<small>首勝 +${prizeFor(nx)} 銀幣</small></button>`}
-        ${place.length ? `<details class="fold"><summary>會下棋？直接定級（跳級挑戰）</summary><div class="xq-place">${place.map(p => `<button class="btn-pass" data-place="${p}">挑戰 ${p} 級</button>`).join('')}</div><small>贏了直接定為該級；輸了不影響，隨時可再挑戰。</small></details>` : ''}
-        ${cleared.length ? `<details class="fold"><summary>自由練習（已通過的級，不升級）</summary><div class="xq-place">${cleared.slice(0, 30).map(p => `<button class="btn-pass" data-prac="${p}">${p} 級</button>`).join('')}</div><small>練習贏棋 +${PRACTICE_PRIZE} 銀幣（每天前 ${DAY_PRIZE_CAP} 盤）。</small></details>` : ''}
+          <div><b>${d.grade == null ? '還沒定級' : `目前：銀家 ${d.grade} 級`}</b>
+          <small>共 30 關，一關贏一盤就升一級：第 1 關是 30 級，第 30 關是 1 級。已過 ${passed} 關。</small></div></div>
+        <div class="xq-track" aria-label="30 關進度">${dots}</div>
+        ${done ? '<p class="label-sm"><b>30 關全部完成！</b>切磋賽即將開放。</p>' : `<button class="btn-primary xq-go" data-k="go">第 ${stage(nx)} 關：挑戰 ${nx} 級 ▶<small>對手是 ${nx} 級電腦，贏了升為 ${nx} 級・首勝 +${prizeFor(nx)} 銀幣</small></button>`}
+        ${place.length ? `<details class="fold"><summary>已經會下棋？可以跳關定級</summary><div class="xq-place">${place.map(p => `<button class="btn-pass" data-place="${p}">跳到第 ${stage(p)} 關<br><small>挑戰 ${p} 級</small></button>`).join('')}</div><small>贏了直接升為該級，前面的關卡不用再打；輸了沒有影響。</small></details>` : ''}
+        ${cleared.length ? `<details class="fold"><summary>自由練習（已通過的關，不升級）</summary><div class="xq-place">${cleared.slice(0, 30).map(p => `<button class="btn-pass" data-prac="${p}">${p} 級</button>`).join('')}</div><small>練習贏棋 +${PRACTICE_PRIZE} 銀幣（每天前 ${DAY_PRIZE_CAP} 盤）。</small></details>` : ''}
         <div class="go-side"><span>我要</span><button data-me="1" class="${me > 0 ? 'on' : ''}"><b style="color:#c62828">帥</b> 紅（先）</button><button data-me="-1" class="${me < 0 ? 'on' : ''}"><b>將</b> 黑（後）</button></div>
         <div class="row-btns"><button class="btn-pass" data-k="exit">回小鎮</button><button class="btn-pass" data-k="rules">走法說明</button></div></div>`;
       ov.querySelectorAll('[data-me]').forEach(b => b.onclick = () => { me = +b.dataset.me; ctx.profile.xqLast = { me }; ctx.sound('tick'); render(); });
