@@ -218,7 +218,7 @@
   const Acc = window.YJAccount;
   let profile = null;
   game.players[0].coins = 0;
-  const KIND_TXT = { quiz: '每日一題', mission: '牌型任務', arena: '節慶擂台過關', match: '一圈賽名次獎勵', badge: '勳章獎勵', redpack: '福氣紅包', academy: '學堂獎勵', newbie: '新手禮', m3: '消消花市', lvup: '升級禮', shop: '商店', daily: '每日基本銀幣', aid: '加碼補助', win: '胡牌', self: '自摸', deal: '放槍', paid: '被自摸', other: '別家胡', draw: '流局' };
+  const KIND_TXT = { quiz: '每日一題', mission: '牌型任務', arena: '節慶擂台過關', match: '一圈賽名次獎勵', badge: '勳章獎勵', redpack: '福氣紅包', academy: '學堂獎勵', newbie: '新手禮', m3: '消消花市', go: '五子棋', lvup: '升級禮', shop: '商店', daily: '每日基本銀幣', aid: '加碼補助', win: '胡牌', self: '自摸', deal: '放槍', paid: '被自摸', other: '別家胡', draw: '流局' };
 
   // ---------- 事件 ----------
   function onEvent(type, d) {
@@ -2067,6 +2067,24 @@
     });
   }
 
+  // ================= v44 五子棋 =================
+  function openGomoku() {
+    if (!window.YJGomoku || !profile) return;
+    setScene('m3');
+    $('scr-plaza').classList.remove('show');
+    window.YJGomoku.open({
+      profile, toast,
+      today: () => Acc.today(),
+      grant: amt => { Acc.grant(profile, amt, 'go'); P0sync(); Acc.save(profile); },
+      save: () => Acc.save(profile),
+      speak: (who, text) => AU.speakAs(who, text, settings.voice, false),
+      sound: kind => { if (kind === 'stone') tick(300, .09); else if (kind === 'no') tick(200, .06); else tick(700, .03); },
+      onEnd: ({ win }) => { const gx = addXP(6 + (win ? 4 : 0), true); P0sync(); Acc.save(profile); return `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>`; },
+      settings: () => showSettings('m3'),
+      onExit: () => showPlaza(),
+    });
+  }
+
   // ================= v35 等級制度：樂活等級（平台）＋茶館稱號（麻將） =================
   const LV_DAY_CAP = 300;
   const LV_TIERS = [[1, '新鄰居'], [5, '小鎮居民'], [10, '熱心鄰居'], [15, '樂活達人'], [20, '小鎮之光'], [25, '小鎮名人'], [30, '樂活大使'], [40, '小鎮傳奇']];
@@ -2277,7 +2295,7 @@
   // ================= v41 點銀家 logo 回樂活小鎮 =================
   function goHome() {
     if (!profile) return;
-    if (document.querySelector('#scr-m3.show')) return;   // 花市自己處理（回小鎮）
+    if (document.querySelector('#scr-m3.show, #scr-go.show')) return;   // 花市、五子棋自己處理（回小鎮）
     const midRound = running && !ui.roundEnded && game.wall.length;
     if (MPON) {
       if (midRound && !confirm('這一局會由電腦幫你打完，輸贏照算。確定回樂活小鎮嗎？')) return;
@@ -2317,6 +2335,7 @@
         <img class="pz-snow" src="assets/snowman.webp" alt="">
         <button class="pz-fig" data-go="me" aria-label="我的造型"><img src="${myFigSrc()}" alt=""></button>
       </div></div>
+      <button class="pz-gotmp" data-go="go">⚫ 五子棋<small>試營運</small></button>
       <nav class="pz-bar">
         <button data-go="apt" class="off"><span>🏠</span>公寓</button>
         <button data-go="week"><span>📅</span>任務</button>
@@ -2330,6 +2349,7 @@
       if (k === 'daily') return window.open(SITE_DAILY, '_blank', 'noopener');
       if (k === 'map') return window.open(SITE_MAP, '_blank', 'noopener');
       if (k === 'match') return openFlower();
+      if (k === 'go') return openGomoku();
       if (k === 'shop') return showShop();
       if (k === 'apt' || k === 'guild') { toast('即將開放，敬請期待'); return say('這裡即將開放，敬請期待'); }
       if (k === 'week') return showWeekly();
