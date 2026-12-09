@@ -694,20 +694,22 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
 .pz-coins{background:#fff3c4;border-radius:999px;padding:4px 10px;font-weight:800;color:#5a3d00;white-space:nowrap}
 .pz-btn{width:40px;height:40px;border-radius:50%;background:#fff;border:2px solid #e9d6a8;font-size:1.1em}
 .pz-scroll{flex:1;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
-.pz-stage{position:relative;height:100%;aspect-ratio:2576/1114;min-width:100%}
+.pz-stage{position:relative;height:100%;aspect-ratio:1800/1012;min-width:100%}
 .pz-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-drag:none}
 .pz-hot{position:absolute;background:transparent;border:0;padding:0;cursor:pointer}
-.hot-mj{left:14%;top:0;width:44%;height:60%}
-.hot-match{left:64%;top:25%;width:34%;height:50%}
-.hot-daily{left:3%;top:47%;width:27%;height:53%}
-.hot-map{left:79%;top:62%;width:18%;height:38%}
+.hot-mj{left:0;top:17%;width:30%;height:44%}
+.hot-xq{left:30%;top:24%;width:20%;height:36%}
+.hot-go{left:54%;top:27%;width:21%;height:34%}
+.hot-match{left:76%;top:27%;width:24%;height:30%}
+.hot-daily{left:4%;top:57%;width:20%;height:38%}
+.hot-map{left:78%;top:57%;width:18%;height:36%}
 .pz-tag{position:absolute;left:50%;top:6%;transform:translateX(-50%);white-space:nowrap;background:rgba(255,250,240,.95);color:#5a3d00;border:2px solid var(--gold);border-radius:999px;padding:4px 12px;font-weight:800;font-size:clamp(12px,2.1vh,18px);box-shadow:0 3px 8px rgba(0,0,0,.2)}
 .hot-mj .pz-tag{top:auto;bottom:4%;background:#c62828;color:#fff;border-color:#ffe08a;animation:pzpulse 1.8s ease-in-out infinite}
 .pz-tag.gray{background:rgba(240,240,240,.92);color:#777;border-color:#bbb}
 @keyframes pzpulse{50%{transform:translateX(-50%) scale(1.06)}}
-.pz-fig{position:absolute;left:53%;bottom:3%;height:52%;transform:translateX(-50%);background:none;border:0;padding:0;cursor:pointer}
+.pz-fig{position:absolute;left:51%;bottom:8%;height:44%;transform:translateX(-50%);background:none;border:0;padding:0;cursor:pointer}
 .pz-fig img{height:100%;width:auto;display:block;filter:drop-shadow(0 6px 6px rgba(0,0,0,.25))}
-.pz-snow{position:absolute;left:63%;bottom:2.5%;height:37%;transform:translateX(-50%);pointer-events:none}
+.pz-snow{position:absolute;left:63%;bottom:7%;height:30%;transform:translateX(-50%);pointer-events:none}
 .pz-bar{display:grid;grid-template-columns:repeat(5,1fr);background:#fffaf0;border-top:3px solid #e9d6a8;padding:4px 2px calc(4px + env(safe-area-inset-bottom))}
 .pz-bar button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:800;color:#3d2a00;font-size:.78em;min-height:56px;justify-content:center}
 .pz-bar button span{font-size:1.6em}
@@ -1078,7 +1080,7 @@ body.land:not(.playing) .actions .mode-seg small{white-space:normal}
 .shop-sec{font-weight:900;margin:6px 0;color:#8a5a12}
 .shop-card{display:flex;gap:10px;align-items:center;background:#fffaf0;border:2px solid #eadfc6;border-radius:16px;padding:8px;margin-bottom:10px}
 .shop-card.on{border-color:#43a047;background:#f1f8e9}
-.shop-card img{width:42%;max-width:220px;aspect-ratio:1800/778;object-fit:cover;border-radius:10px;flex:none}
+.shop-card img{width:42%;max-width:220px;aspect-ratio:1800/1012;object-fit:cover;border-radius:10px;flex:none}
 .shop-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .shop-info small{color:#6b5236;line-height:1.4}
 .shop-info .shop-exp{color:#2e7d32;font-weight:700}
@@ -1287,3 +1289,7 @@ body.land .mode-seg button{padding:6px 8px}
   .go-card .row-btns{margin-top:6px}
   .go-card .row-btns button{min-height:46px}
 }
+
+/* v45 新小鎮：五子棋室、榕樹象棋（即將開放） */
+.hot-xq .pz-tag,.hot-go .pz-tag{top:auto;bottom:-2%}
+.pz-tag.new{background:#c62828;color:#fff;border-color:#ffe08a}

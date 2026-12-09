@@ -2330,12 +2330,13 @@
         <img class="pz-bg" src="${bgSrc()}" alt="銀家樂活小鎮">
         <button class="pz-hot hot-mj" data-go="mj" aria-label="進入麻將茶館"></button>
         <button class="pz-hot hot-match" data-go="match" aria-label="消消花市"></button>
+        <button class="pz-hot hot-xq" data-go="xq" aria-label="榕樹象棋（即將開放）"><span class="pz-tag gray">即將開放</span></button>
+        <button class="pz-hot hot-go" data-go="go" aria-label="五子棋室"><span class="pz-tag new">🆕 新開張</span></button>
         <button class="pz-hot hot-daily" data-go="daily" aria-label="長照日報"></button>
         <button class="pz-hot hot-map" data-go="map" aria-label="長照地圖"></button>
         <img class="pz-snow" src="assets/snowman.webp" alt="">
         <button class="pz-fig" data-go="me" aria-label="我的造型"><img src="${myFigSrc()}" alt=""></button>
       </div></div>
-      <button class="pz-gotmp" data-go="go">⚫ 五子棋<small>試營運</small></button>
       <nav class="pz-bar">
         <button data-go="apt" class="off"><span>🏠</span>公寓</button>
         <button data-go="week"><span>📅</span>任務</button>
@@ -2350,6 +2351,7 @@
       if (k === 'map') return window.open(SITE_MAP, '_blank', 'noopener');
       if (k === 'match') return openFlower();
       if (k === 'go') return openGomoku();
+      if (k === 'xq') { toast('榕樹象棋正在準備中，敬請期待'); return say('榕樹下的象棋，正在準備中，敬請期待'); }
       if (k === 'shop') return showShop();
       if (k === 'apt' || k === 'guild') { toast('即將開放，敬請期待'); return say('這裡即將開放，敬請期待'); }
       if (k === 'week') return showWeekly();
@@ -2363,7 +2365,7 @@
     s.classList.add('show');
     setTimeout(checkNewbie, 600);
     // 預設把麻將茶館和自己的角色放在畫面中間
-    requestAnimationFrame(() => { const sc = $('pz-scroll'), st = $('pz-stage'); if (sc && st) sc.scrollLeft = Math.max(0, st.offsetWidth * (sc.clientWidth < 700 ? 0.46 : 0.42) - sc.clientWidth / 2); });
+    requestAnimationFrame(() => { const sc = $('pz-scroll'), st = $('pz-stage'); if (sc && st) sc.scrollLeft = Math.max(0, st.offsetWidth * (sc.clientWidth < 700 ? 0.53 : 0.45) - sc.clientWidth / 2); });
   }
   function editLook() {
     const look = profile.look && profile.look.g ? Object.assign({}, profile.look) : AV.lookOf(profile.avatar);
