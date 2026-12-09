@@ -1128,3 +1128,109 @@ body.land .actions:not(:empty) .btn-primary:last-child:only-of-type{}
   .m3-tools button{max-width:none}
   .m3-board-wrap{grid-area:board;align-self:start;padding:0}
 }
+
+/* ===== v43 跳出頁：標題列與按鈕列固定、內容可捲、次要資訊收合 ===== */
+[hidden]{display:none!important}
+.sheet{box-sizing:border-box;max-width:100%;overflow-x:hidden}
+.sheet *{box-sizing:border-box}
+.sheet > .pz-phead{position:sticky;top:-18px;z-index:4;background:inherit;margin:-18px -18px 8px;padding:10px 14px 8px 18px;border-bottom:1px solid #eadcb8}
+.pz-phead h2{flex:1;min-width:0;text-align:left}
+.ph-sp{flex:1}
+.sh-x{flex:none;width:44px;height:44px;border-radius:50%;border:1.5px solid #d9c9a3;background:#fff;color:#5a3d00;font-size:20px;font-weight:900;line-height:1;padding:0;display:grid;place-items:center}
+.sheet > .sh-foot{position:sticky;bottom:-20px;z-index:4;background:inherit;margin:10px -18px -20px;padding:10px 18px 12px;border-top:1px solid #eadcb8}
+.sheet > .sh-foot .row-btns{margin:0}
+.sheet .sh-foot button{min-height:52px}
+details.fold{margin:6px 0;border-radius:12px;background:#fff8e7;border:1px solid #efdcae;padding:0 10px}
+details.fold > summary{cursor:pointer;list-style:none;padding:8px 0;font-weight:700;color:#8a6416;font-size:.85em}
+details.fold > summary::-webkit-details-marker{display:none}
+details.fold > summary::before{content:'▸ ';}
+details.fold[open] > summary::before{content:'▾ ';}
+details.fold[open]{padding-bottom:8px}
+details.fold.sm{background:none;border:0;padding:0;margin:2px 0}
+details.fold.sm > summary{padding:4px 0;font-size:.78em}
+details.fold small{display:block;line-height:1.45}
+/* 小螢幕標題縮一級 */
+@media (max-width:420px){.pz-phead h2{font-size:1.1em}.sheet{padding:16px 14px 18px}.sheet > .pz-phead{margin:-16px -14px 8px;top:-16px;padding:8px 10px 8px 14px}.sheet > .sh-foot{margin:10px -14px -18px;bottom:-18px;padding:8px 14px 10px}}
+/* 玩家資料 */
+.acct-top{padding:4px 0 8px;gap:12px}
+.acct-av .acct-big{width:70px!important;height:70px!important}
+.acct-nickbtn{font-size:1.15em}
+.lv-panel{padding:8px 10px}
+.lv-row{margin-bottom:4px}
+.acct-2btn{margin:10px 0 4px}
+.acct-switch{margin:4px auto 0}
+/* 麻將設定分頁 */
+.set-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 8px}
+.set-tabs button{min-height:44px;border-radius:12px;border:2px solid transparent;background:#f1e6cf;color:#5a3d00;font-weight:800;font-size:.85em}
+.set-tabs button.on{background:var(--gold);border-color:#b78a10;color:#3d2a00}
+.set-grid{display:grid;grid-template-columns:minmax(0,1fr);column-gap:16px}
+.set-grid .set-row{gap:8px}
+.set-grid .set-row > span{min-width:0}
+.set-leave-s{flex:none;min-height:40px;padding:0 10px;border-radius:12px;border:2px solid #e57373;background:#fff1f0;color:#b71c1c;font-weight:800;font-size:14px;white-space:nowrap}
+body.land .set-grid,.sheet .set-grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:700px){.set-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* 任務 */
+.nb-box{padding:4px 10px;margin:4px 0 8px}
+.nb-box summary.nb-title{margin:0;padding:8px 2px;list-style:none}
+.nb-box summary.nb-title small{color:#558b2f;font-weight:700;text-decoration:underline}
+.nb-more > summary{cursor:pointer;padding:6px 2px;font-size:.82em;color:#558b2f;font-weight:700}
+.nb-more{border-top:1px dashed #c5e1a5}
+.wk-head{margin:6px 0 2px;font-weight:800}
+.wk-head small{font-weight:600;color:#8a6416;font-size:.75em}
+.wk-row{padding:4px 0}
+/* 紀錄 */
+.rec-tabs{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:3px;margin:0 0 8px}
+.rec-tabs button{min-height:40px;padding:0 2px!important;font-size:.72em;border-radius:10px;white-space:nowrap}
+.rec-head.sm{display:flex;gap:10px;align-items:center;margin-bottom:6px}
+.rec-head.sm img{width:48px;height:48px}
+.stat-grid.sm{gap:6px;margin:6px 0}
+.stat-grid.sm div{padding:5px 4px;font-size:.75em}
+.stat-grid.sm b{font-size:1.35em}
+.badge-wall.sm{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.badge-wall.sm .medal{padding:4px 2px}
+.badge-wall.sm .medal .disc{width:2em;height:2em}
+.badge-wall.sm .medal small{font-size:10px}
+/* 商店 */
+.shop-card{display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);gap:8px 10px;align-items:start}
+.shop-card img{width:100%;max-width:none}
+.shop-card > button{grid-column:1/-1;width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;gap:4px}
+/* 加到桌面 */
+.inst-steps{margin:6px 0;line-height:1.55}
+/* 結算 */
+.res-head{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 6px}
+.res-head .avatar{width:56px;height:56px;flex:none}
+.res-head h2{margin:0;text-align:left}
+.res-head p{margin:2px 0 0;font-size:.85em}
+.res-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.result-tai.tot{margin:6px 0}
+.result-tai.tot small{display:block;color:#6b5236;font-size:.78em;line-height:1.4}
+.result-tai.tot div{border:none}
+.gain-chips{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin:4px 0}
+.gain-chips span{background:#fff;border:1px solid #e5d3a8;border-radius:14px;padding:2px 9px;font-size:.72em;font-weight:700;color:#5a3d00}
+.coins-table.cmp td{padding:3px 4px;font-size:.88em}
+.coins-table.cmp .avatar.sm{width:28px;height:28px}
+.coach.rest{background:#fff3d6;color:#5a3d00;margin:6px 0;padding:6px 10px;font-size:.85em}
+.res-notes .mission-note{margin:3px 0;font-size:.8em}
+.res-stake .stake-wrap{margin:0}
+.res-stake summary{font-size:.8em}
+body.land .res-cols{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}
+body.land .res-cols.one{grid-template-columns:minmax(0,1fr)}
+body.land .res-head .avatar{width:44px;height:44px}
+body.land #result-sheet h2{margin:0}
+body.land .win-hand{margin:2px 0}
+body.land .match-box{margin:4px 0}
+body.land .badge-gain .badge-wall{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}
+.set-grid .seg{flex-wrap:nowrap;flex:none}
+.set-grid .seg button{padding:0 10px;white-space:nowrap}
+body.land .set-grid .set-row{padding:6px 0}
+body.land .set-grid .seg button{min-height:42px;font-size:.82em}
+body.land .set-grid .set-row > span{font-size:.9em;line-height:1.25}
+body.land .mode-seg button{padding:6px 8px}
+.acct-info{flex-direction:row;flex-wrap:wrap;align-items:center;column-gap:12px}
+.acct-info .fold,.acct-info .field-err,.acct-info .nick-edit{flex-basis:100%}
+.acct-info .field-err:empty{display:none}
+.acct-av .acct-big{width:62px!important;height:62px!important}
+.lv-panel .lv-big{width:46px;height:46px;font-size:.9em}
+.lv-panel .lv-info b{font-size:.95em}
+.acct-2btn button{min-height:46px}
+.acct-2btn button{white-space:nowrap;font-size:.85em;padding:0 6px}

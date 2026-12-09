@@ -680,47 +680,46 @@
     ui.resultShown = true;
     const P = game.players;
     const sh = $('result-sheet'); sh.classList.remove('pz-panel');
-    let html = '';
+    let html = '', L = '', Rr = '', chips = [], more = '';
     const before = P.map(p => p.coins);
     const delta = [0, 0, 0, 0];
     if (r.type === 'win') {
       const w = P[r.seat];
       r.pays.forEach(x => { delta[x.seat] -= x.amt; delta[r.seat] += x.amt; });
       const title = r.seat === 0 ? (r.selfDraw ? '🎉 你自摸了！' : '🎉 你胡牌了！') : `${w.name}${r.selfDraw ? '自摸' : '胡牌'}`;
-      html += `<div class="win-av">${avImg(r.seat, 'avatar lg')}</div><h2>${title}</h2>`;
-      if (!r.selfDraw) html += `<p style="text-align:center">${P[r.from].name}打出 ${T.name(r.winTile)}${r.from === 0 ? '（下次小心這張就好）' : ''}</p>`;
+      html += `<div class="res-head">${avImg(r.seat, 'avatar')}<div><h2>${title}</h2>${r.selfDraw ? '' : `<p>${P[r.from].name}打出 ${T.name(r.winTile)}${r.from === 0 ? '（下次小心這張就好）' : ''}</p>`}</div></div>`;
       const hand = document.createElement('div'); hand.className = 'win-hand';
       w.melds.forEach(m => hand.appendChild(meldEl(m, 'sm')));
       let marked = false;
       w.hand.forEach(k => { const t = tileEl(k, 'sm'); if (k === r.winTile && !marked) { t.classList.add('latest'); marked = true; } hand.appendChild(t); });
-      html += hand.outerHTML;
+      L += hand.outerHTML;
       const items = r.items.slice();
       const dealerWin = r.seat === r.dealerSeat;
       const dealerPaid = !r.selfDraw && r.from === r.dealerSeat;
       const dl = `莊家${r.streak ? '（連' + r.streak + '拉' + r.streak + '）' : ''}`;
-      let rows = items.map(x => `<div><span>${x.label}</span><span>${x.n} 台</span></div>`).join('');
+      const parts = items.map(x => `${x.label} ${x.n}`);
       let total = r.tai, note = '';
-      if (dealerWin || dealerPaid) { rows += `<div><span>${dl}</span><span>${r.dealerTai} 台</span></div>`; total += r.dealerTai; }
-      else if (r.selfDraw) note = `<p class="label-sm" style="color:#555">${P[r.dealerSeat].name}是莊家，要多付 ${r.dealerTai} 台。</p>`;
-      if (!items.length && !(dealerWin || dealerPaid)) rows += `<div><span>無台（只算底）</span><span>0 台</span></div>`;
-      html += `<div class="result-tai">${rows}<div><span>合計</span><span>${total} 台</span></div></div>${note}`;
-      html += `<p class="label-sm" style="color:#555">這桌 ${game.stake.base} 銀幣桌：底 ${game.stake.base} ＋ 每台 ${game.stake.perTai}，每家最多付 ${game.stake.cap}（有上限，安心玩）</p>`;
+      if (dealerWin || dealerPaid) { parts.push(`${dl} ${r.dealerTai}`); total += r.dealerTai; }
+      else if (r.selfDraw) note = `${P[r.dealerSeat].name}是莊家，要多付 ${r.dealerTai} 台。`;
+      if (!parts.length) parts.push('無台（只算底）');
+      L += `<div class="result-tai tot"><div><span>合計</span><span>${total} 台</span></div><small>${parts.join('・')}</small></div>`;
+      more += `<p class="label-sm">${note}這桌 ${game.stake.base} 銀幣桌：底 ${game.stake.base} ＋ 每台 ${game.stake.perTai}，每家最多付 ${game.stake.cap}（有上限，安心玩）</p>`;
     } else {
-      html += `<h2>😌 流局</h2><p style="text-align:center">牌摸完了，沒有人胡牌。${P[r.dealerSeat].name}繼續當莊。</p>`;
+      html += `<div class="res-head"><div><h2>😌 流局</h2><p>牌摸完了，沒有人胡牌。${P[r.dealerSeat].name}繼續當莊。</p></div></div>`;
     }
     delta[0] += RULES.JOIN_BONUS;
-    html += `<table class="coins-table">${P.map((p, i) => `<tr><td>${avImg(i, 'avatar sm')} ${p.name}</td>
+    Rr += `<table class="coins-table cmp">${P.map((p, i) => `<tr><td>${avImg(i, 'avatar sm')} ${p.name}</td>
       <td style="text-align:right" class="${delta[i] > 0 ? 'plus' : delta[i] < 0 ? 'minus' : ''}">${delta[i] > 0 ? '+' : ''}${delta[i]}</td>
       <td style="text-align:right"><i class="coin"></i> ${p.coins}</td></tr>`).join('')}</table>`;
-    html += `<p class="label-sm" style="color:#1b7a3e;text-align:center">含陪玩獎勵 +${RULES.JOIN_BONUS} 銀幣：一起玩，就是贏家！</p>`;
+    chips.push(`🤝 陪玩 +${RULES.JOIN_BONUS}`);
 
     ui.roundsToday = profile ? Acc.roundsToday(profile) + 1 : ui.roundsToday + 1;
     const s = r.stats || {};
-    html += `<div class="coach">🧠 <b>動腦小教練</b><br>今天已經打了 <b>${ui.roundsToday}</b> 局。這局你做了 <b>${s.discards || 0}</b> 次出牌判斷${s.claims ? `、<b>${s.claims}</b> 次吃碰槓` : ''}${s.hintsUsed ? `，有 ${s.hintsUsed} 次參考 AI 輔助` : ''}。手腦並用，很棒！</div>`;
+    more += `<div class="coach">🧠 <b>動腦小教練</b><br>今天已經打了 <b>${ui.roundsToday}</b> 局。這局你做了 <b>${s.discards || 0}</b> 次出牌判斷${s.claims ? `、<b>${s.claims}</b> 次吃碰槓` : ''}${s.hintsUsed ? `，有 ${s.hintsUsed} 次參考 AI 輔助` : ''}。手腦並用，很棒！</div>`;
 
     const minutes = Math.floor((Date.now() - ui.lastRest) / 60000);
     if (minutes >= 30) {
-      html += `<div class="coach" style="background:#fff3d6;color:#5a3d00">☕ 已經連續玩了 ${minutes} 分鐘，起來喝口水、動動肩膀，再回來繼續吧！</div>`;
+      Rr += `<div class="coach rest">☕ 已經連續玩了 ${minutes} 分鐘，起來喝口水、動動肩膀，再回來繼續吧！</div>`;
       ui.lastRest = Date.now();
       say('玩了一段時間了，起來喝口水，動一動吧');
     }
@@ -734,15 +733,15 @@
       Acc.recordRound(profile, { kind, delta: delta[0], tai: myTai, coins: P[0].coins, mode: settings.mode, sec: ui.roundStart ? (Date.now() - ui.roundStart) / 1000 : 0 });
       const nb = roundBadges(r, myTai).concat(ui.pendingBadges || []); ui.pendingBadges = [];
       const ms = weeklyProgress(r, { kind, myTai, iWon: r.type === 'win' && r.seat === 0, mp: MPON });
-      if (ms) html += ms;
+      if (ms) Rr += `<div class="res-notes">${ms}</div>`;
       { const won = r.type === 'win' && r.seat === 0, self = won && r.selfDraw;
         const gx = addXP(10 + (won ? 5 : 0) + (self ? 5 : 0) + (MPON ? 5 : 0), true);
         const t = addMJR(10 + (won ? 10 : 0) + (self ? 5 : 0) + (won && myTai >= 5 ? 10 : 0) + (MPON ? 5 : 0));
-        html += `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}　🀄 茶館資歷 ${profile.mjr}（${t.name}）</p>`; }
-      if (ui.lastRedpack) { html += `<p style="text-align:center;color:#c62828;font-weight:800">🧧 這局還拿到福氣紅包 +${ui.lastRedpack} 銀幣</p>`; ui.lastRedpack = 0; }
-      if (nb.length) html += badgeGainHTML(nb);
+        chips.push(`⭐ 經驗 +${gx}${gx ? '' : '（今日已滿）'}`, `🀄 資歷 ${profile.mjr}・${t.name}`); }
+      if (ui.lastRedpack) { chips.push(`🧧 紅包 +${ui.lastRedpack}`); ui.lastRedpack = 0; }
+      if (nb.length) Rr += badgeGainHTML(nb);
       const aid = Acc.grantAid(profile);
-      if (aid) html += `<p style="text-align:center;color:#1b7a3e;font-weight:700">🎁 銀幣快用完了，今天加碼送你 ${aid} 銀幣！</p>`;
+      if (aid) chips.push(`🎁 加碼補助 +${aid}`);
       P[0].coins = profile.coins;
       Acc.save(profile);
     }
@@ -758,39 +757,41 @@
         <td style="text-align:right" class="${m.total[sIdx] > 0 ? 'plus' : m.total[sIdx] < 0 ? 'minus' : ''}">${m.total[sIdx] > 0 ? '+' : ''}${m.total[sIdx]}</td></tr>`).join('');
       if (m.n < 4) {
         matchMid = true;
-        html += `<div class="match-box"><div class="mb-title">${m.arena != null ? `🏮 第 ${m.arena + 1} 關 ${ARENA[m.arena].name}` : '🀄 一圈 4 局'}｜第 ${m.n}/4 局戰況</div><table class="coins-table">${rows}</table></div>`;
+        Rr += `<div class="match-box"><div class="mb-title">${m.arena != null ? `🏮 第 ${m.arena + 1} 關 ${ARENA[m.arena].name}` : '🀄 一圈 4 局'}｜第 ${m.n}/4 局戰況</div><table class="coins-table">${rows}</table></div>`;
       } else {
         const myRank = order.indexOf(0) + 1;
         if (m.tut) {
           tutEnd = true;
           const nbg = []; tryAward('newbie1', nbg);
           if (profile) { Acc.grant(profile, 500, 'newbie'); NB().l1 = Date.now(); P0sync(); Acc.save(profile); }
-          html += `<div class="match-box final"><div class="mb-title">🎓 第一課完成！四局教學麻將打完了</div><table class="coins-table">${rows}</table>
+          Rr += `<div class="match-box final"><div class="mb-title">🎓 第一課完成！四局教學麻將打完了</div><table class="coins-table">${rows}</table>
             <p class="label-sm" style="text-align:center;color:#1b7a3e;font-weight:700">新手獎勵 +500 銀幣</p></div>${nbg.length ? badgeGainHTML(nbg) : ''}`;
           setTimeout(() => AU.speakAs('ru', '恭喜你完成第一課！以後隨時都可以來茶館找我們打牌。', settings.voice, false), 2600);
           endTut();
         } else
         if (m.arena != null) {
-          html += arenaFinal(m.arena, myRank, rows);
+          Rr += arenaFinal(m.arena, myRank, rows);
         } else {
         const bonus = myRank === 1 ? 30 : myRank === 2 ? 15 : 0;
         if (profile && bonus) { Acc.grantMatch(profile, bonus); P0sync(); Acc.save(profile); }
-        html += `<div class="match-box final"><div class="mb-title">🏆 一圈 4 局結束！你是第 ${myRank} 名</div><table class="coins-table">${rows}</table>
+        Rr += `<div class="match-box final"><div class="mb-title">🏆 一圈 4 局結束！你是第 ${myRank} 名</div><table class="coins-table">${rows}</table>
           <p class="label-sm" style="text-align:center;color:#5a3d00">${bonus ? `名次獎勵 +${bonus} 銀幣` : '一起玩，就是贏家！下一圈再拚'}</p></div>`;
         setTimeout(() => say(myRank === 1 ? '恭喜你拿下這一圈第一名！' : `這一圈你是第${myRank}名`), 2800);
         }
         ui.match = null; game.opts.difficulty = settings.difficulty;
       }
     }
+    let foot = '', stakeD = '';
     if (matchMid) {
-      html += `<div class="row-btns end-btns"><button class="btn-pass" id="btn-leave">放棄這圈</button><button class="btn-primary" id="btn-next">下一局（第 ${ui.match.n + 1}/4 局）</button></div>`;
-    } else
-    html += full
-      ? `<div class="coach" style="background:#fff3d6;color:#5a3d00">🌙 今天已經打滿 ${dailyLimit()} 局囉！休息一下，明天再來陪牌友打牌。</div>`
-      : `<p class="label-sm" style="text-align:center;color:#555">今天第 ${done} 局，還可以玩 ${dailyLimit() - done} 局</p><div class="stake-wrap in-sheet">${stakeHTML()}</div>`;
-    if (MPON) html += window.YJMP.resultButtons();
-    else if (tutEnd) html += `<div class="row-btns end-btns"><button class="btn-pass" id="tut-town">回樂活小鎮</button><button class="btn-primary" id="tut-l2">第二課：麻將學堂 ▶</button></div>`;
-    else if (!matchMid) html += `<div class="row-btns end-btns"><button class="btn-pass" id="btn-leave">離開牌桌</button>${full ? '' : '<button class="btn-primary" id="btn-next">再來一局</button>'}</div>`;
+      foot = `<div class="row-btns end-btns sh-foot"><button class="btn-pass" id="btn-leave">放棄這圈</button><button class="btn-primary" id="btn-next">下一局（第 ${ui.match.n + 1}/4 局）</button></div>`;
+    } else if (full) Rr += `<div class="coach rest">🌙 今天已經打滿 ${dailyLimit()} 局囉！休息一下，明天再來陪牌友打牌。</div>`;
+    else stakeD = `<details class="fold res-stake"><summary>今天第 ${done} 局・還可玩 ${dailyLimit() - done} 局｜目前 ${curStake()} 銀幣桌・換桌</summary><div class="stake-wrap in-sheet">${stakeHTML()}</div></details>`;
+    if (MPON) foot = `<div class="sh-foot mp">${window.YJMP.resultButtons()}</div>`;
+    else if (tutEnd) foot = `<div class="row-btns end-btns sh-foot"><button class="btn-pass" id="tut-town">回樂活小鎮</button><button class="btn-primary" id="tut-l2">第二課：麻將學堂 ▶</button></div>`;
+    else if (!matchMid) foot = `<div class="row-btns end-btns sh-foot"><button class="btn-pass" id="btn-leave">離開牌桌</button>${full ? '' : '<button class="btn-primary" id="btn-next">再來一局</button>'}</div>`;
+    const chipH = chips.length ? `<div class="gain-chips">${chips.map(c => `<span>${c}</span>`).join('')}</div>` : '';
+    html += `<div class="res-cols ${L ? '' : 'one'}">${L ? `<div class="res-l">${L}${chipH}</div>` : ''}<div class="res-r">${Rr}${L ? '' : chipH}</div></div>`
+      + stakeD + (more ? `<details class="fold"><summary>🧠 動腦小教練・這桌規則</summary>${more}</details>` : '') + foot;
     sh.innerHTML = html;
     $('ov-result').classList.add('show');
     const sw = sh.querySelector('.stake-wrap'); if (sw) bindStake(sw);
@@ -818,6 +819,8 @@
   // ---------- 設定 ----------
   // v28 設定分兩種：platform＝平台（帳號、字體、聲音）；mj＝麻將遊戲設定（麻將館、牌桌裡）
   let setScope = 'mj';
+  const SET_TABS = [['common', '常用'], ['rule', '牌局規則'], ['av', '聲音畫面']];
+  let setTab = 'common';
   function showSettings(scope) {
     if (scope === 'platform' || scope === 'mj' || scope === 'm3') setScope = scope;
     const P = setScope === 'platform';
@@ -825,48 +828,49 @@
     const seg = (key, opts) => `<div class="seg" data-key="${key}">${opts.map(([v, l]) => `<button data-v='${JSON.stringify(v)}' class="${settings[key] === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     const M3S = setScope === 'm3';
     sh.classList.toggle('pz-panel', P);
-    sh.innerHTML = P ? `<div class="pz-phead"><h2>👤 玩家資料</h2>${fontBtnHTML()}</div>
+    sh.innerHTML = P ? `<div class="pz-phead"><h2>👤 玩家資料</h2>${fontBtnHTML()}${xBtn()}</div>
       <div class="acct-top">
         <button class="acct-av" id="acct-av" aria-label="換造型"><img class="avatar acct-big" src="assets/av${AVATARS[0]}.webp" alt=""><span>換造型</span></button>
         <div class="acct-info"><button class="acct-nickbtn" id="acct-nickbtn" aria-label="改暱稱"><b id="acct-nick"></b> ✏️</button>
           <div class="nick-edit" id="nick-box" hidden><input id="nick-input" maxlength="8" aria-label="修改暱稱"><button class="btn-pass" id="btn-nick">儲存</button></div>
           <p class="field-err" id="nick-err"></p>
-          <small>玩家編號 ${profile ? profile.playerId : ''}｜${profile ? PROVIDER_TXT[profile.provider] || '' : ''} 登入</small>
-          <span class="acct-coins"><i class="coin"></i>${profile ? profile.coins : 0}</span></div>
+          <span class="acct-coins"><i class="coin"></i>${profile ? profile.coins : 0}</span>
+          <details class="fold sm"><summary>帳號資料</summary><small>玩家編號 ${profile ? profile.playerId : ''}｜${profile ? PROVIDER_TXT[profile.provider] || '' : ''} 登入</small></details></div>
       </div>
       ${lvPanelHTML()}
       <div class="acct-2btn"><button class="btn-pass" id="btn-records">📒 我的紀錄</button><button class="btn-pass" id="btn-report">🙋 客服回報</button></div>
-      <div class="row-btns"><button class="btn-primary" id="btn-close-set">回到小鎮</button></div>
-      <button class="acct-switch" id="btn-logout"${running ? ' disabled' : ''}>切換帳號</button>`
-    : M3S ? `<h2>🌸 花市設定</h2>
+      <button class="acct-switch" id="btn-logout"${running ? ' disabled' : ''}>切換帳號</button>
+      <div class="row-btns sh-foot"><button class="btn-primary" id="btn-close-set">回到小鎮</button></div>`
+    : M3S ? `<div class="pz-phead"><h2>🌸 花市設定</h2>${xBtn()}</div>
       <div class="set-row"><span>字的大小</span>${seg('font', [['normal', '標準'], ['big', '大'], ['xbig', '特大']])}</div>
       <div class="set-row"><span>背景音樂</span>${seg('bgm', [[true, '開'], [false, '關']])}</div>
       <div class="set-row"><span>語音與音效</span>${seg('voice', [[true, '開'], [false, '關']])}</div>
       <div class="set-row"><span>畫面動畫</span>${seg('anim', [[true, '開'], [false, '關']])}</div>
-      <div class="row-btns"><button class="btn-primary" id="btn-close-set">好了</button></div>`
-    : `<h2>🀄 麻將設定</h2>
-      <div class="set-row col"><span>我的開場語（開局時自動說）</span>
-        <div class="nick-edit"><input id="open-input" maxlength="20" aria-label="開場語"><button class="btn-pass" id="btn-open-try">試聽</button><button class="btn-pass" id="btn-open">儲存</button></div>
-        <div class="chips">${OPEN_PRESETS.map(t => `<button class="chip-btn" data-open="${t}">${t}</button>`).join('')}</div>
-        <p class="field-err" id="open-err"></p>
-      </div>
-      <div class="set-row"><span>AI 輔助（整局建議出牌、吃碰）</span>${seg('aiAssist', [[true, '開'], [false, '關']])}</div>
-      <div class="set-row col"><span>遊戲模式</span>${modeHTML()}</div>
-      <div class="set-row"><span>電腦出牌速度</span>${seg('speed', [['slow', '慢慢來'], ['normal', '一般']])}</div>
-      <div class="set-row"><span>電腦對手</span>${seg('difficulty', [['easy', '輕鬆（練習）'], ['normal', '標準']])}</div>
-      <div class="set-row"><span>宣告聽牌（聽牌後自動摸打）</span>${seg('declare', [[true, '開'], [false, '關']])}</div>
-      <div class="set-row"><span>聽牌與出牌提示</span>${seg('hints', [[true, '開'], [false, '關']])}</div>
-      <div class="set-row"><span>牌友趣味語音</span>${seg('npcVoice', [[true, '開'], [false, '關']])}</div>
-      <div class="set-row"><span>唸出每張打出的牌</span>${seg('sayTiles', [[true, '開'], [false, '關']])}</div>
-      <p class="label-sm" style="color:#555">「輕鬆」模式：電腦不吃牌、只碰字牌，也不會胡你打出的牌，適合剛開始熟悉。</p>
-      <div class="set-row"><span>字和牌的大小</span>${seg('font', [['normal', '標準'], ['big', '大'], ['xbig', '特大']])}</div>
-      <div class="set-row"><span>牌桌方向（手機）</span>${seg('orient', [['land', '橫向'], ['auto', '跟著手機轉']])}</div>
-      <div class="set-row"><span>背景音樂</span>${seg('bgm', [[true, '開'], [false, '關']])}</div>
-      <div class="set-row"><span>語音與音效</span>${seg('voice', [[true, '開'], [false, '關']])}</div>
-      <div class="set-row"><span>畫面動畫</span>${seg('anim', [[true, '開'], [false, '關']])}</div>
-      <div class="row-btns"><button class="btn-ghost" style="color:#333;border-color:#ccc" id="btn-tut">看教學</button><button class="btn-ghost" style="color:#333;border-color:#ccc" id="btn-acad"${running ? ' disabled' : ''}>麻將學堂</button><button class="btn-primary" id="btn-close-set">好了</button></div>
-      ${!MPON && (running || game.wall.length) && document.body.classList.contains('playing') ? '<button class="btn-pass set-leave" id="btn-leave-table">🚪 離開牌桌，回麻將茶館</button>' : ''}
-      <p class="credit">原型改寫自開源專案 chiisen/mahjang-game（MIT 授權）</p>`;
+      <div class="row-btns sh-foot"><button class="btn-primary" id="btn-close-set">好了</button></div>`
+    : `<div class="pz-phead"><h2>🀄 麻將設定</h2><span class="ph-sp"></span>${!MPON && (running || game.wall.length) && document.body.classList.contains('playing') ? '<button class="set-leave-s" id="btn-leave-table">🚪 離開牌桌</button>' : ''}${xBtn()}</div>
+      <div class="set-tabs">${SET_TABS.map(([k, n]) => `<button data-stab="${k}" class="${setTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      ${setTab === 'common' ? `<div class="set-grid">
+        <div class="set-row"><span>AI 輔助</span>${seg('aiAssist', [[true, '開'], [false, '關']])}</div>
+        <div class="set-row"><span>聽牌與出牌提示</span>${seg('hints', [[true, '開'], [false, '關']])}</div>
+        <div class="set-row"><span>電腦出牌速度</span>${seg('speed', [['slow', '慢慢來'], ['normal', '一般']])}</div>
+        <div class="set-row"><span>電腦對手</span>${seg('difficulty', [['easy', '輕鬆'], ['normal', '標準']])}</div>
+        <div class="set-row"><span>字和牌的大小</span>${seg('font', [['normal', '標準'], ['big', '大'], ['xbig', '特大']])}</div>
+        <div class="set-row"><span>牌桌方向</span>${seg('orient', [['land', '橫向'], ['auto', '跟著轉']])}</div></div>
+        <details class="fold"><summary>我的開場語（開局時自動說）</summary>
+          <div class="nick-edit"><input id="open-input" maxlength="20" aria-label="開場語"><button class="btn-pass" id="btn-open-try">試聽</button><button class="btn-pass" id="btn-open">儲存</button></div>
+          <div class="chips">${OPEN_PRESETS.map(t => `<button class="chip-btn" data-open="${t}">${t}</button>`).join('')}</div>
+          <p class="field-err" id="open-err"></p></details>`
+      : setTab === 'rule' ? `<div class="set-row col"><span>遊戲模式</span>${modeHTML()}</div>
+        <div class="set-grid"><div class="set-row"><span>宣告聽牌<br><small>聽牌後自動摸打</small></span>${seg('declare', [[true, '開'], [false, '關']])}</div></div>
+        <p class="label-sm" style="color:#555">電腦對手選「輕鬆」：電腦不吃牌、只碰字牌，也不會胡你打出的牌，適合剛開始熟悉。</p>`
+      : `<div class="set-grid">
+        <div class="set-row"><span>背景音樂</span>${seg('bgm', [[true, '開'], [false, '關']])}</div>
+        <div class="set-row"><span>語音與音效</span>${seg('voice', [[true, '開'], [false, '關']])}</div>
+        <div class="set-row"><span>牌友趣味語音</span>${seg('npcVoice', [[true, '開'], [false, '關']])}</div>
+        <div class="set-row"><span>唸出打出的牌</span>${seg('sayTiles', [[true, '開'], [false, '關']])}</div>
+        <div class="set-row"><span>畫面動畫</span>${seg('anim', [[true, '開'], [false, '關']])}</div></div>
+        <p class="credit">原型改寫自開源專案 chiisen/mahjang-game（MIT 授權）</p>`}
+      <div class="row-btns sh-foot"><button class="btn-pass" id="btn-tut">看教學</button><button class="btn-pass" id="btn-acad"${running ? ' disabled' : ''}>麻將學堂</button><button class="btn-primary" id="btn-close-set">好了</button></div>`;
     sh.querySelectorAll('.seg').forEach(g => g.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       settings[g.dataset.key] = JSON.parse(b.dataset.v);
@@ -874,6 +878,7 @@
       if (g.dataset.key === 'bgm') { if (settings.bgm) AU.bgm.start(); else AU.bgm.stop(); }
     }));
     bindMode(sh, () => showSettings());
+    sh.querySelectorAll('[data-stab]').forEach(b => b.addEventListener('click', () => { setTab = b.dataset.stab; tick(600, .04); showSettings(); sh.scrollTop = 0; }));
     sh.querySelectorAll('[data-av]').forEach(b => b.addEventListener('click', () => {
       settings.avatar = b.dataset.av; store.set('settings', settings); assignAvatars();
       if (profile) { profile.avatar = settings.avatar; Acc.save(profile); }
@@ -1249,11 +1254,11 @@
     if (!profile) return;
     if (tab) recTab = tab;
     const sh = $('result-sheet'); sh.classList.add('pz-panel');
-    sh.innerHTML = `<div class="pz-phead"><h2>📒 我的紀錄</h2>${fontBtnHTML()}</div>
+    sh.innerHTML = `<div class="pz-phead"><h2>📒 我的紀錄</h2>${fontBtnHTML()}${xBtn()}</div>
       <div class="rec-tabs">${REC_TABS.map(([id, n]) => `<button data-rt="${id}" class="${recTab === id ? 'on' : ''}">${n}</button>`).join('')}</div>
       <div class="rec-body" id="rec-body"></div>
       <p class="label-sm" style="color:#777;text-align:center">${storageNote()}</p>
-      <div class="row-btns"><button class="btn-primary" id="rec-close">好了</button></div>`;
+      <div class="row-btns sh-foot"><button class="btn-primary" id="rec-close">好了</button></div>`;
     sh.querySelectorAll('[data-rt]').forEach(b => b.addEventListener('click', () => { recTab = b.dataset.rt; tick(600, .04); showRecords(); })); bindFontBtn(sh);
     sh.querySelector('#rec-close').addEventListener('click', () => $('ov-result').classList.remove('show'));
     renderRecTab($('rec-body'));
@@ -1263,11 +1268,9 @@
     const p = profile, s = p.stats;
     if (recTab === 'sum') {
       const m = p.monthly[Acc.today().slice(0, 7)] || { rounds: 0, wins: 0, net: 0, sec: 0 };
-      el.innerHTML = `<div class="rec-head"><img class="avatar lg" src="assets/av${AVATARS[0]}.webp" alt=""><div><b class="rec-nick"></b><br>
-          <small>玩家編號 ${esc(p.playerId)}｜${PROVIDER_TXT[p.provider] || ''} 登入</small><br>
-          <small>加入日期 ${new Date(p.createdAt || Date.now()).toLocaleDateString('zh-TW')}｜登入 ${p.loginDays || 0} 天</small><br>
-          <i class="coin"></i> 目前銀幣 <b>${p.coins}</b></div></div>
-        <div class="stat-grid">
+      el.innerHTML = `<div class="rec-head sm"><img class="avatar" src="assets/av${AVATARS[0]}.webp" alt=""><div><b class="rec-nick"></b>　<i class="coin"></i><b>${p.coins}</b><br>
+          <small>加入 ${new Date(p.createdAt || Date.now()).toLocaleDateString('zh-TW')}｜登入 ${p.loginDays || 0} 天</small></div></div>
+        <div class="stat-grid sm">
           <div><b>${s.rounds}</b>總局數</div><div><b>${pct(s.wins, s.rounds)}</b>勝率</div><div><b>${fmtDur(s.playSec)}</b>總遊戲時間</div>
           <div><b>${m.rounds}</b>本月局數</div><div><b>${pct(m.wins, m.rounds)}</b>本月勝率</div><div><b class="${m.net >= 0 ? 'plus' : 'minus'}">${m.net >= 0 ? '+' : ''}${m.net}</b>本月輸贏</div></div>
         <p class="label-sm" style="color:#555;text-align:center">勳章 ${Object.keys(p.badges).length}/${BADGES.length}｜完成任務 ${p.missionsLog.length} 次｜每日一題答對 ${p.quiz.right || 0} 題｜擂台全破 ${p.arena.clears || 0} 次</p>`;
@@ -1276,13 +1279,13 @@
       const bm = s.byMode || {}, se = bm.senior || { rounds: 0, wins: 0 }, ge = bm.general || { rounds: 0, wins: 0 };
       const days = Object.keys(p.days).sort().slice(-7);
       const maxR = Math.max(1, ...days.map(d => p.days[d].rounds));
-      el.innerHTML = `<div class="stat-grid">
+      el.innerHTML = `<div class="stat-grid sm">
           <div><b>${s.rounds}</b>總局數</div><div><b>${s.wins}</b>胡牌</div><div><b>${s.selfDraws}</b>自摸</div>
           <div><b>${s.deals}</b>放槍</div><div><b>${s.draws}</b>流局</div><div><b>${s.bestTai}</b>最高台數</div>
           <div><b>${pct(s.wins, s.rounds)}</b>勝率</div><div><b>${pct(s.deals, s.rounds)}</b>放槍率</div><div><b>${s.maxStreak || 0}</b>最多連勝</div></div>
-        <table class="coins-table rec-table"><tr><th>模式</th><th>局數</th><th>胡牌</th><th>勝率</th></tr>
+        <details class="fold"><summary>高齡／一般模式分開看</summary><table class="coins-table rec-table"><tr><th>模式</th><th>局數</th><th>胡牌</th><th>勝率</th></tr>
           <tr><td>高齡模式</td><td>${se.rounds}</td><td>${se.wins}</td><td>${pct(se.wins, se.rounds)}</td></tr>
-          <tr><td>一般模式</td><td>${ge.rounds}</td><td>${ge.wins}</td><td>${pct(ge.wins, ge.rounds)}</td></tr></table>
+          <tr><td>一般模式</td><td>${ge.rounds}</td><td>${ge.wins}</td><td>${pct(ge.wins, ge.rounds)}</td></tr></table></details>
         <h3 class="wall-title">最近 7 天</h3>
         ${days.length ? `<div class="day-bars">${days.map(d => { const v = p.days[d]; return `<div class="db"><i style="height:${Math.round(v.rounds / maxR * 100)}%"></i><b>${v.rounds}局</b><small>${d.slice(5).replace('-', '/')}</small><small>${fmtDur(v.sec)}</small></div>`; }).join('')}</div>` : '<p class="label-sm">還沒有牌局紀錄</p>'}
         <p class="label-sm" style="color:#555">總遊戲時間 ${fmtDur(s.playSec)}｜累計輸贏（不含獎勵）<b class="${s.net >= 0 ? 'plus' : 'minus'}">${s.net >= 0 ? '+' : ''}${s.net}</b></p>`;
@@ -1300,9 +1303,11 @@
       el.querySelectorAll('.task-txt').forEach((td, i) => { td.textContent = p.missionsLog[i].text; });
     } else if (recTab === 'badge') {
       const got = BADGES.filter(b => p.badges[b.id]).sort((a, b) => p.badges[b.id] - p.badges[a.id]);
+      const lock = BADGES.filter(b => !p.badges[b.id]);
       el.innerHTML = `<h3 class="wall-title">🏅 我的勳章（${got.length}/${BADGES.length}）</h3>
-        <div class="badge-wall">${BADGES.map(b => medalHTML(b, !!p.badges[b.id])).join('')}</div>
-        <table class="coins-table rec-table"><tr><th>取得時間</th><th>勳章</th></tr>${got.map(b => `<tr><td>${typeof p.badges[b.id] === 'number' ? fmtT(p.badges[b.id]) : ''}</td><td>${b.name}｜${b.desc}</td></tr>`).join('') || '<tr><td colspan="2">還沒有勳章</td></tr>'}</table>
+        ${got.length ? `<div class="badge-wall sm">${got.map(b => medalHTML(b, true)).join('')}</div>` : '<p class="label-sm" style="text-align:center">還沒有勳章，打幾局就會拿到第一個！</p>'}
+        ${lock.length ? `<details class="fold"><summary>還有 ${lock.length} 個未解鎖，看怎麼拿</summary><div class="badge-wall sm">${lock.map(b => medalHTML(b, false)).join('')}</div></details>` : ''}
+        ${got.length ? `<details class="fold"><summary>取得時間</summary><table class="coins-table rec-table">${got.map(b => `<tr><td>${typeof p.badges[b.id] === 'number' ? fmtT(p.badges[b.id]) : ''}</td><td>${b.name}｜${b.desc}</td></tr>`).join('')}</table></details>` : ''}
         <p class="label-sm" style="color:#777">勳章之後會擺進你的銀家公寓，給來訪的牌友看。</p>`;
     } else if (recTab === 'lb') renderLeaderboard(el);
   }
@@ -1380,12 +1385,11 @@
       : android ? ['用 <b>Chrome</b> 開啟這個網站', '點右上角「⋮」選單', '選「<b>加到主畫面</b>」或「安裝應用程式」', '按「新增」，桌面就會出現「休閒電競」圖示']
       : ['用 <b>Chrome</b> 或 <b>Edge</b> 開啟這個網站', '點網址列右邊的「安裝」圖示 ⊕（或選單裡的「安裝休閒電競」）', '按「安裝」，桌面和開始選單就會有「休閒電競」'];
     const sh = $('result-sheet'); sh.classList.remove('pz-panel');
-    sh.innerHTML = `<h2>📲 把休閒電競加到桌面</h2>
-      <p class="label-sm" style="text-align:center">加到桌面後，點圖示就能直接進遊戲，不用再找網址。</p>
+    sh.innerHTML = `<div class="pz-phead"><h2>📲 加到桌面</h2>${xBtn()}</div>
+      <p class="label-sm" style="text-align:center">加到桌面後，點圖示就能直接進遊戲。</p>
       ${inApp || offSite ? `<div class="inst-warn">${inApp ? '你現在是在 LINE 等 App 裡面開的網頁，' : '這裡是預覽版，'}請先用${ios ? ' Safari' : ' Chrome'} 開啟正式網址：<br><b class="inst-url">${SITE_URL}</b><br><button class="btn-pass" id="inst-copy">複製網址</button></div>` : ''}
       <ol class="inst-steps">${steps.map(t => `<li>${t}</li>`).join('')}</ol>
-      <div class="inst-icon"><img src="assets/icon-192.png" alt=""><span>休閒電競</span></div>
-      <div class="row-btns"><button class="btn-primary" id="inst-ok">知道了</button></div>`;
+      <div class="row-btns sh-foot"><button class="btn-primary" id="inst-ok">知道了</button></div>`;
     const cp = sh.querySelector('#inst-copy');
     if (cp) cp.addEventListener('click', async () => { try { await navigator.clipboard.writeText(SITE_URL); toast('網址已複製'); } catch (e) { toast('請長按網址複製'); } });
     sh.querySelector('#inst-ok').addEventListener('click', () => $('ov-result').classList.remove('show'));
@@ -2001,15 +2005,26 @@
   function newbieHTML() {
     if (!profile || !nbActive()) return '';
     const n = nb(), b = n.base || { rounds: 0, wins: 0, self: 0, login: 0 }, d = Math.min(6, nbDay());
-    const rows = NB_DAYS.map((tasks, di) => {
+    let todayDone = 0, todayAll = 0, otherClaim = false, todayClaim = false;
+    const dayHTML = di => {
       const open = di <= d;
-      const items = tasks.map(([t, fn], ti) => {
+      let claimable = false;
+      const items = NB_DAYS[di].map(([t, fn], ti) => {
         const key = `d${di}t${ti}`, ok = open && fn(n, profile, b), got = n.claimed[key];
+        if (ok && !got) claimable = true;
+        if (di === d) { todayAll++; if (got) todayDone++; }
         return `<div class="nb-task ${got ? 'got' : ok ? 'ok' : ''}"><span>${got ? '✅' : ok ? '🎁' : '⬜'} ${t}</span>${got ? '<small>已領</small>' : ok ? `<button class="btn-primary nb-claim" data-k="${key}">領 ${NB_REWARD}</button>` : `<small>+${NB_REWARD}</small>`}</div>`;
       }).join('');
-      return `<details class="nb-day ${open ? '' : 'locked'}" ${di === d ? 'open' : ''}><summary>第 ${di + 1} 天${open ? '' : '（還沒開放）'}${di === 6 ? '・全部完成送勳章「銀家新鄰居」' : ''}</summary>${open ? items : ''}</details>`;
+      if (di === d) todayClaim = claimable; else if (claimable) otherClaim = true;
+      return { items, open, claimable };
+    };
+    const today = dayHTML(d);
+    const others = NB_DAYS.map((_, di) => di).filter(di => di !== d).map(di => {
+      const x = dayHTML(di);
+      return `<details class="nb-day ${x.open ? '' : 'locked'}" ${x.claimable ? 'open' : ''}><summary>第 ${di + 1} 天${x.open ? (x.claimable ? '・🎁 可領' : '') : '（還沒開放）'}${di === 6 ? '・全完成送勳章' : ''}</summary>${x.open ? x.items : ''}</details>`;
     }).join('');
-    return `<div class="nb-box"><div class="nb-title">🌱 新手七日任務・第 ${d + 1} 天</div>${rows}</div>`;
+    return `<div class="nb-box"><details class="nb-day" ${todayClaim ? 'open' : ''}><summary class="nb-title">🌱 新手第 ${d + 1} 天　<b>${todayDone}/${todayAll}</b>${todayClaim ? '・🎁 可領' : ''}　<small>看任務</small></summary>${today.items}</details>
+      <details class="nb-more" ${otherClaim ? 'open' : ''}><summary>其他天（7 天全完成送勳章「銀家新鄰居」）${otherClaim ? '・🎁 可領' : ''}</summary>${others}</details></div>`;
   }
   function bindNewbie(root, rerender) {
     root.querySelectorAll('.nb-claim').forEach(btn => btn.addEventListener('click', () => {
@@ -2117,11 +2132,14 @@
     const mjPct = t.nextAt ? Math.round((profile.mjr - t.base) / (t.nextAt - t.base) * 100) : 100;
     return `<div class="set-row col lv-panel">
       <div class="lv-row"><span class="lv-big">Lv${o.L}</span><div class="lv-info"><b>樂活稱號：${lvTitle(o.L)}</b>
-        <span class="lv-bar big"><i style="width:${Math.round(o.cur / o.need * 100)}%"></i></span><small>經驗 ${o.cur} / ${o.need}　今天已得遊戲經驗 ${d.day === Acc.today() ? d.dayXp : 0} / ${LV_DAY_CAP}</small>
-        ${np ? `<small>Lv${np[0]} 解鎖：${np[1]}</small>` : ''}</div></div>
+        <span class="lv-bar big"><i style="width:${Math.round(o.cur / o.need * 100)}%"></i></span><small>經驗 ${o.cur} / ${o.need}</small></div></div>
       <div class="lv-row"><span class="lv-big mj">🀄</span><div class="lv-info"><b>茶館稱號：${t.name}</b>
-        <span class="lv-bar big mj"><i style="width:${mjPct}%"></i></span><small>${t.next ? `茶館資歷 ${profile.mjr}，再 ${t.nextAt - profile.mjr} 點升為「${t.next}」` : `茶館資歷 ${profile.mjr}，已是最高稱號`}</small></div></div>
-      <small class="lv-note">經驗只會增加不會減少；輸牌也有資歷，來玩就會進步。</small></div>`;
+        <span class="lv-bar big mj"><i style="width:${mjPct}%"></i></span><small>茶館資歷 ${profile.mjr}</small></div></div>
+      <details class="fold sm"><summary>升級好處與今日經驗</summary>
+        <small>今天已得遊戲經驗 ${d.day === Acc.today() ? d.dayXp : 0} / ${LV_DAY_CAP}</small>
+        ${np ? `<small>Lv${np[0]} 解鎖：${np[1]}</small>` : ''}
+        <small>${t.next ? `茶館資歷再 ${t.nextAt - profile.mjr} 點升為「${t.next}」` : '茶館已是最高稱號'}</small>
+        <small class="lv-note">經驗只會增加不會減少；輸牌也有資歷，來玩就會進步。</small></details></div>`;
   }
 
   // ================= v36 小鎮面板大字（點一下大、再點特大、再點回原本） =================
@@ -2130,6 +2148,9 @@
   const fontBtnHTML = () => `<button class="uif-btn" data-uif>${UIF_TXT[store.get('uiFont', 0)]}</button>`;
   function bindFontBtn(root) { root.querySelectorAll('[data-uif]').forEach(b => b.addEventListener('click', () => { const k = (store.get('uiFont', 0) + 1) % 3; store.set('uiFont', k); applyUiFont(); root.querySelectorAll('[data-uif]').forEach(x => x.textContent = UIF_TXT[k]); tick(700, .04); })); }
   applyUiFont();
+  // v43 跳出頁共用：右上 ✕ 關閉（委派事件，關掉所在的 overlay）
+  const xBtn = () => '<button class="sh-x" aria-label="關閉">✕</button>';
+  document.addEventListener('click', e => { const x = e.target.closest('.sh-x'); if (!x) return; const ov = x.closest('.overlay,.ov-block'); if (ov) ov.classList.remove('show'); tick(600, .03); });
 
   // ================= v37 商店：節慶背景租借 =================
   // 每個背景：價格（銀幣）、販售期間、到期日（到期自動換回原本的小鎮）
@@ -2158,12 +2179,13 @@
         : own ? `<button class="btn-primary" data-use="${it.id}">換上這個背景</button>`
         : onSale(it) ? `<button class="btn-primary" data-buy="${it.id}"><i class="coin"></i>${it.price} 租用</button>` : '<button class="btn-pass" disabled>不在販售期間</button>';
       return `<div class="shop-card ${using ? 'on' : ''}"><img src="${it.src}" alt=""><div class="shop-info"><b>${it.name}</b>
-        <small>${it.id === 'base' ? '平常的小鎮，免費' : `${it.note}｜${it.price} 銀幣，租到隔年 1/1 零時，到期自動換回原本的小鎮`}</small>${exp ? `<small class="shop-exp">${exp}</small>` : ''}${btn}</div></div>`;
+        <small>${it.id === 'base' ? '平常的小鎮，免費' : `${it.price} 銀幣・用到隔年 1/1`}</small>${exp ? `<small class="shop-exp">${exp}</small>` : ''}
+        ${it.id === 'base' ? '' : `<details class="fold sm"><summary>詳情</summary><small>${it.note}。租到隔年 1/1 零時，到期自動換回原本的小鎮。</small></details>`}</div>${btn}</div>`;
     };
-    sh.innerHTML = `<div class="pz-phead"><h2>🛍️ 商店</h2>${fontBtnHTML()}</div>
+    sh.innerHTML = `<div class="pz-phead"><h2>🛍️ 商店</h2>${fontBtnHTML()}${xBtn()}</div>
       <p class="label-sm shop-coins">我的銀幣 <i class="coin"></i><b>${profile.coins}</b></p>
       <div class="shop-sec">🎄 節慶背景</div>${BGS.map(card).join('')}
-      <div class="row-btns"><button class="btn-primary" id="shop-close">回到小鎮</button></div>`;
+      <div class="row-btns sh-foot"><button class="btn-primary" id="shop-close">回到小鎮</button></div>`;
     bindFontBtn(sh);
     sh.querySelectorAll('[data-buy]').forEach(x => x.addEventListener('click', () => {
       const it = BGS.find(y => y.id === x.dataset.buy);
@@ -2563,10 +2585,10 @@
   function showWeekly() {
     const w = curWeekly(), tasks = weeklyTasks(w.wk);
     const sh = $('result-sheet'); sh.classList.add('pz-panel');
-    sh.innerHTML = `<div class="pz-phead"><h2>📅 任務</h2>${fontBtnHTML()}</div>${newbieHTML()}<p class="label-sm" style="text-align:center">${w.wk.replace('-W', ' 年第 ')} 週・在麻將茶館打牌、在消消花市過關都會累計</p>
+    sh.innerHTML = `<div class="pz-phead"><h2>📅 任務</h2>${fontBtnHTML()}${xBtn()}</div>${newbieHTML()}<p class="wk-head">本週任務　<b>${tasks.filter(t => w.done[t.id]).length}/${tasks.length}</b>　<small>全完成 +${WK_ALL}＋勳章</small></p>
       ${tasks.map(t => { const n = Math.min(t.need, w.prog[t.id] || 0), done = !!w.done[t.id]; return `<div class="wk-row ${done ? 'done' : ''}"><span class="wk-lv lv${t.lv}">${['', '易', '中', '難'][t.lv]}</span><span class="wk-txt">${t.text}</span><span class="wk-bar"><i style="width:${Math.round(n / t.need * 100)}%"></i></span><span class="wk-n">${done ? '🏅 完成' : `${n}/${t.need}`}</span><span class="wk-pz">+${WK_PRIZE[t.lv]}</span></div>`; }).join('')}
-      <p class="label-sm">全部完成再送 ${WK_ALL} 銀幣與「週任務達人」勳章。累計完成 ${w.total || 0} 個週任務。</p>
-      <div class="row-btns"><button class="btn-pass" id="wk-close">好了</button><button class="btn-primary" id="wk-go">去打牌</button></div>`;
+      <details class="fold sm"><summary>說明</summary><small>${w.wk.replace('-W', ' 年第 ')} 週・在麻將茶館打牌、在消消花市過關都會累計。全部完成再送 ${WK_ALL} 銀幣與「週任務達人」勳章。累計完成 ${w.total || 0} 個週任務。</small></details>
+      <div class="row-btns sh-foot"><button class="btn-pass" id="wk-close">好了</button><button class="btn-primary" id="wk-go">去打牌</button></div>`;
     bindNewbie(sh, showWeekly); bindFontBtn(sh);
     sh.querySelector('#wk-close').addEventListener('click', () => $('ov-result').classList.remove('show'));
     sh.querySelector('#wk-go').addEventListener('click', () => { $('ov-result').classList.remove('show'); openMahjong(); });
