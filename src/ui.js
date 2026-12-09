@@ -1531,6 +1531,9 @@
     { id: 'newbie1', ch: '茶', name: '初入茶館', desc: '完成新手教學麻將' },
     { id: 'newbie7', ch: '鄰', name: '銀家新鄰居', desc: '完成新手七日任務' },
     { id: 'xmas', ch: '聖', name: '聖誕快樂', desc: '完成聖誕節慶任務' },
+    { id: 'xqdan1', ch: '初', name: '象棋初段', desc: '切磋賽勝過 5 位歷代名家' },
+    { id: 'xqdan2', ch: '貳', name: '象棋二段', desc: '切磋賽勝過 10 位歷代名家' },
+    { id: 'xqdan3', ch: '參', name: '象棋三段', desc: '切磋賽勝過全部 15 位歷代名家' },
     { id: 'xqstep', ch: '步', name: '一步一腳印', desc: '象棋 30 關一關一關打完、沒有跳關' },
   ];
   const BADGE_BY_ID = Object.fromEntries(BADGES.map(b => [b.id, b]));
@@ -2198,7 +2201,7 @@
       save: () => Acc.save(profile),
       speak: (who, text) => AU.speakAs(who, text, settings.voice, false),
       sound: kind => { if (kind === 'stone') tick(320, .09); else if (kind === 'cap') { tick(260, .1); setTimeout(() => tick(520, .07), 90); } else if (kind === 'no') tick(200, .06); else tick(700, .03); },
-      onEnd: ({ win, promo, step }) => { signActivity(); festTrack('chess'); const nb = []; if (step) tryAward('xqstep', nb); const gx = addXP(8 + (win ? 6 : 0), true); P0sync(); Acc.save(profile); return `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>${nb.length ? badgeGainHTML(nb) : ''}`; },
+      onEnd: ({ win, promo, step, dan }) => { signActivity(); festTrack('chess'); const nb = []; if (step) tryAward('xqstep', nb); if (dan) tryAward('xqdan' + dan, nb); const gx = addXP(8 + (win ? 6 : 0), true); P0sync(); Acc.save(profile); return `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>${nb.length ? badgeGainHTML(nb) : ''}`; },
       spend: amt => { if (profile.coins < amt) return false; Acc.grant(profile, -amt, 'xqticket'); P0sync(); Acc.save(profile); return true; },
       settings: () => showSettings('m3'),
       onExit: () => showPlaza(),

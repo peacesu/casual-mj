@@ -1376,6 +1376,24 @@ body.land .mode-seg button{padding:6px 8px}
 .nb-other-h{margin:8px 0 2px;font-size:.8em;color:#558b2f;font-weight:800}
 .fs-n{color:#8a6416;font-weight:700;margin-left:2px}
 .fs-all{width:100%;margin-top:8px;min-height:52px}
+/* v53 切磋賽 */
+.xq-mav{position:relative;display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:50%;background:#fdf1d6;border:3px solid var(--ec,#8d6e63);overflow:hidden;flex:none}
+.xq-mav b{font-family:'Noto Serif TC',serif;font-weight:900;font-size:26px;color:var(--ec,#8d6e63)}
+.xq-mav img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+.xq-mav.sm{width:44px;height:44px}.xq-mav.sm b{font-size:20px}
+.xq-mav.lg{width:78px;height:78px}.xq-mav.lg b{font-size:36px}
+.xq-mgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0}
+.xq-mcard{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 2px;border-radius:14px;border:2px solid #e8d3a0;background:#fff;color:#3d2a17;min-height:0}
+.xq-mcard b{font-size:15px}.xq-mcard small{font-size:11px;color:#8a6416}
+.xq-mcard i{position:absolute;top:2px;right:4px;font-style:normal;font-size:13px}
+.xq-mcard.cur{border-color:#e0a100;background:#fff3c4;box-shadow:0 0 0 2px #f2c230}
+.xq-mcard.lock{opacity:.55}
+.xq-mcard.beat{background:#eef7e6;border-color:#9ccc65}
+.xq-mhead{display:flex;align-items:center;gap:12px;text-align:left}
+.xq-mhead h2{margin:0}.xq-mhead small{color:#6b5236}
+.xq-bio{text-align:left;font-size:.92em;line-height:1.5;margin:8px 0 2px}
+.xq-sty{text-align:left;margin:2px 0 6px}
+.xq-lvbadge.dan{border-color:#6a1b9a;color:#6a1b9a}
 </style>
 </head>
 <body>
@@ -4616,6 +4634,30 @@ body.land .mode-seg button{padding:6px 8px}
   const LINES = {
     li: { start: ['來，下一盤。', '慢慢想，不急。'], check: ['將軍。', '將你一軍。'], eat: ['這子，我收了。'], lost: ['嗯，這步走得好。'], win: ['承讓了，再來一盤？'], lose: ['好棋！', '下得好，佩服。'] },
   };
+  // ---------- 切磋賽：15 位歷代名家（南宋棋待詔僅存名字，個性與棋風為銀家創作） ----------
+  const MASTERS = [
+    { name: '杜黃', era: '南宋・棋待詔', bio: '南宋宮廷象棋棋待詔，名列周密《武林舊事》。', style: '穩紮穩打', sty: { guard: 1.4 } },
+    { name: '徐彬', era: '南宋・棋待詔', bio: '南宋宮廷象棋棋待詔，名列周密《武林舊事》。', style: '愛早出車', sty: { atk: 1.4 } },
+    { name: '林茂', era: '南宋・棋待詔', bio: '南宋宮廷象棋棋待詔，名列周密《武林舊事》。', style: '喜歡跳馬', sty: { horse: 1.5 } },
+    { name: '王安哥', era: '南宋・棋待詔', bio: '南宋宮廷象棋棋待詔，名列周密《武林舊事》。', style: '愛衝兵卒', sty: { pawn: 1.6 } },
+    { name: '李黑子', era: '南宋・棋待詔', bio: '南宋宮廷象棋棋待詔，名列周密《武林舊事》。', style: '炮火猛烈', sty: { cannon: 1.6, atk: 1.2 } },
+    { name: '上官大夫', era: '南宋・棋待詔', bio: '南宋宮廷象棋棋待詔，名列周密《武林舊事》。', style: '老成持重', sty: { guard: 1.5, horse: 1.2 } },
+    { name: '沈姑姑', era: '南宋・女棋待詔', bio: '南宋棋待詔名單中唯一的女棋手，被稱為史上第一位女象棋名家。', style: '細膩靈活', sty: { horse: 1.3, cannon: 1.2 }, f: 1 },
+    { name: '徐芝', era: '明・《適情雅趣》', bio: '明代人，1570 年選編《適情雅趣》，書中殺法應有盡有。', style: '殺法凌厲', sty: { atk: 1.5, cannon: 1.3 } },
+    { name: '朱晉楨', era: '明・《橘中秘》', bio: '明代《橘中秘》作者，重視「局中時見」的實用殘局。', style: '殘局功深', sty: { pawn: 1.4, guard: 1.2 } },
+    { name: '王再越', era: '清・《梅花譜》', bio: '清代《梅花譜》作者，開創屏風馬對抗中炮的新篇章。', style: '屏風馬防守反擊', sty: { horse: 1.5, guard: 1.3 } },
+    { name: '童聖公', era: '清・《梅花泉》', bio: '清代海門人，著象棋古譜《梅花泉》，豐富了屏風馬布局。', style: '屏風馬多變', sty: { horse: 1.4, pawn: 1.2 } },
+    { name: '薛丙', era: '清・松江名手', bio: '清嘉慶年間松江象棋名手，增訂《梅花泉》為五十局。', style: '布局紮實', sty: { guard: 1.3, atk: 1.2 } },
+    { name: '彭述聖', era: '民國・西北棋聖', bio: '甘肅蘭州名手，年近花甲遠赴北平連勝華北高手，人稱「西北棋聖」。', style: '老練穩重', sty: { guard: 1.4, atk: 1.2, horse: 1.2 } },
+    { name: '周德裕', era: '民國・七省棋王', bio: '民國時期名手，與朱劍秋、竇國柱並稱「揚州三劍客」，人稱「七省棋王」。', style: '全面強攻', sty: { atk: 1.4, cannon: 1.3, horse: 1.2 } },
+    { name: '謝俠遜', era: '民國・棋壇宗師', bio: '民國棋壇宗師，近現代象棋排局的奠基者。', style: '攻守兼備', sty: {} },
+  ].map((m, i) => Object.assign(m, { n: i + 1, prize: 80 + i * 10, cfg: { d: i < 8 ? 4 : 5, ms: 2000 + i * 110, noise: Math.max(0, 14 - i * 2) } }));
+  const DAN = ['', '初段', '二段', '三段'];
+  const danOf = k => k >= 15 ? 3 : k >= 10 ? 2 : k >= 5 ? 1 : 0;
+  const MS_TRIES = 3;                                              // 每位名家每天可挑戰 3 次
+  const ERA_COLOR = ['#8d6e63', '#5c6bc0', '#00897b', '#c62828'];
+  const eraIdx = m => /南宋/.test(m.era) ? 0 : /明/.test(m.era) ? 1 : /清/.test(m.era) ? 2 : 3;
+  const mAv = (m, cls = '') => `<span class="xq-mav ${cls}" style="--ec:${ERA_COLOR[eraIdx(m)]}"><img src="assets/xq/m${String(m.n).padStart(2, '0')}.webp" alt="" onerror="this.remove()"><b>${m.name[0]}</b></span>`;
   const gradeName = g => g == null ? '未定級' : g <= 0 ? '1 級（已完成）' : `${g} 級`;
   const pick = a => a[Math.floor(Math.random() * a.length)];
 
@@ -4696,12 +4738,16 @@ body.land .mode-seg button{padding:6px 8px}
   }
 
   // ---------- 電腦：α-β 搜尋＋吃子延伸 ----------
+  // 棋風：切磋賽名家各有偏好（影響電腦對局面的判斷）
+  const STY0 = { atk: 1, pawn: 1, guard: 1, horse: 1, cannon: 1 };
+  let STY = STY0;
   function pstBonus(t, i, s) {
     const r = s > 0 ? rr(i) : 9 - rr(i), c = cc(i), center = 4 - Math.abs(c - 4);
-    if (t === P) return r <= 4 ? 40 + (4 - r) * 8 + center * 6 - (r === 0 ? 30 : 0) : 0;
-    if (t === N) return center * 6 + (r < 7 ? 12 : 0) - (r === 9 ? 15 : 0);
-    if (t === C) return (r === 7 && c === 4 ? 15 : 0) + center * 2;
-    if (t === R) return center * 3 + (r <= 4 ? 10 : 0);
+    if (t === P) return (r <= 4 ? 40 + (4 - r) * 8 + center * 6 - (r === 0 ? 30 : 0) : 0) * STY.pawn;
+    if (t === N) return (center * 6 + (r < 7 ? 12 : 0) - (r === 9 ? 15 : 0)) * STY.horse;
+    if (t === C) return ((r === 7 && c === 4 ? 15 : 0) + center * 2 + (r <= 4 ? 8 : 0)) * STY.cannon;
+    if (t === R) return (center * 3 + (r <= 4 ? 10 : 0) + (r <= 2 ? 10 : 0)) * STY.atk;
+    if (t === A || t === B) return (STY.guard - 1) * 40;
     return 0;
   }
   function evaluate(b, s) {
@@ -4748,7 +4794,7 @@ body.land .mode-seg button{padding:6px 8px}
   function bestMove(b0, s, lv) {
     const b = b0.slice(), ms = order(b, legal(b, s));
     if (!ms.length) return null;
-    const cfg = cfgFor(lv);
+    const cfg = typeof lv === 'object' ? lv : cfgFor(lv);
     deadline = Date.now() + cfg.ms; stopped = false; nodes = 0;
     let best = ms[0], scores = new Map();
     for (let d = 1; d <= cfg.d; d++) {
@@ -4783,6 +4829,7 @@ body.land .mode-seg button{padding:6px 8px}
     d.w = d.w || {}; d.l = d.l || {}; d.games = d.games || 0; d.day = d.day || ''; d.dayWins = d.dayWins || 0; d.earned = d.earned || 0;
     if (!('grade' in d)) d.grade = null;      // 目前級位（數字越小越強）；null = 未定級
     d.cleared = d.cleared || {};             // 首次通過的級（領過首勝銀幣）
+    d.ms = d.ms || { beat: {}, day: '', tries: {} };   // 切磋賽：打敗的名家、今日挑戰次數
     return d;
   }
   const nextLv = d => d.grade == null ? 30 : Math.max(1, d.grade - 1);
@@ -4803,7 +4850,7 @@ body.land .mode-seg button{padding:6px 8px}
     root.querySelector('#xq-set').onclick = () => ctx.settings && ctx.settings();
     root.querySelector('#xq-undo').onclick = undo;
     root.querySelector('#xq-hint').onclick = hint;
-    root.querySelector('#xq-menu').onclick = () => { if (st && st.moves.length && !st.over && !confirm('這盤還沒下完，回選單的話這盤不算。確定嗎？')) return; chooser(); };
+    root.querySelector('#xq-menu').onclick = () => { if (st && st.moves.length && !st.over && !confirm('這盤還沒下完，回選單的話這盤不算。確定嗎？')) return; if (st && st.mode === 'master') masterList(); else chooser(); };
     root.querySelector('#xq-board').addEventListener('click', onBoard);
     return root;
   }
@@ -4811,9 +4858,12 @@ body.land .mode-seg button{padding:6px 8px}
   const view = i => st.me > 0 ? [cc(i), rr(i)] : [8 - cc(i), 9 - rr(i)];
   const unview = (x, y) => st.me > 0 ? y * 9 + x : (9 - y) * 9 + (8 - x);
   function hud() {
-    const turn = st.over ? (st.over === 'me' ? '🎉 你贏了' : st.over === 'ai' ? '電腦贏了' : '和棋') : st.turn === st.me ? (st.check ? '⚠ 被將軍了！' : `輪到你（${st.me > 0 ? '紅' : '黑'}方）`) : '電腦思考中…';
+    const opn = st.mode === 'master' ? MASTERS[st.master - 1].name : '電腦';
+    const turn = st.over ? (st.over === 'me' ? '🎉 你贏了' : st.over === 'ai' ? `${opn}贏了` : '和棋') : st.turn === st.me ? (st.check ? '⚠ 被將軍了！' : `輪到你（${st.me > 0 ? '紅' : '黑'}方）`) : `${opn}思考中…`;
     const tag = st.mode === 'place' ? `跳關・第 ${31 - st.lv} 關` : st.mode === 'practice' ? '自由練習' : `第 ${31 - st.lv} 關`;
-    root.querySelector('#xq-hud').innerHTML = `<div class="go-opp"><span class="xq-lvbadge">${st.lv}<small>級</small></span><div><b>${tag}</b><small>電腦 ${st.lv} 級</small></div></div>
+    const M = st.mode === 'master' ? MASTERS[st.master - 1] : null;
+    root.querySelector('#xq-hud').innerHTML = M ? `<div class="go-opp">${mAv(M, 'sm')}<div><b>${M.name}</b><small>切磋賽 ${M.n}/15・${M.style}</small></div></div>`
+      : `<div class="go-opp"><span class="xq-lvbadge">${st.lv}<small>級</small></span><div><b>${tag}</b><small>電腦 ${st.lv} 級</small></div></div>
       <div class="go-turn ${st.turn === st.me && !st.over ? 'me' : ''} ${st.check && st.turn === st.me && !st.over ? 'warn' : ''}">${turn}</div>`;
     root.querySelector('#xq-coins').innerHTML = `<i class="coin"></i>${ctx.profile.coins}`;
     const u = root.querySelector('#xq-undo'), h = root.querySelector('#xq-hint');
@@ -4887,8 +4937,10 @@ body.land .mode-seg button{padding:6px 8px}
     busy = true; hud();
     setTimeout(() => {
       if (!st || st.over) { busy = false; return; }
-      const m = bestMove(st.b, -st.me, st.lv);
-      busy = false;
+      const M = st.mode === 'master' ? MASTERS[st.master - 1] : null;
+      STY = M ? Object.assign({}, STY0, M.sty) : STY0;
+      const m = bestMove(st.b, -st.me, M ? M.cfg : st.lv);
+      STY = STY0; busy = false;
       if (m == null) return;
       doMove(m, false);
     }, 350);
@@ -4917,6 +4969,7 @@ body.land .mode-seg button{padding:6px 8px}
     }, 50);
   }
   function finish() {
+    if (st.mode === 'master') return finishMaster();
     const d = xdata(), today = ctx.today(), k = st.lv, L = OPP;
     if (d.day !== today) { d.day = today; d.dayWins = 0; }
     d.games++;
@@ -4959,12 +5012,13 @@ body.land .mode-seg button{padding:6px 8px}
       else if (b === 'menu') chooser();
     });
   }
-  function newGame(lv, me, mode) {
-    const a = aidFor(lv);
-    st = { lv, me, mode: mode || 'rank', b: START.slice(), moves: [], turn: 1, over: null, sel: null, targets: [], hintM: null, check: false, quiet: 0, undo: a, hint: a };
+  function newGame(lv, me, mode, master) {
+    const a = mode === 'master' ? 1 : aidFor(lv);
+    st = { lv, me, mode: mode || 'rank', master, b: START.slice(), moves: [], turn: 1, over: null, sel: null, targets: [], hintM: null, check: false, quiet: 0, undo: a, hint: a };
     ctx.profile.xqLast = { me };
     draw(); hud();
-    ctx.speak(OPP.who, pick(LINES[OPP.who].start));
+    if (master) { const M = MASTERS[master - 1]; ctx.speak(M.f ? 'ru' : 'li', `在下${M.name}，請多指教。`); }
+    else ctx.speak(OPP.who, pick(LINES[OPP.who].start));
     if (me < 0) aiTurn();
   }
   function rules() {
@@ -4992,7 +5046,7 @@ body.land .mode-seg button{padding:6px 8px}
           <div><b>${d.grade == null ? '還沒定級' : `目前：銀家 ${d.grade} 級`}</b>
           <small>共 30 關，一關贏一盤就升一級：第 1 關是 30 級，第 30 關是 1 級。已過 ${passed} 關。</small></div></div>
         <div class="xq-track" aria-label="30 關進度">${dots}</div>
-        ${done ? '<p class="label-sm"><b>30 關全部完成！</b>切磋賽即將開放。</p>' : `<button class="btn-primary xq-go" data-k="go">第 ${stage(nx)} 關：挑戰 ${nx} 級 ▶<small>對手是 ${nx} 級電腦，贏了升為 ${nx} 級・首勝 +${prizeFor(nx)} 銀幣</small></button>`}
+        ${done ? `<button class="btn-primary xq-go" data-k="ms">🏆 切磋賽：挑戰歷代名家 ▶<small>${DAN[d.dan || 0] || '尚未入段'}・已勝 ${Object.keys(d.ms.beat).length}/15 位</small></button>` : `<button class="btn-primary xq-go" data-k="go">第 ${stage(nx)} 關：挑戰 ${nx} 級 ▶<small>對手是 ${nx} 級電腦，贏了升為 ${nx} 級・首勝 +${prizeFor(nx)} 銀幣</small></button>`}
         ${place.length ? `<details class="fold"><summary>已經會下棋？可以跳關定級</summary><div class="xq-place">${place.map(p => { const f = forfeit(d.grade == null ? 30 : d.grade - 1, p); return `<button class="btn-pass" data-place="${p}">跳到第 ${stage(p)} 關（${p} 級）<br><small>跳級券 ${TICKET[p]} 銀幣・放棄前面首勝 ${f} 銀幣</small></button>`; }).join('')}</div><small>每次挑戰用掉一張跳級券；贏了直接升為該級，輸了要再買券。只有一關一關打完、沒跳關的人，能拿到「一步一腳印」勳章。</small></details>` : ''}
         ${cleared.length ? `<details class="fold"><summary>自由練習（已通過的關，不升級）</summary><div class="xq-place">${cleared.slice(0, 30).map(p => `<button class="btn-pass" data-prac="${p}">${p} 級</button>`).join('')}</div><small>練習贏棋 +${PRACTICE_PRIZE} 銀幣（每天前 ${DAY_PRIZE_CAP} 盤）。</small></details>` : ''}
         <div class="go-side"><span>我要</span><button data-me="1" class="${me > 0 ? 'on' : ''}"><b style="color:#c62828">帥</b> 紅（先）</button><button data-me="-1" class="${me < 0 ? 'on' : ''}"><b>將</b> 黑（後）</button></div>
@@ -5000,6 +5054,7 @@ body.land .mode-seg button{padding:6px 8px}
       ov.querySelectorAll('[data-me]').forEach(b => b.onclick = () => { me = +b.dataset.me; ctx.profile.xqLast = { me }; ctx.sound('tick'); render(); });
       ov.querySelector('[data-k=exit]').onclick = () => { ov.classList.remove('show'); close(true); };
       ov.querySelector('[data-k=rules]').onclick = () => rules();
+      const msb = ov.querySelector('[data-k=ms]'); if (msb) msb.onclick = () => masterList();
       const go = ov.querySelector('[data-k=go]'); if (go) go.onclick = () => { ov.classList.remove('show'); newGame(nx, me, 'rank'); };
       ov.querySelectorAll('[data-place]').forEach(b => b.onclick = () => {
         const p = +b.dataset.place, price = TICKET[p];
@@ -5012,6 +5067,68 @@ body.land .mode-seg button{padding:6px 8px}
       ov.querySelectorAll('[data-prac]').forEach(b => b.onclick = () => { ov.classList.remove('show'); newGame(+b.dataset.prac, me, 'practice'); });
     };
     render(); ov.classList.add('show');
+  }
+  function msTriesLeft(d, n) { const t = ctx.today(); if (d.ms.day !== t) { d.ms.day = t; d.ms.tries = {}; } return MS_TRIES - (d.ms.tries[n] || 0); }
+  function masterList() {
+    const d = xdata(), ov = root.querySelector('#xq-ov');
+    const beat = Object.keys(d.ms.beat).length, next = MASTERS.find(m => !d.ms.beat[m.n]);
+    ov.innerHTML = `<div class="m3-card go-card xq-home"><h2>🏆 切磋賽・歷代名家</h2>
+      <div class="xq-grade"><span class="xq-lvbadge big dan">${DAN[d.dan || 0] ? DAN[d.dan].slice(0, 1) : '—'}<small>${d.dan ? '段' : ''}</small></span>
+        <div><b>${DAN[d.dan || 0] || '尚未入段'}</b><div class="lv-bar big"><i style="width:${Math.round(beat / 15 * 100)}%"></i></div>
+        <small>已勝 ${beat}/15 位。贏 5 位升初段、10 位升二段、15 位升三段。依序挑戰，每位每天 ${MS_TRIES} 次。</small></div></div>
+      <div class="xq-mgrid">${MASTERS.map(m => { const b = d.ms.beat[m.n], cur = next && next.n === m.n; return `<button class="xq-mcard ${b ? 'beat' : cur ? 'cur' : 'lock'}" data-m="${m.n}" ${b || cur ? '' : 'disabled'}>${mAv(m)}<b>${m.name}</b><small>${m.era.split('・')[0]}</small>${b ? '<i>✅</i>' : cur ? '<i>▶</i>' : '<i>🔒</i>'}</button>`; }).join('')}</div>
+      <p class="label-sm">南宋棋待詔僅存名字，個性與棋風為銀家創作。已勝過的名家可再挑戰練習。</p>
+      <div class="row-btns"><button class="btn-pass" data-k="back">回級位檢測</button></div></div>`;
+    ov.querySelectorAll('[data-m]').forEach(b => b.onclick = () => masterIntro(+b.dataset.m));
+    ov.querySelector('[data-k=back]').onclick = () => chooser();
+    ov.classList.add('show');
+  }
+  function masterIntro(n) {
+    const d = xdata(), M = MASTERS[n - 1], left = msTriesLeft(d, n), beat = d.ms.beat[n];
+    let me = (ctx.profile.xqLast && ctx.profile.xqLast.me) || 1;
+    const ov = root.querySelector('#xq-ov');
+    const render = () => {
+      ov.innerHTML = `<div class="m3-card go-card xq-home"><div class="xq-mhead">${mAv(M, 'lg')}<div><h2>${M.name}</h2><small>${M.era}・第 ${n}/15 位</small></div></div>
+        <p class="xq-bio">${M.bio}</p><p class="xq-sty">棋風：<b>${M.style}</b></p>${/南宋/.test(M.era) ? '<p class="label-sm">※ 史料只留下名字，個性與棋風為銀家創作。</p>' : ''}
+        <p class="label-sm">${beat ? '已經勝過，這盤是練習，不再給首勝銀幣。' : `首勝 +${M.prize} 銀幣`}・今天還能挑戰 <b>${Math.max(0, left)}</b> 次・悔棋、提示各 1 次</p>
+        <div class="go-side"><span>我要</span><button data-me="1" class="${me > 0 ? 'on' : ''}"><b style="color:#c62828">帥</b> 紅（先）</button><button data-me="-1" class="${me < 0 ? 'on' : ''}"><b>將</b> 黑（後）</button></div>
+        <div class="row-btns"><button class="btn-pass" data-k="back">名家榜</button><button class="btn-primary" data-k="go" ${left > 0 ? '' : 'disabled'}>${left > 0 ? '開始切磋 ▶' : '今天次數用完了'}</button></div></div>`;
+      ov.querySelectorAll('[data-me]').forEach(b => b.onclick = () => { me = +b.dataset.me; ctx.profile.xqLast = { me }; ctx.sound('tick'); render(); });
+      ov.querySelector('[data-k=back]').onclick = () => masterList();
+      ov.querySelector('[data-k=go]').onclick = () => { if (left <= 0) return; d.ms.tries[n] = (d.ms.tries[n] || 0) + 1; ctx.save(); ov.classList.remove('show'); newGame(1, me, 'master', n); };
+    };
+    render(); ov.classList.add('show');
+  }
+  function finishMaster() {
+    const d = xdata(), n = st.master, M = MASTERS[n - 1], win = st.over === 'me';
+    d.games++;
+    let prize = 0, promo = null;
+    if (win && !d.ms.beat[n]) {
+      d.ms.beat[n] = Date.now(); prize = M.prize; d.earned += prize;
+      const nd = danOf(Object.keys(d.ms.beat).length);
+      if (nd > (d.dan || 0)) { promo = nd; d.dan = nd; }
+    }
+    if (prize) ctx.grant(prize);
+    ctx.speak(M.f ? 'ru' : 'li', win ? `${M.name}佩服，下得好！` : '承讓了，改日再來切磋。');
+    const extra = ctx.onEnd ? ctx.onEnd({ win, lv: 1, master: n, dan: promo }) : '';
+    ctx.save(); hud();
+    let promoHTML = '';
+    if (promo) {
+      const line = `恭喜！你已經勝過 ${Object.keys(d.ms.beat).length} 位歷代名家，晉升銀家象棋${DAN[promo]}！`;
+      setTimeout(() => ctx.speak('dong', line), 1800);
+      promoHTML = `<div class="xq-promo big"><img src="assets/avdong.webp" alt=""><div><b>大東哥</b><p>${line}</p></div></div>`;
+    }
+    const why = st.over === 'draw' ? '雙方很久都沒吃子，算和棋' : st.check ? '將死' : '困斃（沒有棋可以走）';
+    const nextM = MASTERS.find(m => !d.ms.beat[m.n]);
+    const btns = [['look', '看棋盤'], ['list', '名家榜']].concat(win && nextM ? [['next', `挑戰 ${nextM.name} ▶`]] : !win && msTriesLeft(d, n) > 0 ? [['again', '再挑戰一次']] : []);
+    intro(`<div class="xq-mhead">${mAv(M, 'lg')}<div><h2>${win ? '🎉 你勝了！' : st.over === 'ai' ? `${M.name}勝了這盤` : '🤝 和棋'}</h2><small>${why}・共 ${Math.ceil(st.moves.length / 2)} 回合</small></div></div>${promoHTML}
+      ${prize ? `<p class="go-prize"><i class="coin"></i> +${prize} 銀幣</p>` : ''}${extra || ''}
+      ${!win ? `<p class="label-sm">今天還能挑戰${M.name} ${Math.max(0, msTriesLeft(d, n))} 次。</p>` : ''}
+      <p class="label-sm">段位：<b>${DAN[d.dan || 0] || '尚未入段'}</b>・已勝 ${Object.keys(d.ms.beat).length}/15 位</p>`, btns).then(b => {
+      if (b === 'list') masterList();
+      else if (b === 'next') masterIntro(nextM.n);
+      else if (b === 'again') masterIntro(n);
+    });
   }
   function intro(html, btns) {
     return new Promise(res => {
@@ -5033,7 +5150,7 @@ body.land .mode-seg button{padding:6px 8px}
     st = { lv: 30, me: 1, mode: 'rank', b: START.slice(), moves: [], turn: 1, over: null, sel: null, targets: [], undo: 0, hint: 0, check: false, quiet: 0 };
     draw(); hud(); chooser();
   }
-  window.YJXiangqi = { open, close, _ai: { legal, bestMove, inCheck, START, pseudo, cfgFor }, _st: () => st };
+  window.YJXiangqi = { open, close, _ai: { legal, bestMove, inCheck, START, pseudo, cfgFor, MASTERS }, _st: () => st, _masters: () => masterList() };
 })();
 </script>
 <script>// ============================================================
@@ -6569,6 +6686,9 @@ body.land .mode-seg button{padding:6px 8px}
     { id: 'newbie1', ch: '茶', name: '初入茶館', desc: '完成新手教學麻將' },
     { id: 'newbie7', ch: '鄰', name: '銀家新鄰居', desc: '完成新手七日任務' },
     { id: 'xmas', ch: '聖', name: '聖誕快樂', desc: '完成聖誕節慶任務' },
+    { id: 'xqdan1', ch: '初', name: '象棋初段', desc: '切磋賽勝過 5 位歷代名家' },
+    { id: 'xqdan2', ch: '貳', name: '象棋二段', desc: '切磋賽勝過 10 位歷代名家' },
+    { id: 'xqdan3', ch: '參', name: '象棋三段', desc: '切磋賽勝過全部 15 位歷代名家' },
     { id: 'xqstep', ch: '步', name: '一步一腳印', desc: '象棋 30 關一關一關打完、沒有跳關' },
   ];
   const BADGE_BY_ID = Object.fromEntries(BADGES.map(b => [b.id, b]));
@@ -7236,7 +7356,7 @@ body.land .mode-seg button{padding:6px 8px}
       save: () => Acc.save(profile),
       speak: (who, text) => AU.speakAs(who, text, settings.voice, false),
       sound: kind => { if (kind === 'stone') tick(320, .09); else if (kind === 'cap') { tick(260, .1); setTimeout(() => tick(520, .07), 90); } else if (kind === 'no') tick(200, .06); else tick(700, .03); },
-      onEnd: ({ win, promo, step }) => { signActivity(); festTrack('chess'); const nb = []; if (step) tryAward('xqstep', nb); const gx = addXP(8 + (win ? 6 : 0), true); P0sync(); Acc.save(profile); return `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>${nb.length ? badgeGainHTML(nb) : ''}`; },
+      onEnd: ({ win, promo, step, dan }) => { signActivity(); festTrack('chess'); const nb = []; if (step) tryAward('xqstep', nb); if (dan) tryAward('xqdan' + dan, nb); const gx = addXP(8 + (win ? 6 : 0), true); P0sync(); Acc.save(profile); return `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>${nb.length ? badgeGainHTML(nb) : ''}`; },
       spend: amt => { if (profile.coins < amt) return false; Acc.grant(profile, -amt, 'xqticket'); P0sync(); Acc.save(profile); return true; },
       settings: () => showSettings('m3'),
       onExit: () => showPlaza(),

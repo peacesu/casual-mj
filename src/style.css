@@ -1358,3 +1358,21 @@ body.land .mode-seg button{padding:6px 8px}
 .nb-other-h{margin:8px 0 2px;font-size:.8em;color:#558b2f;font-weight:800}
 .fs-n{color:#8a6416;font-weight:700;margin-left:2px}
 .fs-all{width:100%;margin-top:8px;min-height:52px}
+/* v53 切磋賽 */
+.xq-mav{position:relative;display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:50%;background:#fdf1d6;border:3px solid var(--ec,#8d6e63);overflow:hidden;flex:none}
+.xq-mav b{font-family:'Noto Serif TC',serif;font-weight:900;font-size:26px;color:var(--ec,#8d6e63)}
+.xq-mav img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+.xq-mav.sm{width:44px;height:44px}.xq-mav.sm b{font-size:20px}
+.xq-mav.lg{width:78px;height:78px}.xq-mav.lg b{font-size:36px}
+.xq-mgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0}
+.xq-mcard{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 2px;border-radius:14px;border:2px solid #e8d3a0;background:#fff;color:#3d2a17;min-height:0}
+.xq-mcard b{font-size:15px}.xq-mcard small{font-size:11px;color:#8a6416}
+.xq-mcard i{position:absolute;top:2px;right:4px;font-style:normal;font-size:13px}
+.xq-mcard.cur{border-color:#e0a100;background:#fff3c4;box-shadow:0 0 0 2px #f2c230}
+.xq-mcard.lock{opacity:.55}
+.xq-mcard.beat{background:#eef7e6;border-color:#9ccc65}
+.xq-mhead{display:flex;align-items:center;gap:12px;text-align:left}
+.xq-mhead h2{margin:0}.xq-mhead small{color:#6b5236}
+.xq-bio{text-align:left;font-size:.92em;line-height:1.5;margin:8px 0 2px}
+.xq-sty{text-align:left;margin:2px 0 6px}
+.xq-lvbadge.dan{border-color:#6a1b9a;color:#6a1b9a}
