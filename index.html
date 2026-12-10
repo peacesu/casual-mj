@@ -413,7 +413,7 @@ i.coin{display:inline-block;width:1em;height:1em;border-radius:50%;vertical-alig
 /* ============ v8：學堂主持人 大東哥、小如姐 ============ */
 .host-duo{display:flex;justify-content:center;align-items:flex-end;gap:14px;margin:8px 0 4px}
 .hd-p{display:flex;flex-direction:column;align-items:center;gap:4px;width:42%;max-width:170px;position:relative}
-.hd-p img{width:100%;max-width:120px;aspect-ratio:245/593;object-fit:cover;border-radius:16px;background:#fbf3e6;box-shadow:0 0 0 3px #fff,0 5px 10px rgba(0,0,0,.15)}
+.hd-p img{width:100%;max-width:120px;aspect-ratio:1/2;object-fit:cover;border-radius:16px;background:#fbf3e6;box-shadow:0 0 0 3px #fff,0 5px 10px rgba(0,0,0,.15)}
 .hd-p b{color:var(--brown);font-size:.85em}
 .hd-bub{background:#fff;border:3px solid var(--sun);border-radius:14px;padding:5px 8px;font-size:.72em;font-weight:800;color:var(--brown);line-height:1.35;min-height:3.2em;display:flex;align-items:center}
 .host-duo.bye{align-items:center}
@@ -772,7 +772,7 @@ body.compact.playing .actions .mp-leave-btn{flex:1 1 100%}
 /* 跑馬燈 */
 .ticker{display:none;overflow:hidden;white-space:nowrap;background:rgba(0,0,0,.55);color:#ffe08a;font-size:.8em;font-weight:700;padding:3px 0;margin:2px 6px 0;border-radius:999px}
 .ticker.show{display:block}
-.ticker.run{animation:tick 9s linear}
+.ticker.run{animation:tick 22s linear}
 @keyframes tick{from{text-indent:100%}to{text-indent:-100%}}
 @media (prefers-reduced-motion:reduce){.ticker.run{animation:none;text-indent:8px}}
 @media (max-width:420px){.wk-row{grid-template-columns:auto 1fr 46px auto}.wk-pz{display:none}}
@@ -8801,7 +8801,7 @@ body.land .mode-seg button{padding:6px 8px}
     if (!items.length) return;
     el.textContent = items[tickerI++ % items.length];
     el.classList.remove('run'); void el.offsetWidth; el.classList.add('run');
-  }, 9000);
+  }, 23000);   // v59：跑馬燈放慢一倍以上（9 秒 → 22 秒跑完一則）
 
   // ================= 多人連線（麻將館）介面橋接 =================
   AU.NPC.pm = AU.NPC.pm || { name: '牌友', gender: 'm', pitch: 0.95, pitchReal: 1, rate: 1 };

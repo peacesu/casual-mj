@@ -1,5 +1,5 @@
 // 銀家麻將 — 離線快取（網頁先抓新版，抓不到才用快取；圖片用快取優先）
-const CACHE = 'yinjia-mj-v58';
+const CACHE = 'yinjia-mj-v59';
 const CORE = ['./', './index.html', './config.js', './manifest.webmanifest', './assets/logo-mark.webp', './assets/lobby.webp', './assets/icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).catch(() => { })); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });

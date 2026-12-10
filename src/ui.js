@@ -2807,7 +2807,7 @@
     if (!items.length) return;
     el.textContent = items[tickerI++ % items.length];
     el.classList.remove('run'); void el.offsetWidth; el.classList.add('run');
-  }, 9000);
+  }, 23000);   // v59：跑馬燈放慢一倍以上（9 秒 → 22 秒跑完一則）
 
   // ================= 多人連線（麻將館）介面橋接 =================
   AU.NPC.pm = AU.NPC.pm || { name: '牌友', gender: 'm', pitch: 0.95, pitchReal: 1, rate: 1 };
