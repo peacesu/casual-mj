@@ -1376,3 +1376,41 @@ body.land .mode-seg button{padding:6px 8px}
 .xq-bio{text-align:left;font-size:.92em;line-height:1.5;margin:8px 0 2px}
 .xq-sty{text-align:left;margin:2px 0 6px}
 .xq-lvbadge.dan{border-color:#6a1b9a;color:#6a1b9a}
+
+/* ===== v54 棋館：真人對弈 ===== */
+.bm-ov{z-index:640}
+.bm-wrap{width:100%;max-width:680px;padding:4px 12px 30px}
+.bm-tabs{margin:4px 0 10px}
+.bm-me{display:flex;align-items:center;gap:10px;background:#fffaf0;border:2px solid #e8d3a0;border-radius:16px;padding:8px 12px;margin-bottom:10px;flex-wrap:wrap}
+.bm-me img{width:48px;height:48px;border-radius:50%;border:2px solid #c9a24a;background:#fff}
+.bm-me>div{flex:1;min-width:8em}.bm-me b{display:block}.bm-me small{color:#6b5236}
+.bm-sub{text-align:center;margin:0 0 8px}
+.bm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-bottom:10px}
+.bm-card{display:flex;flex-direction:column;gap:6px}
+.bm-card.st-empty{opacity:.85;border-style:dashed}
+.bm-card.st-wait{border-color:#43a047;box-shadow:0 0 0 3px rgba(67,160,71,.25)}
+.bm-card>button{min-height:50px}
+.bm-seats{display:flex;align-items:center;gap:6px}
+.bm-seats>i{font-style:normal;font-weight:900;color:#b03a5b}
+.bm-seat{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;background:#fff6e0;border-radius:12px;padding:6px 4px;min-width:0}
+.bm-seat img{width:44px;height:44px;border-radius:50%;border:2px solid #c9a24a;background:#fff}
+.bm-seat b{font-size:.95em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bm-seat small{font-size:.75em;color:#6b5236}
+.bm-seat.empty{color:#a08660;min-height:84px;justify-content:center;border:2px dashed #e0c99a;background:transparent}
+.bm-pvp{width:100%;margin-top:10px;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#e8f5e9!important;border-color:#66bb6a!important;font-weight:800}
+.bm-pvp small{font-weight:400;font-size:.78em;color:#2e5e31}
+.bm-clock{display:block;font-size:.78em;color:#c62828;font-weight:900}
+.bm-spin{width:46px;height:46px;margin:10px auto;border-radius:50%;border:5px solid #f1dfb8;border-top-color:#e0a100;animation:bmspin 1s linear infinite}
+@keyframes bmspin{to{transform:rotate(360deg)}}
+.bm-emos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.bm-emos button{min-height:52px;border-radius:14px;border:2px solid #e8d3a0;background:#fff6e0;font-size:1em;font-weight:700;color:#4a3216}
+.bm-bubble{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:650;background:#fff;border:3px solid #e0a100;border-radius:20px;padding:10px 18px;font-size:calc(var(--fs,18px)*1.1);font-weight:800;color:#4a3216;box-shadow:0 8px 20px rgba(0,0,0,.25);max-width:88vw;text-align:center;transition:opacity .5s}
+.bm-bubble b{display:block;font-size:.75em;color:#b03a5b}
+.bm-bubble.out{opacity:0}
+.bm-rank table{width:100%}.bm-rank td{padding:4px}.bm-rank img{width:26px;height:26px;border-radius:50%;vertical-align:middle}
+.bm-menu .row-btns button{min-width:30%}
+.bm-ov .m3-card,.bm-hall{color:#3d2a17}
+.bm-hall .label-sm{color:#6b5236}
+.bm-hall .hall-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:none}
+.bm-hall .hall-actions #bh-quick{grid-column:1/-1;min-height:64px;font-size:1.2em}
+.bm-hall .hall-actions .btn-pass{min-height:52px;writing-mode:horizontal-tb}

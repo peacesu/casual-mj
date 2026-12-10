@@ -218,7 +218,7 @@
   const Acc = window.YJAccount;
   let profile = null;
   game.players[0].coins = 0;
-  const KIND_TXT = { quiz: '每日一題', mission: '牌型任務', arena: '節慶擂台過關', match: '一圈賽名次獎勵', badge: '勳章獎勵', redpack: '福氣紅包', academy: '學堂獎勵', newbie: '新手禮', m3: '消消樂坊', go: '五子棋', xq: '榕樹象棋', xqticket: '象棋跳級券', sign: '連續簽到加碼', fest: '節慶任務', lvup: '升級禮', shop: '商店', daily: '每日簽到', aid: '麻將館補滿 300', win: '胡牌', self: '自摸', deal: '放槍', paid: '被自摸', other: '別家胡', draw: '流局' };
+  const KIND_TXT = { quiz: '每日一題', mission: '牌型任務', arena: '節慶擂台過關', match: '一圈賽名次獎勵', badge: '勳章獎勵', redpack: '福氣紅包', academy: '學堂獎勵', newbie: '新手禮', m3: '消消樂坊', go: '五子棋', xq: '榕樹象棋', xqticket: '象棋跳級券', xqpvp: '象棋真人對弈', gopvp: '五子棋真人對弈', sign: '連續簽到加碼', fest: '節慶任務', lvup: '升級禮', shop: '商店', daily: '每日簽到', aid: '麻將館補滿 300', win: '胡牌', self: '自摸', deal: '放槍', paid: '被自摸', other: '別家胡', draw: '流局' };
 
   // ---------- 事件 ----------
   function onEvent(type, d) {
@@ -2172,40 +2172,57 @@
   }
 
   // ================= v44 五子棋 =================
-  function openGomoku() {
-    if (!window.YJGomoku || !profile) return;
-    setScene('m3');
-    $('scr-plaza').classList.remove('show');
-    window.YJGomoku.open({
+  function goCtx() {
+    return {
       profile, toast,
       today: () => Acc.today(),
       grant: amt => { Acc.grant(profile, amt, 'go'); P0sync(); Acc.save(profile); },
       save: () => Acc.save(profile),
       speak: (who, text) => AU.speakAs(who, text, settings.voice, false),
       sound: kind => { if (kind === 'stone') tick(300, .09); else if (kind === 'no') tick(200, .06); else tick(700, .03); },
-      onEnd: ({ win }) => { signActivity(); festTrack('chess'); const gx = addXP(6 + (win ? 4 : 0), true); P0sync(); Acc.save(profile); return `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>`; },
+      onEnd: ({ win }) => chessEnd(win, 6, 4),
       settings: () => showSettings('m3'),
       onExit: () => showPlaza(),
-    });
+      pvp: () => openBoardHall('go'),
+    };
+  }
+  function chessEnd(win, base, bonus, nb) { signActivity(); festTrack('chess'); const gx = addXP(base + (win ? bonus : 0), true); P0sync(); Acc.save(profile); return `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>${nb && nb.length ? badgeGainHTML(nb) : ''}`; }
+  function openGomoku() {
+    if (!window.YJGomoku || !profile) return;
+    setScene('m3');
+    $('scr-plaza').classList.remove('show');
+    window.YJGomoku.open(goCtx());
+  }
+  // v54 棋館：真人對弈
+  function openBoardHall(g) {
+    if (!window.YJBoardMP || !profile) return;
+    if (!window.YJBoardMP.available()) { toast('真人對弈要先用 LINE 或 Google 登入喔'); return; }
+    setScene('m3');
+    $('scr-plaza').classList.remove('show');
+    window.YJBoardMP.open(g);
   }
 
   // ================= v48 榕樹象棋 =================
-  function openXiangqi() {
-    if (!window.YJXiangqi || !profile) return;
-    setScene('m3');
-    $('scr-plaza').classList.remove('show');
-    window.YJXiangqi.open({
+  function xqCtx() {
+    return {
       profile, toast,
       today: () => Acc.today(),
       grant: amt => { Acc.grant(profile, amt, 'xq'); P0sync(); Acc.save(profile); },
       save: () => Acc.save(profile),
       speak: (who, text) => AU.speakAs(who, text, settings.voice, false),
       sound: kind => { if (kind === 'stone') tick(320, .09); else if (kind === 'cap') { tick(260, .1); setTimeout(() => tick(520, .07), 90); } else if (kind === 'no') tick(200, .06); else tick(700, .03); },
-      onEnd: ({ win, promo, step, dan }) => { signActivity(); festTrack('chess'); const nb = []; if (step) tryAward('xqstep', nb); if (dan) tryAward('xqdan' + dan, nb); const gx = addXP(8 + (win ? 6 : 0), true); P0sync(); Acc.save(profile); return `<p class="lv-gain">⭐ 經驗 +${gx}${gx ? '' : '（今天遊戲經驗已滿）'}</p>${nb.length ? badgeGainHTML(nb) : ''}`; },
+      onEnd: ({ win, step, dan }) => { const nb = []; if (step) tryAward('xqstep', nb); if (dan) tryAward('xqdan' + dan, nb); return chessEnd(win, 8, 6, nb); },
       spend: amt => { if (profile.coins < amt) return false; Acc.grant(profile, -amt, 'xqticket'); P0sync(); Acc.save(profile); return true; },
       settings: () => showSettings('m3'),
       onExit: () => showPlaza(),
-    });
+      pvp: () => openBoardHall('xq'),
+    };
+  }
+  function openXiangqi() {
+    if (!window.YJXiangqi || !profile) return;
+    setScene('m3');
+    $('scr-plaza').classList.remove('show');
+    window.YJXiangqi.open(xqCtx());
   }
 
   // ================= v35 等級制度：樂活等級（平台）＋茶館稱號（麻將） =================
@@ -2780,6 +2797,17 @@
     ui.resolveTurn = null; ui.resolveClaim = null; ui.claimC = null; ui.selected = null; ui.suggestK = null;
     if (ui.mode === 'myTurn' || ui.mode === 'claim') ui.mode = 'idle';
   }
+  if (window.YJBoardMP) window.YJBoardMP.init({
+    profile: () => profile, toast,
+    sound: k => { if (k === 'no') tick(200, .06); else tick(700, .03); },
+    speak: (who, text) => { if (who === 'other') return AU.speakAs('ru', text, settings.voice, false); AU.speakAs(who, text, settings.voice, false); },
+    ctx: g => g === 'xq' ? xqCtx() : goCtx(),
+    grant: (amt, kind) => { Acc.grant(profile, amt, kind); P0sync(); Acc.save(profile); refreshCoins(); },
+    onEnd: (g, win) => chessEnd(win, g === 'xq' ? 10 : 8, 6),
+    save: () => { P0sync(); Acc.save(profile); },
+    showPlaza: () => showPlaza(),
+    playAI: (g, mode) => { if (g === 'go') return openGomoku(); openXiangqi(); if (mode === 'master') setTimeout(() => window.YJXiangqi._masters(), 50); },
+  });
   if (window.YJMP) window.YJMP.init({
     profile: () => profile, settings, game, toast, say: (t) => say(t, true), render, dailyLimit, myName: () => NAMES[0],
     home: () => showMjHome(),

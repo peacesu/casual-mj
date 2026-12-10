@@ -729,5 +729,6 @@
     isRemoteHuman: ls => { const st = S.state; if (!S.inGame || !st) return false; const sp = st.players[unrot(ls)]; return !!(sp && sp.uid) && ls !== 0; },
     limits: () => (S.state ? LIMIT[S.state.mode] : null),
     _S: S, _tables: () => tables, _host: () => HOST,
+    _net: () => ensureNet(), _txn: (n, r, f) => txn(n, r, f),
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,6 +1,6 @@
 rules_version = '2';
 // 銀家麻將 Firestore 安全規則：貼到 Firebase 後台 → Firestore Database → 規則 → 發布
-// v20：加入管理後台；v21：客服回報、活動任務設定（config/game）（admins 名單只能在 Firebase 後台手動建立）
+// v20：加入管理後台；v54：棋館 bt、象棋排行 xlb；v21：客服回報、活動任務設定（config/game）（admins 名單只能在 Firebase 後台手動建立）
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -46,6 +46,19 @@ service cloud.firestore {
       allow write: if signedIn() && request.auth.uid == uid
         && request.resource.data.nickname is string && request.resource.data.nickname.size() <= 8
         && request.resource.data.wins is int && request.resource.data.wins <= request.resource.data.rounds;
+      allow write: if isAdmin();
+    }
+    // v54 棋館：象棋 8 桌（xq1–xq8）、五子棋 6 桌（go1–go6），雙方各自寫入棋步
+    match /bt/{t} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && t.matches('^(xq[1-8]|go[1-6])$');
+    }
+    // v54 象棋四段以上積分排行：只能寫自己那一筆
+    match /xlb/{uid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == uid
+        && request.resource.data.nick is string && request.resource.data.nick.size() <= 8
+        && request.resource.data.r is int && request.resource.data.r <= 3500;
       allow write: if isAdmin();
     }
     // 麻將館：8 張牌桌

@@ -234,19 +234,36 @@
       <div class="go-tools"><button class="btn-pass" id="xq-undo">↩ 悔棋</button><button class="btn-pass" id="xq-hint">💡 提示</button><button class="btn-pass" id="xq-menu">☰ 選單</button></div>
       <div class="m3-ov" id="xq-ov"></div>`;
     document.body.appendChild(root);
-    root.querySelector('#xq-back').onclick = () => close();
-    root.querySelector('#xq-logo').onclick = e => { e.stopPropagation(); close(); };
+    root.querySelector('#xq-back').onclick = () => st && st.mode === 'online' ? st.on.exit() : close();
+    root.querySelector('#xq-logo').onclick = e => { e.stopPropagation(); if (st && st.mode === 'online') st.on.exit(); else close(); };
     root.querySelector('#xq-set').onclick = () => ctx.settings && ctx.settings();
-    root.querySelector('#xq-undo').onclick = undo;
-    root.querySelector('#xq-hint').onclick = hint;
-    root.querySelector('#xq-menu').onclick = () => { if (st && st.moves.length && !st.over && !confirm('這盤還沒下完，回選單的話這盤不算。確定嗎？')) return; if (st && st.mode === 'master') masterList(); else chooser(); };
+    root.querySelector('#xq-undo').onclick = () => st && st.mode === 'online' ? st.on.undo() : undo();
+    root.querySelector('#xq-hint').onclick = () => st && st.mode === 'online' ? st.on.emote() : hint();
+    root.querySelector('#xq-menu').onclick = () => { if (st && st.mode === 'online') return st.on.menu(); if (st && st.moves.length && !st.over && !confirm('這盤還沒下完，回選單的話這盤不算。確定嗎？')) return; if (st && st.mode === 'master') masterList(); else chooser(); };
     root.querySelector('#xq-board').addEventListener('click', onBoard);
     return root;
   }
   // 玩家永遠在下方：玩家執黑時把棋盤上下左右翻過來畫
   const view = i => st.me > 0 ? [cc(i), rr(i)] : [8 - cc(i), 9 - rr(i)];
   const unview = (x, y) => st.me > 0 ? y * 9 + x : (9 - y) * 9 + (8 - x);
+  function hudOnline() {
+    const o = st.on, sideTxt = v => v > 0 ? '紅方' : '黑方';
+    let turn;
+    if (o.waiting) turn = '等對手入座…';
+    else if (st.over) turn = st.ovText || '本盤結束';
+    else if (st.spec) turn = `${sideTxt(st.turn)}走棋${st.check ? '・將軍' : ''}`;
+    else turn = st.turn === st.me ? (st.check ? '⚠ 被將軍了！' : `輪到你（${sideTxt(st.me).slice(0, 1)}方）`) : `等${esc(o.oppName || '對方')}下棋…`;
+    root.querySelector('#xq-hud').innerHTML = `<div class="go-opp"><img class="bm-av" src="${o.oppAv || 'assets/av02m.webp'}" alt=""><div><b>${esc(o.oppName || '等待對手')}</b><small>${o.sub || ''}</small></div></div>
+      <div class="go-turn ${!st.spec && st.turn === st.me && !st.over ? 'me' : ''} ${st.check && st.turn === st.me && !st.over && !st.spec ? 'warn' : ''}">${turn}${o.clock ? `<small class="bm-clock">${o.clock}</small>` : ''}</div>`;
+    root.querySelector('#xq-coins').innerHTML = `<i class="coin"></i>${ctx.profile.coins}`;
+    const u = root.querySelector('#xq-undo'), h = root.querySelector('#xq-hint'), mn = root.querySelector('#xq-menu');
+    u.textContent = '↩ 悔棋'; h.textContent = '😊 表情'; mn.textContent = st.spec ? '🚪 離開旁觀' : '☰ 選單';
+    u.hidden = !!st.spec || !!o.waiting; h.hidden = !!st.spec || !!o.waiting;
+    u.disabled = !!st.over || !st.moves.length || !st.moves.some((m, i) => (i % 2 === 0 ? 1 : -1) === st.me) || !o.canUndo || !o.canUndo();
+    h.disabled = false;
+  }
   function hud() {
+    if (st && st.mode === 'online') return hudOnline();
     const opn = st.mode === 'master' ? MASTERS[st.master - 1].name : '電腦';
     const turn = st.over ? (st.over === 'me' ? '🎉 你贏了' : st.over === 'ai' ? `${opn}贏了` : '和棋') : st.turn === st.me ? (st.check ? '⚠ 被將軍了！' : `輪到你（${st.me > 0 ? '紅' : '黑'}方）`) : `${opn}思考中…`;
     const tag = st.mode === 'place' ? `跳關・第 ${31 - st.lv} 關` : st.mode === 'practice' ? '自由練習' : `第 ${31 - st.lv} 關`;
@@ -284,7 +301,7 @@
     svg.innerHTML = h;
   }
   function onBoard(e) {
-    if (!st || st.over || busy || st.turn !== st.me) return;
+    if (!st || st.over || busy || st.spec || st.turn !== st.me) return;
     const svg = root.querySelector('#xq-board'), pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
     const mtx = svg.getScreenCTM(); if (!mtx) return;
     const q = pt.matrixTransform(mtx.inverse());
@@ -302,7 +319,7 @@
     } else { st.sel = null; st.targets = []; }
     draw();
   }
-  function doMove(m, mine) {
+  function doMove(m, mine, quiet) {
     const f = (m / 100) | 0, t = m % 100, cap = st.b[t];
     st.moves.push({ f, t, cap, p: st.b[f] });
     st.b[t] = st.b[f]; st.b[f] = 0;
@@ -310,11 +327,19 @@
     st.quiet = cap ? 0 : st.quiet + 1;
     st.turn = -st.turn;
     st.check = inCheck(st.b, st.turn);
-    ctx.sound(cap ? 'cap' : 'stone');
+    if (!quiet) ctx.sound(cap ? 'cap' : 'stone');
     const L = OPP;
     const replies = legal(st.b, st.turn);
     if (!replies.length) st.over = st.turn === st.me ? 'ai' : 'me';
     else if (st.quiet >= 120 || st.moves.length >= 400) st.over = 'draw';
+    if (st.mode === 'online') {
+      if (st.over) { const w = st.over === 'draw' ? 0 : st.over === 'me' ? st.me : -st.me; st.over = 'end'; st.on.onEnd && st.on.onEnd(w, st.check ? '將死' : st.quiet >= 120 ? '雙方很久都沒吃子' : '困斃'); }
+      if (quiet) return;
+      draw(); hud();
+      if (st.check && !st.over) ctx.sound('tick');
+      if (mine) st.on.onMove(m);
+      return;
+    }
     draw(); hud();
     if (st.over) return setTimeout(finish, 900);
     if (st.check) { if (mine) ctx.speak('me', '將軍！'); else ctx.speak(L.who, pick(LINES[L.who].check)); }
@@ -439,10 +464,12 @@
         ${place.length ? `<details class="fold"><summary>已經會下棋？可以跳關定級</summary><div class="xq-place">${place.map(p => { const f = forfeit(d.grade == null ? 30 : d.grade - 1, p); return `<button class="btn-pass" data-place="${p}">跳到第 ${stage(p)} 關（${p} 級）<br><small>跳級券 ${TICKET[p]} 銀幣・放棄前面首勝 ${f} 銀幣</small></button>`; }).join('')}</div><small>每次挑戰用掉一張跳級券；贏了直接升為該級，輸了要再買券。只有一關一關打完、沒跳關的人，能拿到「一步一腳印」勳章。</small></details>` : ''}
         ${cleared.length ? `<details class="fold"><summary>自由練習（已通過的關，不升級）</summary><div class="xq-place">${cleared.slice(0, 30).map(p => `<button class="btn-pass" data-prac="${p}">${p} 級</button>`).join('')}</div><small>練習贏棋 +${PRACTICE_PRIZE} 銀幣（每天前 ${DAY_PRIZE_CAP} 盤）。</small></details>` : ''}
         <div class="go-side"><span>我要</span><button data-me="1" class="${me > 0 ? 'on' : ''}"><b style="color:#c62828">帥</b> 紅（先）</button><button data-me="-1" class="${me < 0 ? 'on' : ''}"><b>將</b> 黑（後）</button></div>
+        ${ctx.pvp ? '<button class="btn-pass bm-pvp" data-k="pvp">👥 真人對弈<small>開桌、快速配對、旁觀高手</small></button>' : ''}
         <div class="row-btns"><button class="btn-pass" data-k="exit">回小鎮</button><button class="btn-pass" data-k="rules">走法說明</button></div></div>`;
       ov.querySelectorAll('[data-me]').forEach(b => b.onclick = () => { me = +b.dataset.me; ctx.profile.xqLast = { me }; ctx.sound('tick'); render(); });
       ov.querySelector('[data-k=exit]').onclick = () => { ov.classList.remove('show'); close(true); };
       ov.querySelector('[data-k=rules]').onclick = () => rules();
+      const pv = ov.querySelector('[data-k=pvp]'); if (pv) pv.onclick = () => { ov.classList.remove('show'); root.classList.remove('show'); st = null; busy = false; ctx.pvp(); };
       const msb = ov.querySelector('[data-k=ms]'); if (msb) msb.onclick = () => masterList();
       const go = ov.querySelector('[data-k=go]'); if (go) go.onclick = () => { ov.classList.remove('show'); newGame(nx, me, 'rank'); };
       ov.querySelectorAll('[data-place]').forEach(b => b.onclick = () => {
@@ -539,5 +566,26 @@
     st = { lv: 30, me: 1, mode: 'rank', b: START.slice(), moves: [], turn: 1, over: null, sel: null, targets: [], undo: 0, hint: 0, check: false, quiet: 0 };
     draw(); hud(); chooser();
   }
-  window.YJXiangqi = { open, close, _ai: { legal, bestMove, inCheck, START, pseudo, cfgFor, MASTERS }, _st: () => st, _masters: () => masterList() };
+  // ---------- v54 真人對弈（由 bmp.js 控制）----------
+  function online(c, o) {
+    ctx = c; ensureRoot(); root.classList.add('show'); root.querySelector('#xq-ov').classList.remove('show');
+    xdata(); busy = false;
+    st = { lv: 1, me: o.me || 1, spec: !o.me, mode: 'online', on: o, b: START.slice(), moves: [], turn: 1, over: null, sel: null, targets: [], hintM: null, check: false, quiet: 0, undo: 0, hint: 0 };
+    sync(o.moves || []);
+  }
+  function sync(codes) {
+    if (!st || st.mode !== 'online') return;
+    const cur = st.moves.map(m => m.f * 100 + m.t);
+    const same = cur.length <= codes.length && cur.every((c, i) => c === codes[i]);
+    const keepOver = st.ovText;
+    if (!same) { st.b = START.slice(); st.moves = []; st.turn = 1; st.over = null; st.check = false; st.quiet = 0; st.sel = null; st.targets = []; }
+    const from = same ? cur.length : 0;
+    for (let i = from; i < codes.length; i++) { if (st.over) break; doMove(codes[i], false, i < codes.length - 1 || !same); }
+    if (!same && keepOver && st.over) st.ovText = keepOver;
+    draw(); hud();
+  }
+  function setOver(text) { if (!st) return; st.over = st.over || 'end'; st.ovText = text; st.sel = null; st.targets = []; draw(); hud(); }
+  function refresh() { if (st && root) hud(); }
+  function leaveOnline() { if (root) { root.classList.remove('show'); root.querySelector('#xq-ov').classList.remove('show'); } st = null; busy = false; }
+  window.YJXiangqi = { open, close, online, sync, setOver, refresh, leaveOnline, gradeName, DAN, ov: () => root && root.querySelector('#xq-ov'), _ai: { legal, bestMove, inCheck, START, pseudo, cfgFor, MASTERS }, _st: () => st, _masters: () => masterList() };
 })();
