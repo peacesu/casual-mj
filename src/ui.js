@@ -109,8 +109,8 @@
       d.classList.add(['e', 's', 'w', 'n', 'zhong', 'fa', 'bai'][k - 27]);
       d.innerHTML = `<span class="h">${T.name(k)}</span>`;
     } else {
-      d.classList.add('flower');
-      d.innerHTML = `<span class="h">${T.name(k)}</span>`;
+      d.classList.add('flower', 'fl' + (k - 34));
+      d.innerHTML = `<i class="fl-pic"></i><span class="h">${T.name(k)}</span>`;
     }
     d.setAttribute('aria-label', T.sayName(k));
     return d;

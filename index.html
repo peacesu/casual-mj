@@ -1450,6 +1450,19 @@ body.land .mode-seg button{padding:6px 8px}
 .acad-head h2,.acad-head h3{flex:1;min-width:8em}
 .acad-logo{width:44px;height:44px;border-radius:12px;flex:none;box-shadow:0 2px 4px rgba(0,0,0,.15)}
 .acad-head .acad-back{white-space:nowrap}
+/* ===== v60 Gemini 牌面美術：象牙白牌身＋墨綠牌背＋花牌插畫；絨布桌面＋胡桃木框 ===== */
+.tile{background:url(assets/mj/tile_front.webp) center/100% 100% no-repeat,#f8f1df;border:none;border-bottom:calc(var(--w)*.09) solid #1f6e48;box-shadow:0 2px 3px rgba(0,0,0,.32)}
+.tile.back{background:url(assets/mj/tile_back.webp) center/100% 100% no-repeat,#1f6e48;border-bottom-color:#e9dfc4}
+.hand .tile.sel,.tile.latest{background-image:url(assets/mj/tile_front_hl.webp)}
+.tile.flower{justify-content:flex-end;padding-bottom:calc(var(--w)*.06)}
+.tile.flower .fl-pic{position:absolute;left:8%;right:8%;top:6%;bottom:34%;background:center/contain no-repeat}
+.tile.flower .h{position:relative;font-size:calc(var(--w)*.34);color:#7a3d8c}
+.tile.fl0 .fl-pic{background-image:url(assets/mj/fl_chun.webp)}.tile.fl1 .fl-pic{background-image:url(assets/mj/fl_xia.webp)}
+.tile.fl2 .fl-pic{background-image:url(assets/mj/fl_qiu.webp)}.tile.fl3 .fl-pic{background-image:url(assets/mj/fl_dong.webp)}
+.tile.fl4 .fl-pic{background-image:url(assets/mj/fl_mei.webp)}.tile.fl5 .fl-pic{background-image:url(assets/mj/fl_lan.webp)}
+.tile.fl6 .fl-pic{background-image:url(assets/mj/fl_zhu.webp)}.tile.fl7 .fl-pic{background-image:url(assets/mj/fl_ju.webp)}
+.tile.xs .fl-pic,.tile.xs.flower .h{font-size:calc(var(--w)*.4)}
+.center,.me,body.compact.playing .felt,body.land .felt{background:#1d6a4a url(assets/mj/felt.webp) center/cover;border-style:solid;border-width:10px;border-image:url(assets/mj/frame.webp) 36 stretch;border-radius:0;box-shadow:0 6px 14px rgba(60,35,10,.35)}
 </style>
 </head>
 <body>
@@ -6103,8 +6116,8 @@ body.land .mode-seg button{padding:6px 8px}
       d.classList.add(['e', 's', 'w', 'n', 'zhong', 'fa', 'bai'][k - 27]);
       d.innerHTML = `<span class="h">${T.name(k)}</span>`;
     } else {
-      d.classList.add('flower');
-      d.innerHTML = `<span class="h">${T.name(k)}</span>`;
+      d.classList.add('flower', 'fl' + (k - 34));
+      d.innerHTML = `<i class="fl-pic"></i><span class="h">${T.name(k)}</span>`;
     }
     d.setAttribute('aria-label', T.sayName(k));
     return d;
