@@ -231,17 +231,29 @@
     root.innerHTML = `<div class="m3-top go-top"><img class="home-logo" src="assets/icon-192.png" alt="回樂活小鎮" role="button" tabindex="0" id="xq-logo"><button class="m3-back" id="xq-back">← 樂活小鎮</button><div class="m3-title go-title">帥 榕樹象棋</div><div class="m3-coins" id="xq-coins"></div><button class="m3-set" id="xq-set" aria-label="象棋設定">⚙</button></div>
       <div class="go-hud" id="xq-hud"></div>
       <div class="go-board-wrap"><svg class="go-board xq-board" id="xq-board" viewBox="0.38 0.38 9.24 10.24" role="img" aria-label="象棋棋盤"></svg></div>
-      <div class="go-tools"><button class="btn-pass" id="xq-undo">↩ 悔棋</button><button class="btn-pass" id="xq-hint">💡 提示</button><button class="btn-pass" id="xq-menu">☰ 選單</button></div>
+      <div class="go-tools"><button class="btn-pass" id="xq-undo">↩ 悔棋</button><button class="btn-pass" id="xq-hint">💡 提示</button><button class="btn-pass" id="xq-menu">☰ 選單</button><button class="btn-pass" id="xq-eb" hidden></button><button class="btn-primary" id="xq-ea" hidden></button></div>
       <div class="m3-ov" id="xq-ov"></div>`;
     document.body.appendChild(root);
-    root.querySelector('#xq-back').onclick = () => st && st.mode === 'online' ? st.on.exit() : close();
-    root.querySelector('#xq-logo').onclick = e => { e.stopPropagation(); if (st && st.mode === 'online') st.on.exit(); else close(); };
+    root.querySelector('#xq-back').onclick = () => st && st.mode === 'online' ? st.on.exit() : backFn();
+    root.querySelector('#xq-logo').onclick = e => { e.stopPropagation(); if (st && st.mode === 'online') st.on.home(); else close(); };
+    root.querySelector('#xq-eb').onclick = () => st && st.endFn && st.endFn(st.endBtns[0][0]);
+    root.querySelector('#xq-ea').onclick = () => st && st.endFn && st.endFn(st.endBtns[st.endBtns.length - 1][0]);
     root.querySelector('#xq-set').onclick = () => ctx.settings && ctx.settings();
     root.querySelector('#xq-undo').onclick = () => st && st.mode === 'online' ? st.on.undo() : undo();
     root.querySelector('#xq-hint').onclick = () => st && st.mode === 'online' ? st.on.emote() : hint();
     root.querySelector('#xq-menu').onclick = () => { if (st && st.mode === 'online') return st.on.menu(); if (st && st.moves.length && !st.over && !confirm('這盤還沒下完，回選單的話這盤不算。確定嗎？')) return; if (st && st.mode === 'master') masterList(); else chooser(); };
     root.querySelector('#xq-board').addEventListener('click', onBoard);
     return root;
+  }
+  let backFn = () => close();
+  function setBack(label, fn) { backFn = fn; root.querySelector('#xq-back').textContent = label; }
+  const unfinished = () => st && st.moves.length && !st.over;
+  function endBar() {          // 本盤結束後：底部工具列換成「上一層／繼續」
+    const on = !!(st && st.over && st.endBtns && st.mode !== 'online');
+    const eb = root.querySelector('#xq-eb'), ea = root.querySelector('#xq-ea');
+    if (on) ['#xq-undo', '#xq-hint', '#xq-menu'].forEach(q => { root.querySelector(q).hidden = true; });
+    eb.hidden = !on || st.endBtns.length < 2; ea.hidden = !on;
+    if (on) { eb.textContent = '← ' + st.endBtns[0][1]; ea.textContent = st.endBtns[st.endBtns.length - 1][1]; }
   }
   // 玩家永遠在下方：玩家執黑時把棋盤上下左右翻過來畫
   const view = i => st.me > 0 ? [cc(i), rr(i)] : [8 - cc(i), 9 - rr(i)];
@@ -258,7 +270,9 @@
     root.querySelector('#xq-coins').innerHTML = `<i class="coin"></i>${ctx.profile.coins}`;
     const u = root.querySelector('#xq-undo'), h = root.querySelector('#xq-hint'), mn = root.querySelector('#xq-menu');
     u.textContent = '↩ 悔棋'; h.textContent = '😊 表情'; mn.textContent = st.spec ? '🚪 離開旁觀' : '☰ 選單';
-    u.hidden = !!st.spec || !!o.waiting; h.hidden = !!st.spec || !!o.waiting;
+    u.hidden = !!st.spec || !!o.waiting; h.hidden = !!st.spec || !!o.waiting; mn.hidden = false;
+    if (st.over) { u.hidden = true; h.hidden = true; if (!st.spec) mn.textContent = '▶ 再來一盤／回棋館'; }
+    root.querySelector('#xq-eb').hidden = true; root.querySelector('#xq-ea').hidden = true;
     u.disabled = !!st.over || !st.moves.length || !st.moves.some((m, i) => (i % 2 === 0 ? 1 : -1) === st.me) || !o.canUndo || !o.canUndo();
     h.disabled = false;
   }
@@ -278,6 +292,8 @@
     const myTurn = !st.over && st.turn === st.me && !busy;
     u.disabled = !myTurn || st.undo <= 0 || st.moves.length < (st.me > 0 ? 2 : 3);
     h.disabled = !myTurn || st.hint <= 0;
+    u.hidden = false; h.hidden = false; root.querySelector('#xq-menu').hidden = true;
+    endBar();
   }
   function draw() {
     const svg = root.querySelector('#xq-board');
@@ -415,27 +431,35 @@
     }
     const title = win ? (promo ? `🎉 晉升 ${k} 級！` : '🎉 你贏了！') : st.over === 'ai' ? '這盤電腦贏了' : '🤝 和棋';
     const nx = nextLv(d);
-    const btns = win && st.mode !== 'practice' && d.grade > 1 ? [['look', '看棋盤'], ['menu', '回選單'], ['next', `挑戰 ${nx} 級 ▶`]]
-      : win ? [['look', '看棋盤'], ['menu', '回選單']] : [['look', '看棋盤'], ['menu', '回選單'], ['again', '再試一次']];
-    intro(`<h2>${title}</h2><p class="m3-big">${why}・共 ${Math.ceil(st.moves.length / 2)} 回合</p>${promoHTML}
-      ${prize ? `<p class="go-prize"><i class="coin"></i> +${prize} 銀幣</p>` : ''}${note ? `<p class="label-sm">${note}</p>` : ''}${extra || ''}
-      ${!win ? '<p class="label-sm">沒關係，輸了不會降級，想好再挑戰一次。</p>' : ''}
-      <p class="label-sm">目前級位：<b>${gradeName(d.grade)}</b></p>`, btns).then(b => {
+    const btns = win && st.mode !== 'practice' && d.grade > 1 ? [['menu', '回選關'], ['next', `挑戰 ${nx} 級 ▶`]]
+      : win && d.grade === 1 && st.mode !== 'practice' ? [['menu', '回選關'], ['ms', '切磋賽 ▶']]
+      : win ? [['menu', '回選關'], ['again', '再練一盤']] : [['menu', '回選關'], ['again', '再試一次']];
+    st.endBtns = btns;
+    st.endFn = b => {
       if (b === 'next') newGame(nx, st.me, 'rank');
       else if (b === 'again') newGame(k, st.me, st.mode);
       else if (b === 'menu') chooser();
-    });
+      else if (b === 'ms') masterList();
+      else hud();
+    };
+    intro(`<h2>${title}</h2><p class="m3-big">${why}・共 ${Math.ceil(st.moves.length / 2)} 回合</p>${promoHTML}
+      ${prize ? `<p class="go-prize"><i class="coin"></i> +${prize} 銀幣</p>` : ''}${note ? `<p class="label-sm">${note}</p>` : ''}${extra || ''}
+      ${!win ? '<p class="label-sm">沒關係，輸了不會降級，想好再挑戰一次。</p>' : ''}
+      <p class="label-sm">目前級位：<b>${gradeName(d.grade)}</b></p>`, btns, true).then(b => st.endFn(b));
   }
   function newGame(lv, me, mode, master) {
     const a = mode === 'master' ? 1 : aidFor(lv);
     st = { lv, me, mode: mode || 'rank', master, b: START.slice(), moves: [], turn: 1, over: null, sel: null, targets: [], hintM: null, check: false, quiet: 0, undo: a, hint: a };
     ctx.profile.xqLast = { me };
+    if (master) setBack('← 名家榜', () => { if (unfinished() && !confirm('這盤還沒下完，回名家榜的話這盤不算。確定嗎？')) return; masterList(); });
+    else setBack('← 選關', () => { if (unfinished() && !confirm('這盤還沒下完，回選關的話這盤不算。確定嗎？')) return; chooser(); });
     draw(); hud();
     if (master) { const M = MASTERS[master - 1]; ctx.speak(M.f ? 'ru' : 'li', `在下${M.name}，請多指教。`); }
     else ctx.speak(OPP.who, pick(LINES[OPP.who].start));
     if (me < 0) aiTurn();
   }
   function rules() {
+    setBack('← 選單', () => chooser());
     ctx.speak('ru', '我來教你：點自己的棋子，會出現可以走的位置，再點一下就走過去。把對方的將將死就贏了。');
     intro(`<div class="xq-promo"><img src="assets/avru.webp" alt=""><div><b>小如姐</b><p>點自己的棋子，會出現可以走的金色圓點，再點一下就走過去；把對方的「將（帥）」將死就贏。</p></div></div>
       <table class="xq-rules"><tr><td><i class="r">帥</i><i>將</i></td><td>九宮裡一次一格</td></tr><tr><td><i class="r">仕</i><i>士</i></td><td>九宮裡斜走一格</td></tr>
@@ -448,6 +472,7 @@
     let me = (ctx.profile.xqLast && ctx.profile.xqLast.me) || 1;
     const ov = root.querySelector('#xq-ov');
     if (!d.seenRules) { d.seenRules = 1; ctx.save(); return rules(); }
+    setBack('← 樂活小鎮', () => { ov.classList.remove('show'); close(true); });
     const render = () => {
       const place = PLACE.filter(p => d.grade == null || d.grade > p);
       const cleared = Object.keys(d.cleared).map(Number).sort((a, b) => b - a);
@@ -487,6 +512,7 @@
   function msTriesLeft(d, n) { const t = ctx.today(); if (d.ms.day !== t) { d.ms.day = t; d.ms.tries = {}; } return MS_TRIES - (d.ms.tries[n] || 0); }
   function masterList() {
     const d = xdata(), ov = root.querySelector('#xq-ov');
+    setBack('← 級位檢測', () => chooser());
     const beat = Object.keys(d.ms.beat).length, next = MASTERS.find(m => !d.ms.beat[m.n]);
     ov.innerHTML = `<div class="m3-card go-card xq-home"><h2>🏆 切磋賽・歷代名家</h2>
       <div class="xq-grade"><span class="xq-lvbadge big dan">${DAN[d.dan || 0] ? DAN[d.dan].slice(0, 1) : '—'}<small>${d.dan ? '段' : ''}</small></span>
@@ -503,6 +529,7 @@
     const d = xdata(), M = MASTERS[n - 1], left = msTriesLeft(d, n), beat = d.ms.beat[n];
     let me = (ctx.profile.xqLast && ctx.profile.xqLast.me) || 1;
     const ov = root.querySelector('#xq-ov');
+    setBack('← 名家榜', () => masterList());
     const render = () => {
       ov.innerHTML = `<div class="m3-card go-card xq-home"><div class="xq-mhead">${mAv(M, 'lg')}<div><h2>${M.name}</h2><small>${M.era}・第 ${n}/15 位</small></div></div>
         <p class="xq-bio">${M.bio}</p><p class="xq-sty">棋風：<b>${M.style}</b></p>${/南宋/.test(M.era) ? '<p class="label-sm">※ 史料只留下名字，個性與棋風為銀家創作。</p>' : ''}
@@ -536,20 +563,18 @@
     }
     const why = st.over === 'draw' ? '雙方很久都沒吃子，算和棋' : st.check ? '將死' : '困斃（沒有棋可以走）';
     const nextM = MASTERS.find(m => !d.ms.beat[m.n]);
-    const btns = [['look', '看棋盤'], ['list', '名家榜']].concat(win && nextM ? [['next', `挑戰 ${nextM.name} ▶`]] : !win && msTriesLeft(d, n) > 0 ? [['again', '再挑戰一次']] : []);
+    const btns = [['list', '名家榜']].concat(win && nextM ? [['next', `挑戰 ${nextM.name} ▶`]] : !win && msTriesLeft(d, n) > 0 ? [['again', '再挑戰一次']] : []);
+    st.endBtns = btns;
+    st.endFn = b => { if (b === 'list') masterList(); else if (b === 'next') masterIntro(nextM.n); else if (b === 'again') masterIntro(n); else hud(); };
     intro(`<div class="xq-mhead">${mAv(M, 'lg')}<div><h2>${win ? '🎉 你勝了！' : st.over === 'ai' ? `${M.name}勝了這盤` : '🤝 和棋'}</h2><small>${why}・共 ${Math.ceil(st.moves.length / 2)} 回合</small></div></div>${promoHTML}
       ${prize ? `<p class="go-prize"><i class="coin"></i> +${prize} 銀幣</p>` : ''}${extra || ''}
       ${!win ? `<p class="label-sm">今天還能挑戰${M.name} ${Math.max(0, msTriesLeft(d, n))} 次。</p>` : ''}
-      <p class="label-sm">段位：<b>${DAN[d.dan || 0] || '尚未入段'}</b>・已勝 ${Object.keys(d.ms.beat).length}/15 位</p>`, btns).then(b => {
-      if (b === 'list') masterList();
-      else if (b === 'next') masterIntro(nextM.n);
-      else if (b === 'again') masterIntro(n);
-    });
+      <p class="label-sm">段位：<b>${DAN[d.dan || 0] || '尚未入段'}</b>・已勝 ${Object.keys(d.ms.beat).length}/15 位</p>`, btns, true).then(b => st.endFn(b));
   }
-  function intro(html, btns) {
+  function intro(html, btns, look) {
     return new Promise(res => {
       const ov = root.querySelector('#xq-ov');
-      ov.innerHTML = `<div class="m3-card">${html}<div class="row-btns">${btns.map(([k, t], i) => `<button class="${i === btns.length - 1 ? 'btn-primary' : 'btn-pass'}" data-k="${k}">${esc(t)}</button>`).join('')}</div></div>`;
+      ov.innerHTML = `<div class="m3-card">${look ? '<button class="m3-x" data-k="look">✕ 看棋盤</button>' : ''}${html}<div class="row-btns">${btns.map(([k, t], i) => `<button class="${i === btns.length - 1 ? 'btn-primary' : 'btn-pass'}" data-k="${k}">${esc(t)}</button>`).join('')}</div></div>`;
       ov.classList.add('show');
       ov.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { ov.classList.remove('show'); res(b.dataset.k); });
     });
@@ -569,6 +594,7 @@
   // ---------- v54 真人對弈（由 bmp.js 控制）----------
   function online(c, o) {
     ctx = c; ensureRoot(); root.classList.add('show'); root.querySelector('#xq-ov').classList.remove('show');
+    root.querySelector('#xq-back').textContent = '← 棋館';
     xdata(); busy = false;
     st = { lv: 1, me: o.me || 1, spec: !o.me, mode: 'online', on: o, b: START.slice(), moves: [], turn: 1, over: null, sel: null, targets: [], hintM: null, check: false, quiet: 0, undo: 0, hint: 0 };
     sync(o.moves || []);

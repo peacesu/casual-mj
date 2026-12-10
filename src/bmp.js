@@ -100,7 +100,7 @@
     render();
   }
   function closeHall() { scr().classList.remove('show'); stopQM(); H.showPlaza(); }
-  function hallBack() { closeHall(); }
+  function hallBack() { scr().classList.remove('show'); stopQM(); closeDialog(); H.playAI(S.g, 'menu'); }   // 上一層：回該棋種的選單
 
   function render() {
     const s = scr(); if (!s.classList.contains('show') || S.tid) return;
@@ -120,7 +120,7 @@
     };
     const order = { wait: 0, play: 1, over: 2, empty: 3 };
     rows.sort((a, b) => order[tState(a)] - order[tState(b)] || (a.stake || 99) - (b.stake || 99));
-    s.innerHTML = `<div class="m3-top go-top"><button class="m3-back" id="bh-back">← 樂活小鎮</button><div class="m3-title go-title">♟ 棋館・真人對弈</div><div class="m3-coins"><i class="coin"></i>${p.coins}</div></div>
+    s.innerHTML = `<div class="m3-top go-top"><img class="home-logo" src="assets/icon-192.png" alt="回樂活小鎮" role="button" tabindex="0" id="bh-logo"><button class="m3-back" id="bh-back">← ${G0.name}選單</button><div class="m3-title go-title">♟ 棋館・真人對弈</div><div class="m3-coins"><i class="coin"></i>${p.coins}</div></div>
       <div class="bm-wrap">
       <div class="wk-tabs bm-tabs">${Object.entries(GAMES).map(([k, x]) => `<button data-g="${k}" class="${g === k ? 'on' : ''}">${x.icon} ${x.name}</button>`).join('')}</div>
       <div class="bm-me"><img src="${avSrc(p.avatar)}" alt=""><div><b>${esc(p.nickname || '我')}</b><small>${G0.name}・${esc(lvText(g, p))}</small></div>${stakeBd(band)}</div>
@@ -129,6 +129,7 @@
       <div class="bm-grid">${rows.map(card).join('')}</div>
       <p class="label-sm">和棋退回籌碼；下棋中離開或斷線超過 1 分鐘算輸。旁觀的人看到的畫面會延遲 15 秒，也不能發言。</p></div>`;
     s.querySelector('#bh-back').onclick = hallBack;
+    s.querySelector('#bh-logo').onclick = closeHall;
     s.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { S.g = b.dataset.g; H.sound('tick'); render(); });
     s.querySelector('#bh-quick').onclick = startQM;
     s.querySelector('#bh-open').onclick = () => openTable();
@@ -266,6 +267,7 @@
       emote: () => pickEmote(),
       menu: () => S.role === 'spec' ? leave() : gameMenu(),
       exit: () => leave(),
+      home: async () => { if (await leave(false, true)) { stopQM(); closeDialog(); H.showPlaza(); } },
     };
   }
   const E = () => S.tid ? GAMES[S.tid.slice(0, 2)].eng() : null;
@@ -409,6 +411,7 @@
   // ---------- 選單：提和／認輸／離開 ----------
   async function gameMenu() {
     const t = S.t; if (!t) return;
+    if (t.status === 'over' && t.res) return endOptions(t);
     if (t.status !== 'play' || !t.guest) return leave();
     const k = await dialog(`<h2>對弈選單</h2><p class="label-sm">${t.stake} 銀幣桌・每步限時 3 分鐘</p>`, [['close', '繼續下'], ['draw', '🤝 提和'], ['resign', '🏳 認輸']], 'bm-menu');
     if (k === 'draw') {
@@ -512,7 +515,11 @@
     }
     const html = `<h2>${win ? '🎉 你贏了！' : draw ? '🤝 和棋' : '這盤輸了'}</h2><p class="m3-big">${esc(r.why)}・共 ${Math.ceil((t.moves || []).length / 2)} 回合</p>${promoHTML}
       ${res ? `<p class="go-prize">${res.delta ? `<i class="coin"></i> ${res.delta > 0 ? '+' : ''}${res.delta} 銀幣` : '籌碼退回'}</p><p class="label-sm">${GAMES[t.g].name}積分 ${res.nr}（${res.dr >= 0 ? '+' : ''}${res.dr}）</p>${res.extra}` : ''}`;
-    const k = await dialog(html, [['look', '看棋盤'], ['leave', '回棋館'], ['again', '再來一盤']]);
+    S.endHTML = html;
+    return endOptions(t);
+  }
+  async function endOptions() {
+    const k = await dialog('<button class="m3-x" data-k="look">✕ 看棋盤</button>' + (S.endHTML || ''), [['leave', '回棋館'], ['again', '再來一盤']]);
     if (!S.tid) return;
     if (k === 'leave') return leave(true);
     if (k === 'again') {
@@ -552,10 +559,10 @@
 
   // ---------- 離開 ----------
   async function leave(force, stay) {
-    const t = S.t, tid = S.tid; if (!tid) return;
+    const t = S.t, tid = S.tid; if (!tid) return true;
     if (!force && S.role !== 'spec' && t && t.status === 'play' && !t.res && t.guest) {
       const k = await dialog('<h2>要離開嗎？</h2><p>這盤還沒下完，現在離開<b>算認輸</b>，會輸掉籌碼。</p>', [['no', '繼續下'], ['yes', '認輸離開']]);
-      if (k !== 'yes') return;
+      if (k !== 'yes') return false;
       await writeRes(oppOf(t).uid, '對方離開');
       await new Promise(r => setTimeout(r, 300));
       if (S.t && S.t.res && S.t.gid) settle(S.t);
@@ -572,6 +579,7 @@
     const g = tid.slice(0, 2);
     cleanup();
     if (!stay) open(g); else if (S.qm) qmShow();
+    return true;
   }
   function bye(msg) { if (!S.tid) return; const g = S.tid.slice(0, 2); cleanup(); H.toast(msg); open(g); }
   function cleanup() {

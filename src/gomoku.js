@@ -139,12 +139,14 @@
     root.innerHTML = `<div class="m3-top go-top"><img class="home-logo" src="assets/icon-192.png" alt="回樂活小鎮" role="button" tabindex="0" id="go-logo"><button class="m3-back" id="go-back">← 樂活小鎮</button><div class="m3-title go-title">⚫ 五子棋</div><div class="m3-coins" id="go-coins"></div><button class="m3-set" id="go-set" aria-label="五子棋設定">⚙</button></div>
       <div class="go-hud" id="go-hud"></div>
       <div class="go-board-wrap"><svg class="go-board" id="go-board" viewBox="0 0 12 12" role="img" aria-label="五子棋棋盤"></svg></div>
-      <div class="go-tools"><button class="btn-pass" id="go-undo">↩ 悔棋</button><button class="btn-pass" id="go-hint">💡 提示</button><button class="btn-pass" id="go-menu" hidden>☰ 提和／認輸</button><button class="btn-primary" id="go-put" disabled>✔ 下這裡</button></div>
+      <div class="go-tools"><button class="btn-pass" id="go-undo">↩ 悔棋</button><button class="btn-pass" id="go-hint">💡 提示</button><button class="btn-pass" id="go-menu" hidden>☰ 選單</button><button class="btn-primary" id="go-put" disabled>✔ 下這裡</button><button class="btn-pass" id="go-eb" hidden></button><button class="btn-primary" id="go-ea" hidden></button></div>
       <div class="m3-ov" id="go-ov"></div>`;
     document.body.appendChild(root);
     const ON = () => st && st.mode === 'online';
-    root.querySelector('#go-back').onclick = () => ON() ? st.on.exit() : close();
-    root.querySelector('#go-logo').onclick = e => { e.stopPropagation(); if (ON()) st.on.exit(); else close(); };
+    root.querySelector('#go-back').onclick = () => ON() ? st.on.exit() : backFn();
+    root.querySelector('#go-logo').onclick = e => { e.stopPropagation(); if (ON()) st.on.home(); else close(); };
+    root.querySelector('#go-eb').onclick = () => st && st.endFn && st.endFn(st.endBtns[0][0]);
+    root.querySelector('#go-ea').onclick = () => st && st.endFn && st.endFn(st.endBtns[st.endBtns.length - 1][0]);
     root.querySelector('#go-set').onclick = () => showSet();
     root.querySelector('#go-undo').onclick = () => ON() ? st.on.undo() : undo();
     root.querySelector('#go-hint').onclick = () => ON() ? st.on.emote() : hint();
@@ -152,6 +154,15 @@
     root.querySelector('#go-put').onclick = () => { if (st && st.pend) place(st.pend[0], st.pend[1]); };
     root.querySelector('#go-board').addEventListener('click', onBoard);
     return root;
+  }
+  let backFn = () => close();
+  function setBack(label, fn) { backFn = fn; root.querySelector('#go-back').textContent = label; }
+  function endBar() {          // 本盤結束後：底部工具列換成「上一層／繼續」，關掉結果卡也不會卡住
+    const on = !!(st && st.over && st.endBtns && st.mode !== 'online');
+    const eb = root.querySelector('#go-eb'), ea = root.querySelector('#go-ea');
+    ['#go-undo', '#go-hint', '#go-put'].forEach(q => { if (on) root.querySelector(q).hidden = true; });
+    eb.hidden = !on || st.endBtns.length < 2; ea.hidden = !on;
+    if (on) { eb.textContent = '← ' + st.endBtns[0][1]; ea.textContent = st.endBtns[st.endBtns.length - 1][1]; }
   }
   const opt = () => Object.assign({ tap2: true, size: 11 }, ctx.profile.goOpt || {});
   function hudOnline() {
@@ -171,6 +182,8 @@
     h.disabled = false;
     const myTurn = !st.spec && !st.over && st.turn === st.me;
     p.disabled = !myTurn || !st.pend; p.hidden = st.spec || !opt().tap2;
+    if (st.over) { u.hidden = true; h.hidden = true; p.hidden = true; mn.textContent = st.spec ? '🚪 離開旁觀' : '▶ 再來一盤／回棋館'; }
+    root.querySelector('#go-eb').hidden = true; root.querySelector('#go-ea').hidden = true;
   }
   function hud() {
     if (st && st.mode === 'online') return hudOnline();
@@ -187,6 +200,7 @@
     u.disabled = !myTurn || st.undo <= 0 || st.moves.length < 2;
     h.disabled = !myTurn || st.hint <= 0;
     const p = root.querySelector('#go-put'); p.disabled = !myTurn || !st.pend; p.hidden = !opt().tap2;
+    u.hidden = false; h.hidden = false; endBar();
   }
   function draw() {
     const svg = root.querySelector('#go-board');
@@ -289,16 +303,19 @@
     intro(`<h2>${title}</h2><p class="m3-big">這盤下了 ${Math.ceil(st.moves.length / 2)} 手</p>
       ${prize ? `<p class="go-prize"><i class="coin"></i> +${prize} 銀幣</p>` : ''}${note ? `<p class="label-sm">${note}</p>` : ''}${extra || ''}
       <p class="label-sm">戰績（${L.name}）：贏 ${d.w[st.lv] || 0} 盤・輸 ${d.l[st.lv] || 0} 盤</p>`,
-      [['look', '看棋盤'], ['menu', '換對手'], ['again', '再來一盤']]).then(k => {
+      st.endBtns = [['menu', '換對手'], ['again', '再來一盤']], true).then(k => st.endFn(k));
+    st.endFn = k => {
       if (k === 'again') newGame(st.lv, st.me === 1 ? 2 : 1);   // 再來一盤：先後手輪流
       else if (k === 'menu') chooser();
-    });
+      else hud();                                                // 看棋盤：工具列換成「換對手／再來一盤」
+    };
   }
   function newGame(lv, me) {
     const L = LV[lv];
     N = opt().size === 13 ? 13 : 11;
     st = { lv, me, b: Array.from({ length: N }, () => Array(N).fill(0)), moves: [], turn: 1, over: null, pend: null, hintAt: null, winLine: null, undo: L.undo, hint: L.hint };
     ctx.profile.goLast = { lv, me };
+    setBack('← 換對手', () => { if (st && st.moves.length && !st.over && !confirm('這盤還沒下完，換對手的話這盤不算。確定嗎？')) return; chooser(); });
     draw(); hud();
     ctx.speak(L.who, pick(LINES[L.who].start));
     if (me === 2) aiTurn();
@@ -308,6 +325,7 @@
     const d = gdata();
     let lv = last.lv, me = last.me;
     const ov = root.querySelector('#go-ov');
+    setBack('← 樂活小鎮', () => { ov.classList.remove('show'); close(true); });
     const render = () => {
       ov.innerHTML = `<div class="m3-card go-card"><h2>⚫ 五子棋</h2><p class="label-sm">黑白輪流下，誰先把 5 顆棋子連成一直線（橫、直、斜都可以）就贏。</p>
         <div class="go-pick">${Object.entries(LV).map(([k, L]) => `<button data-lv="${k}" class="${lv === k ? 'on' : ''}"><img src="assets/${L.av}.webp" alt=""><b>${L.opp}</b><small>${L.name}・${L.desc}</small><small class="go-pz">贏了 +${L.prize}・已贏 ${d.w[k] || 0} 盤</small></button>`).join('')}</div>
@@ -316,7 +334,7 @@
         <div class="row-btns"><button class="btn-pass" data-k="exit">回小鎮</button><button class="btn-primary" data-k="go">開始 ▶</button></div></div>`;
       ov.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { lv = b.dataset.lv; ctx.sound('tick'); render(); });
       ov.querySelectorAll('[data-me]').forEach(b => b.onclick = () => { me = +b.dataset.me; ctx.sound('tick'); render(); });
-      ov.querySelector('[data-k=exit]').onclick = () => { ov.classList.remove('show'); close(); };
+      ov.querySelector('[data-k=exit]').onclick = () => { ov.classList.remove('show'); close(true); };
       ov.querySelector('[data-k=go]').onclick = () => { ov.classList.remove('show'); newGame(lv, me); };
       const pv = ov.querySelector('[data-k=pvp]'); if (pv) pv.onclick = () => { ov.classList.remove('show'); root.classList.remove('show'); st = null; busy = false; ctx.pvp(); };
     };
@@ -336,16 +354,16 @@
     ov.querySelector('[data-k=new]').onclick = () => { if (st && st.moves.length && !st.over && !confirm('這盤還沒下完，確定要重新開始嗎？')) return; chooser(); };
     ov.classList.add('show');
   }
-  function intro(html, btns) {
+  function intro(html, btns, look) {
     return new Promise(res => {
       const ov = root.querySelector('#go-ov');
-      ov.innerHTML = `<div class="m3-card">${html}<div class="row-btns">${btns.map(([k, t], i) => `<button class="${i === btns.length - 1 ? 'btn-primary' : 'btn-pass'}" data-k="${k}">${esc(t)}</button>`).join('')}</div></div>`;
+      ov.innerHTML = `<div class="m3-card">${look ? '<button class="m3-x" data-k="look">✕ 看棋盤</button>' : ''}${html}<div class="row-btns">${btns.map(([k, t], i) => `<button class="${i === btns.length - 1 ? 'btn-primary' : 'btn-pass'}" data-k="${k}">${esc(t)}</button>`).join('')}</div></div>`;
       ov.classList.add('show');
       ov.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { ov.classList.remove('show'); res(b.dataset.k); });
     });
   }
-  function close() {
-    if (st && st.moves.length && !st.over && !confirm('這盤還沒下完，離開的話不算輸贏。確定要回小鎮嗎？')) return;
+  function close(force) {
+    if (!force && st && st.moves.length && !st.over && !confirm('這盤還沒下完，離開的話不算輸贏。確定要回小鎮嗎？')) return;
     root.classList.remove('show'); root.querySelector('#go-ov').classList.remove('show');
     st = null; busy = false;
     ctx.onExit && ctx.onExit();
@@ -361,6 +379,7 @@
   function online(c, o) {
     ctx = c; ensureRoot(); root.classList.add('show'); root.querySelector('#go-ov').classList.remove('show');
     gdata(); busy = false; N = o.size === 13 ? 13 : 11;
+    root.querySelector('#go-back').textContent = '← 棋館';
     st = { lv: 'easy', me: o.me || 1, spec: !o.me, mode: 'online', on: o, b: Array.from({ length: N }, () => Array(N).fill(0)), moves: [], turn: 1, over: null, pend: null, hintAt: null, winLine: null, undo: 0, hint: 0 };
     sync(o.moves || []);
   }

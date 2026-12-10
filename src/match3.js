@@ -225,13 +225,31 @@
       <div class="m3-tools"><button class="btn-pass" id="m3-hint">💡 提示</button><button class="btn-pass" id="m3-shuf">✨ 換一盤</button></div>
       <div class="m3-ov" id="m3-ov"></div>`;
     document.body.appendChild(root);
-    root.querySelector('#m3-back').onclick = () => close();
+    root.querySelector('#m3-back').onclick = () => backFn();
     root.querySelector('#m3-logo').onclick = e => { e.stopPropagation(); close(); };
     root.querySelector('#m3-set').onclick = () => ctx.settings && ctx.settings();
     root.querySelector('#m3-hint').onclick = () => { const sc = scene(); if (sc && sc.canMove) sc.showHint(); };
     root.querySelector('#m3-shuf').onclick = () => { const sc = scene(); if (!sc || !sc.canMove) return; if (st.shuf <= 0) return ctx.toast('這一關的換盤用完了'); st.shuf--; sc.reshuffle(true); hud(); };
     return root;
   }
+  let backFn = () => close();
+  function setBack(label, fn) { backFn = fn; root.querySelector('#m3-back').textContent = label; }
+  // v55 選關頁：上一層＝樂活小鎮，繼續＝目前進度的那一關
+  function levels() {
+    const d = m3data(), ov = root.querySelector('#m3-ov');
+    const sc = scene(); if (sc) sc.canMove = false;
+    setBack('← 樂活小鎮', () => { ov.classList.remove('show'); close(); });
+    const max = Math.max(d.lv + 3, 12);
+    ov.innerHTML = `<div class="m3-card m3-levels"><h2>✨ 消消樂坊・選關</h2><p class="label-sm">已經玩到第 ${d.lv} 關。過關過的可以再玩，拿更多星星。</p>
+      <div class="m3-lvgrid">${Array.from({ length: max }, (_, i) => { const n = i + 1, s = d.stars[n] || 0, open = n <= d.lv; return `<button data-lv="${n}" class="${n === d.lv ? 'cur' : ''}" ${open ? '' : 'disabled'}><b>${open ? n : '🔒'}</b><small>${open ? (s ? '★'.repeat(s) : n === d.lv ? '▶' : '') : ''}</small></button>`; }).join('')}</div>
+      <div class="row-btns"><button class="btn-pass" data-k="town">回樂活小鎮</button><button class="btn-primary" data-k="go">第 ${d.lv} 關 ▶</button></div></div>`;
+    ov.classList.add('show');
+    ov.querySelector('[data-k=town]').onclick = () => { ov.classList.remove('show'); close(); };
+    ov.querySelector('[data-k=go]').onclick = () => startLevel(d.lv);
+    ov.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => startLevel(+b.dataset.lv));
+    ov.scrollTop = 0;
+  }
+  const toLevels = () => { if (st && !st.over && st.moves < st.L.moves && !confirm('這一關還沒完成，回選關的話要重玩。確定嗎？')) return; levels(); };
   const scene = () => game && game.scene.getScene('flower');
   let st = null;
   function m3data() { const p = ctx.profile; if (!p.m3 || typeof p.m3 !== 'object') p.m3 = { lv: 1, stars: {}, day: '', earned: 0 }; if (!p.m3.stars) p.m3.stars = {}; return p.m3; }
@@ -248,10 +266,11 @@
     const L = level(lv);
     st = { L, moves: L.moves, need: L.goals.map(g => ({ ...g })), shuf: 2, extra: 1, over: false, score: 0 };
     root.querySelector('#m3-ov').classList.remove('show');
+    setBack('← 選關', toLevels);
     hud();
     const ic = flowerIcons();
     intro(`<h2>第 ${lv} 關</h2><p class="m3-big">${st.moves} 步內，收集：</p><div class="m3-goal-list">${L.goals.map(g => `<span><img src="${ic[g.t]}" alt=""><b>${FLOWERS[g.t].name} × ${g.n}</b></span>`).join('')}</div>
-      <p class="label-sm">點一顆寶石，再點旁邊的寶石就能交換；三顆一樣排成一直線就會消掉。</p>`, [['go', '開始 ▶']]).then(() => boot(L));
+      <p class="label-sm">點一顆寶石，再點旁邊的寶石就能交換；三顆一樣排成一直線就會消掉。</p>`, [['lv', '選關'], ['go', '開始 ▶']]).then(k => k === 'lv' ? levels() : boot(L));
   }
   function boot(L) {
     if (game) { game.destroy(true); game = null; }
@@ -290,11 +309,11 @@
     const sc = scene(); if (sc) sc.canMove = false;
     const d = m3data(), lv = st.L.lv;
     if (!win) {
-      const btns = st.extra > 0 ? [['more', '免費加 5 步'], ['retry', '再試一次'], ['town', '回樂活小鎮']] : [['retry', '再試一次'], ['town', '回樂活小鎮']];
+      const btns = st.extra > 0 ? [['lv', '選關'], ['more', '免費加 5 步'], ['retry', '再試一次']] : [['lv', '選關'], ['retry', '再試一次']];
       ctx.speak('ru', st.extra > 0 ? '差一點點！送你五步，再試試看。' : '沒關係，再來一次就會了。');
       return intro(`<h2>步數用完了</h2><p class="m3-big">還差 ${st.need.filter(g => g.n > 0).map(g => `${FLOWERS[g.t].name} ${g.n} 朵`).join('、')}</p>`, btns).then(k => {
         if (k === 'more') { st.extra--; st.moves += 5; st.over = false; hud(); root.querySelector('#m3-ov').classList.remove('show'); if (sc) sc.ready(); }
-        else if (k === 'retry') startLevel(lv); else close();
+        else if (k === 'retry') startLevel(lv); else levels();
       });
     }
     const stars = st.moves >= Math.ceil(st.L.moves * 0.4) ? 3 : st.moves >= Math.ceil(st.L.moves * 0.15) ? 2 : 1;
@@ -310,7 +329,7 @@
     hud();
     intro(`<h2>過關！</h2><div class="m3-stars">${'★'.repeat(stars)}<span>${'★'.repeat(3 - stars)}</span></div>
       <p class="m3-big">${coins > 0 ? `獲得 <b>${coins}</b> 銀幣${first ? '（首次過關 +30）' : ''}` : `今天樂坊的銀幣已經領滿 ${DAY_CAP} 了，明天再來`}</p>${notes ? `<div class="m3-notes">${notes}</div>` : ''}`,
-      [['town', '回樂活小鎮'], ['next', `第 ${lv + 1} 關 ▶`]]).then(k => k === 'next' ? startLevel(lv + 1) : close());
+      [['lv', '選關'], ['next', `第 ${lv + 1} 關 ▶`]]).then(k => k === 'next' ? startLevel(lv + 1) : levels());
   }
   function intro(html, btns) {
     return new Promise(res => {

@@ -1414,3 +1414,15 @@ body.land .mode-seg button{padding:6px 8px}
 .bm-hall .hall-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:none}
 .bm-hall .hall-actions #bh-quick{grid-column:1/-1;min-height:64px;font-size:1.2em}
 .bm-hall .hall-actions .btn-pass{min-height:52px;writing-mode:horizontal-tb}
+/* v55 導覽：每頁都有「繼續／上一層／logo 回小鎮」 */
+.m3-card{position:relative}
+.m3-x{position:absolute;top:8px;right:8px;min-height:40px;padding:0 12px;border-radius:20px;border:2px solid #d8c08a;background:#fff;color:#6b5236;font-weight:700;font-size:calc(var(--fs,18px)*.8)}
+.m3-x+h2{margin-top:34px}
+#go-eb,#go-ea,#xq-eb,#xq-ea{flex:1}
+.m3-levels{max-height:calc(100dvh - 90px);overflow:auto}
+.m3-lvgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+.m3-lvgrid button{min-height:64px;border-radius:14px;border:2px solid #e8d3a0;background:#fff6e0;color:#4a3216;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:1.1em}
+.m3-lvgrid button small{color:#e0a100;font-size:.75em;min-height:1em}
+.m3-lvgrid button.cur{border-color:#e0a100;background:#fff3c4;box-shadow:0 0 0 3px rgba(224,161,0,.3)}
+.m3-lvgrid button:disabled{opacity:.45}
+.m3-x~.xq-mhead{margin-top:34px}
