@@ -1463,3 +1463,19 @@ body.land .mode-seg button{padding:6px 8px}
 .pz-panel .label-sm{color:#7a5534}
 .xq-place button{white-space:normal;min-width:0}
 .xq-place button small{display:block;line-height:1.3}
+/* v62 棋館：開桌後在大廳等人；真人對局頂端不撐破畫面 */
+.bm-mine{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#e8f5e9;border:2px solid #66bb6a;border-radius:14px;padding:10px 12px;margin-bottom:10px;font-weight:700}
+.bm-mine .btn-pass{margin-left:auto;min-height:44px}
+.go-hud{min-width:0;max-width:min(600px,100%)}
+.go-hud .go-opp{flex:1 1 auto;min-width:0}
+.go-hud .go-opp>div{min-width:0}
+.go-hud .go-opp b,.go-hud .go-opp small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.go-hud .go-turn{flex:0 1 auto;max-width:48%;min-width:0}
+.go-scr,.xq-scr{overflow-x:hidden}
+/* v62 麻將頂欄：加了「← 麻將茶館」後窄螢幕不再把設定鈕擠出畫面 */
+html,body{overflow-x:hidden}
+.topbar{min-width:0;max-width:100vw}
+.topbar .topinfo{min-width:0;overflow:hidden;flex:1 1 auto;flex-wrap:nowrap}
+.topbar .icon-btn{flex:none}
+@media (max-width:760px){ .topbar .brand span{display:none} .tb-back{padding:0 10px;font-size:.85em} }
+@media (max-width:480px){ .topbar .pill.round{display:none} }

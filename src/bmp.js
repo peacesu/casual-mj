@@ -99,11 +99,12 @@
     if (!unsub) unsub = net.onCol('bt', rows => { tables = {}; rows.forEach(r => { tables[r.id] = r; }); render(); if (S.qm) qmScan(); });
     render();
   }
-  function closeHall() { scr().classList.remove('show'); stopQM(); H.showPlaza(); }
-  function hallBack() { scr().classList.remove('show'); stopQM(); closeDialog(); H.playAI(S.g, 'menu'); }   // 上一層：回該棋種的選單
+  async function dropLobby() { if (S.tid && S.lobby) { stopQM(); await leave(true, true); closeDialog(); } }
+  async function closeHall() { await dropLobby(); scr().classList.remove('show'); stopQM(); H.showPlaza(); }
+  async function hallBack() { await dropLobby(); scr().classList.remove('show'); stopQM(); closeDialog(); H.playAI(S.g, 'menu'); }   // 上一層：回該棋種的選單
 
   function render() {
-    const s = scr(); if (!s.classList.contains('show') || S.tid) return;
+    const s = scr(); if (!s.classList.contains('show') || (S.tid && !S.lobby)) return;
     const p = P(), g = S.g, G0 = GAMES[g];
     const ids = Array.from({ length: G0.n }, (_, i) => g + (i + 1));
     const rows = ids.map(id => Object.assign({ id }, tables[id] || {}));
@@ -112,7 +113,7 @@
     const card = t => {
       const st = tState(t), n = +t.id.slice(2);
       const seat = x => x && alive(x) ? `<div class="bm-seat"><img src="${avSrc(x.av)}" alt=""><b>${esc(x.nick)}</b><small>${esc(x.lv)}</small></div>` : '<div class="bm-seat empty"><span>空位</span></div>';
-      const btn = st === 'wait' ? (t.host.uid === net.uid ? '' : `<button class="btn-primary" data-join="${t.id}">入座對弈</button>`)
+      const btn = st === 'wait' ? (t.host.uid === net.uid ? `<button class="btn-pass" data-cancel="${t.id}">取消開桌</button>` : `<button class="btn-primary" data-join="${t.id}">入座對弈</button>`)
         : st === 'play' || st === 'over' ? `<button class="btn-pass" data-watch="${t.id}">👀 旁觀（${specCount(t)}/${SPEC_MAX}）</button>`
         : `<button class="btn-pass" data-open="${t.id}">在這桌開桌</button>`;
       return `<div class="tcard bm-card st-${st} ${st !== 'empty' ? 'z' + t.stake : ''}"><div class="tc-head"><b>${n} 號桌</b><span class="tc-st">● ${ST_TXT[st]}${t.qm && st === 'wait' ? '（配對中）' : ''}</span></div>
@@ -124,7 +125,8 @@
       <div class="bm-wrap">
       <div class="wk-tabs bm-tabs">${Object.entries(GAMES).map(([k, x]) => `<button data-g="${k}" class="${g === k ? 'on' : ''}">${x.icon} ${x.name}</button>`).join('')}</div>
       <div class="bm-me"><img src="${avSrc(p.avatar)}" alt=""><div><b>${esc(p.nickname || '我')}</b><small>${G0.name}・${esc(lvText(g, p))}</small></div>${stakeBd(band)}</div>
-      <div class="hall-actions"><button class="btn-primary btn-big" id="bh-quick">⚡ 快速配對</button><button class="btn-pass" id="bh-open">＋ 自己開桌</button>${g === 'xq' ? '<button class="btn-pass" id="bh-rank">🏆 排行</button>' : ''}</div>
+      ${S.lobby && S.tid ? `<div class="bm-mine">🪑 你已在 <b>${+S.tid.slice(2)} 號桌</b>開桌，等對手入座；有人坐下會自動開始。<button class="btn-pass" id="bh-mine">取消開桌</button></div>` : ''}
+      <div class="hall-actions" ${S.lobby && S.tid ? 'hidden' : ''}><button class="btn-primary btn-big" id="bh-quick">⚡ 快速配對</button><button class="btn-pass" id="bh-open">＋ 自己開桌</button>${g === 'xq' ? '<button class="btn-pass" id="bh-rank">🏆 排行</button>' : ''}</div>
       <p class="label-sm bm-sub">在線 ${online} 人・你開桌的籌碼是 <b>${BAND_TXT[band] || band + ' 銀幣'}</b>・每步限時 3 分鐘</p>
       <div class="bm-grid">${rows.map(card).join('')}</div>
       <p class="label-sm">和棋退回籌碼；下棋中離開或斷線超過 1 分鐘算輸。旁觀的人看到的畫面會延遲 15 秒，也不能發言。</p></div>`;
@@ -137,6 +139,8 @@
     s.querySelectorAll('[data-join]').forEach(b => b.onclick = () => join(b.dataset.join));
     s.querySelectorAll('[data-watch]').forEach(b => b.onclick = () => watch(b.dataset.watch));
     s.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openTable(b.dataset.open));
+    s.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => { stopQM(); leave(true, true).then(() => { closeDialog(); render(); }); });
+    const mt = s.querySelector('#bh-mine'); if (mt) mt.onclick = () => { stopQM(); leave(true, true).then(() => { closeDialog(); render(); }); };
   }
 
   function canPay(stake) {
@@ -248,14 +252,25 @@
   // =====================================================================
   function enter(tid, role) {
     S.tid = tid; S.role = role; S.t = tables[tid] || null; S.hadGuest = role === 'guest'; S.seenOffer = 0; S.seenEmo = now(); S.endShown = null; S.waitAsked = 0; S.lastSync = '';
-    scr().classList.remove('show');
-    const g = tid.slice(0, 2), E = GAMES[g].eng();
-    const c = H.ctx(g);
-    E.online(c, engHooks(g, role));
+    // v62：桌長開桌後先留在棋館大廳等人（看得到其他桌、可取消），有人入座才進棋盤
+    S.lobby = role === 'host';
+    if (S.lobby) { scr().classList.add('show'); render(); }
+    else startBoard();
     if (S.sub) S.sub();
     S.sub = net.onDoc(tp(tid), t => onDoc(t));
     clearInterval(S.hb); S.hb = setInterval(heartbeat, HB_MS); heartbeat();
     clearInterval(S.tick); S.tick = setInterval(tick, 1000);
+  }
+  function startBoard() {
+    S.lobby = false;
+    scr().classList.remove('show');
+    const g = S.tid.slice(0, 2);
+    GAMES[g].eng().online(H.ctx(g), engHooks(g, S.role));
+  }
+  function toLobby() {          // 對手走了、改成等新對手：回大廳等
+    const e = E(); if (e) e.leaveOnline();
+    S.lobby = true; S.lastSync = ''; S.endShown = null; closeDialog();
+    scr().classList.add('show'); render();
   }
   function engHooks(g, role) {
     return {
@@ -278,6 +293,10 @@
     S.t = t;
     const e = E(), o = hooks();
     if (!t || (!t.host && !t.guest)) return bye('這一桌已經關了');
+    if (S.lobby) {
+      if (t.status === 'play' && t.guest) { stopQM(); closeDialog(); startBoard(); }
+      else { render(); return; }
+    }
     const hadGuest = S.hadGuest; S.hadGuest = !!t.guest;
     if (S.role === 'host' && t.guest && !hadGuest && t.status === 'play') { H.sound('tick'); bubble(`${t.guest.nick} 入座了，開始對弈！`); H.speak('ru', '有對手入座了，開始下棋吧。'); }
     // 我被移出（例如對手接任桌長時把我清掉）
@@ -376,6 +395,11 @@
     if (k) net.update(tp(S.tid), { [k + '.hb']: now() }).catch(() => {});
   }
   function tick() {
+    const t0 = S.t;
+    if (S.lobby && t0) {
+      if (S.role === 'host' && t0.status === 'wait' && !t0.guest && !t0.qm && !S.qm && now() - (t0.createdAt || now()) > WAIT_ASK_MS && S.waitAsked !== t0.createdAt) { S.waitAsked = t0.createdAt; askWait(); }
+      return;
+    }
     const t = S.t, o = hooks(); if (!t || !o) return;
     if (S.role === 'spec') { syncMoves(); }
     if (t.status === 'play' && !t.res && t.guest) {
@@ -554,7 +578,7 @@
       o.update(tp(tid), { host: me, guest: null, status: 'wait', red: null, moves: [], mts: [], res: null, offer: null, again: {}, gid: null, createdAt: now(), stake: bandOf(t.g, P()), qm: false });
       return true;
     }).catch(e => console.warn(e));
-    S.role = 'host'; S.waitAsked = 0;
+    S.role = 'host'; S.waitAsked = 0; toLobby();
   }
 
   // ---------- 離開 ----------
