@@ -1444,12 +1444,19 @@ body.land .mode-seg button{padding:6px 8px}
 .m3-lvgrid button.cur{border-color:#e0a100;background:#fff3c4;box-shadow:0 0 0 3px rgba(224,161,0,.3)}
 .m3-lvgrid button:disabled{opacity:.45}
 .m3-x~.xq-mhead{margin-top:34px}
+/* v56 麻將館導覽：牌桌左上「← 麻將茶館／茶館大廳」、學堂 logo＋上一層 */
+.tb-back{white-space:nowrap;min-height:44px;flex:none;font-weight:800}
+.acad-head{justify-content:flex-start;flex-wrap:wrap}
+.acad-head h2,.acad-head h3{flex:1;min-width:8em}
+.acad-logo{width:44px;height:44px;border-radius:12px;flex:none;box-shadow:0 2px 4px rgba(0,0,0,.15)}
+.acad-head .acad-back{white-space:nowrap}
 </style>
 </head>
 <body>
 <div id="app">
   <header class="topbar">
     <div class="brand"><img class="logo-mark home-logo" src="assets/logo-mark.webp" alt="回樂活小鎮" title="回樂活小鎮" role="button" tabindex="0"><span>麻將茶館<small>銀家 EnJoy・一起玩 才是贏家</small></span></div>
+    <button class="icon-btn tb-back" id="btn-back">← 麻將茶館</button>
     <div class="topinfo">
       <span class="pill round">今日 <b id="round-no">0/10</b> 局</span>
       <span class="pill">剩 <b id="wall-left">0</b> 張</span>
@@ -6319,6 +6326,7 @@ body.land .mode-seg button{padding:6px 8px}
 
   function render() {
     const P = game.players;
+    const bb = $('btn-back'); if (bb) { bb.textContent = MPON ? '← 茶館大廳' : '← 麻將茶館'; if (!bb.onclick) bb.onclick = tableBack; }
     $('round-no').textContent = `${Acc.roundsToday(profile)}/${dailyLimit()}`;
     $('wall-left').textContent = game.wall.length ? game.wallLeft() : '—';
     $('my-coins').textContent = P[0].coins;
@@ -7632,12 +7640,14 @@ body.land .mode-seg button{padding:6px 8px}
   function hostBubble(id, text) {
     return `<div class="host-row">${hostImg(id)}<div class="host-bub"><b>${AU.NPC[id].name}</b><span>${text}</span></div></div>`;
   }
+  const acadBack = () => document.querySelector('#scr-mjhome.show') ? '麻將茶館' : '牌桌';
+  const acadHead = (title, backId, backTxt) => `<div class="acad-head"><img class="home-logo acad-logo" src="assets/icon-192.png" alt="回樂活小鎮" title="回樂活小鎮" role="button" tabindex="0"><button class="btn-pass acad-back" id="${backId}">← ${backTxt}</button>${title}</div>`;
   function openAcademy() {
     if (running) return;
     const sc = $('scr-academy');
     const card = sc.querySelector('.acad-card');
     const today = profile && profile.academy.date === Acc.today() ? profile.academy.rewarded : {};
-    card.innerHTML = `<div class="acad-head"><h2>📖 麻將學堂</h2><button class="btn-pass" id="ac-close">回牌桌</button></div>
+    card.innerHTML = `${acadHead('<h2>📖 麻將學堂</h2>', 'ac-close', acadBack())}
       <div class="host-duo">
         <div class="hd-p"><div class="hd-bub">嗨！我是大東，認牌、算台交給我！</div><img src="assets/bodydong.webp" alt="大東哥"><b>大東哥</b></div>
         <div class="hd-p"><div class="hd-bub">我是小如，聽牌的訣竅我來教你。</div><img src="assets/bodyru.webp" alt="小如姐"><b>小如姐</b></div>
@@ -7681,7 +7691,7 @@ body.land .mode-seg button{padding:6px 8px}
       ${q.melds.length ? `<p class="q-lbl">亮出的牌</p><div class="q-melds">${q.melds.map(m => meldEl(m, 'xs').outerHTML).join('')}</div>` : ''}
       <p class="q-lbl">手牌（金框是胡的那張）</p>${handRow(q.hand, 'sm', q.winTile)}
       <p class="label-sm" style="color:#7a6550">只算牌型，不算莊家、花牌和風牌</p>`;
-    card.innerHTML = `<div class="acad-head"><h3>${L.name}　第 ${quiz.i + 1}/${L.n} 題</h3><button class="btn-pass" id="ac-back">離開</button></div>
+    card.innerHTML = `${acadHead(`<h3>${L.name}　第 ${quiz.i + 1}/${L.n} 題</h3>`, 'ac-back', L.daily ? acadBack() : '學堂目錄')}
       <div class="q-dots">${Array.from({ length: L.n }, (_, i) => `<span class="${i < quiz.i ? 'done' : i === quiz.i ? 'on' : ''}"></span>`).join('')}</div>
       ${hostBubble(L.host, q.kind === 'tile' ? '看清楚牌上的字和顏色，這是什麼牌呢？' : q.kind === 'tenpai' ? '手牌差一張就完成了，哪一張來了可以胡？' : '看看有哪些牌型，加起來是幾台？')}
       ${body}<div class="q-opts">${q.options.map((o, i) => `<button data-i="${i}">${o.k != null ? tileEl(o.k, 'xs').outerHTML : ''}<span>${o.label}</span></button>`).join('')}</div>
@@ -7736,7 +7746,7 @@ body.land .mode-seg button{padding:6px 8px}
       <p class="score-big">${c} / ${L.n}</p>
       ${reward ? `<p class="gift">學堂獎勵 <i class="coin"></i>+${reward} 銀幣</p>` : pass ? '<p class="label-sm">今天這課已經領過獎勵囉</p>' : `<p class="label-sm">答對 ${L.pass} 題就過關</p>`}
       ${nb.length ? badgeGainHTML(nb) : ''}
-      <div class="row-btns"><button class="btn-pass" id="ac-menu">學堂目錄</button><button class="btn-pass" id="ac-again">再練一次</button><button class="btn-primary" id="ac-play">回牌桌</button></div>`;
+      <div class="row-btns"><button class="btn-pass" id="ac-menu">學堂目錄</button><button class="btn-pass" id="ac-again">再練一次</button><button class="btn-primary" id="ac-play">回${acadBack()}</button></div>`;
     card.querySelector('#ac-menu').addEventListener('click', openAcademy);
     card.querySelector('#ac-again').addEventListener('click', () => startLesson(L.id));
     card.querySelector('#ac-play').addEventListener('click', closeAcademy);
@@ -7779,7 +7789,7 @@ body.land .mode-seg button{padding:6px 8px}
       ${got ? `<p class="gift">每日一題 <i class="coin"></i>+${got} 銀幣</p>` : ''}
       <p class="label-sm" style="text-align:center;color:#7a6550">目前等級：${QUIZ_LV[quizLevel()].name}｜連續答對 ${profile.quiz.streak} 題</p>
       ${nb.length ? badgeGainHTML(nb) : ''}
-      <div class="row-btns"><button class="btn-pass" id="dq-acad">去學堂練習</button><button class="btn-primary" id="dq-play">回牌桌</button></div>`;
+      <div class="row-btns"><button class="btn-pass" id="dq-acad">去學堂練習</button><button class="btn-primary" id="dq-play">回${acadBack()}</button></div>`;
     card.querySelector('#dq-acad').addEventListener('click', openAcademy);
     card.querySelector('#dq-play').addEventListener('click', closeAcademy);
     hostSay(Q.host, ok ? (up ? '太厲害了，明天升級囉！' : '答對了，明天再來動動腦！') : '沒關係，明天再來一題。');
@@ -8419,6 +8429,23 @@ body.land .mode-seg button{padding:6px 8px}
     if (!busy && !ui.resultShown) { ui.resultShown = true; reportErr(new Error('結算沒有出現'), 'watchdog'); showResultFallback({ type: 'draw' }); }
   }, 3000);
 
+  // ================= v56 牌桌左上「← 上一層」：自己玩回麻將茶館、多人連線回茶館大廳 =================
+  function tableBack() {
+    if (!profile) return;
+    const midRound = running && !ui.roundEnded && game.wall.length;
+    if (MPON) {
+      if (midRound && !confirm('這一局會由電腦幫你打完，輸贏照算。確定回茶館大廳嗎？')) return;
+      try { Promise.resolve(window.YJMP.leaveGame && window.YJMP.leaveGame()).then(() => { if (!document.querySelector('#scr-hall.show')) window.YJMP.openHall(); }); } catch (e) {}
+      return;
+    }
+    if (midRound && !confirm('這一局還沒打完，離開的話這局不算。確定回麻將茶館嗎？')) return;
+    if (running || game.wall.length) {
+      game.abort(); roundGen++; running = false; ui.roundEnded = true; ui.match = null; stopTimer();
+      ui.resolveTurn = null; ui.resolveClaim = null; ui.mode = 'idle'; ui.autoPlay = false; game.wall.length = 0;
+    }
+    ['ov-settings', 'ov-claim', 'ov-result', 'redpack', 'stage'].forEach(id => { const e = $(id); if (e) e.classList.remove('show'); });
+    soloMode = false; tick(700, .04); render(); showMjHome();
+  }
   // ================= v41 點銀家 logo 回樂活小鎮 =================
   function goHome() {
     if (!profile) return;
@@ -8573,7 +8600,7 @@ body.land .mode-seg button{padding:6px 8px}
     if (optional[cat.k]) opts.push(`<button class="st-opt ${!L[cat.k] ? 'on' : ''}" data-v="0"><span class="st-none">∅</span><small>${optional[cat.k]}</small></button>`);
     for (let n = 1; n <= AV.count(cat.k); n++) opts.push(`<button class="st-opt ${L[cat.k] === n ? 'on' : ''}" data-v="${n}"><img src="${AV.icon(cat.k, g, n)}" alt=""><small>${AV.name(cat.k, g, n)}</small></button>`);
     const chosen = AV.CATS.map(c => L[c.k] ? `<button class="st-chip ${c.k === cat.k ? 'on' : ''}" data-tab="${c.k}" title="${c.t}"><img src="${AV.icon(c.k, g, L[c.k])}" alt="${c.t}"></button>` : `<button class="st-chip empty ${c.k === cat.k ? 'on' : ''}" data-tab="${c.k}">${c.t.slice(0, 2)}</button>`).join('');
-    box.innerHTML = `<h2>🎨 我的造型</h2>
+    box.innerHTML = `${draft.edit ? `<div class="acad-head st-head"><img class="home-logo acad-logo" id="st-logo" src="assets/icon-192.png" alt="回樂活小鎮" role="button" tabindex="0"><button class="btn-pass acad-back" id="st-top-back">← 樂活小鎮</button><h2>🎨 我的造型</h2></div>` : '<h2>🎨 我的造型</h2>'}
       ${draft.note ? `<p class="st-note">${draft.note}</p>` : ''}
       <div class="st-top">
         <div class="st-fig"><img id="st-img" src="assets/fig${lay.head}.webp" alt="造型預覽"><small>${CHARS[lay.head]}${diff.length ? '・和你選的不同：' + diff.map(c => c.t).join('、') : '・✅ 完全符合'}</small></div>
@@ -8595,6 +8622,7 @@ body.land .mode-seg button{padding:6px 8px}
       renderStudio(box);
     }));
     box.querySelector('#st-photo').addEventListener('click', () => { draft.studio = false; draft.step = 1; renderCreate(); const c = $('create-card').querySelector('#c-cam-in'); AV.preload(); c && c.click(); });
+    ['#st-logo', '#st-top-back'].forEach(q => { const x = box.querySelector(q); if (x) x.addEventListener('click', e => { e.stopPropagation(); box.querySelector('#st-back').click(); }); });
     box.querySelector('#st-back').addEventListener('click', () => {
       if (draft.edit) { draft.edit = false; draft.studio = false; $('scr-create').classList.remove('show'); showPlaza(); return; }
       draft.studio = false; renderCreate();

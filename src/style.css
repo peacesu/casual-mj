@@ -1426,3 +1426,9 @@ body.land .mode-seg button{padding:6px 8px}
 .m3-lvgrid button.cur{border-color:#e0a100;background:#fff3c4;box-shadow:0 0 0 3px rgba(224,161,0,.3)}
 .m3-lvgrid button:disabled{opacity:.45}
 .m3-x~.xq-mhead{margin-top:34px}
+/* v56 麻將館導覽：牌桌左上「← 麻將茶館／茶館大廳」、學堂 logo＋上一層 */
+.tb-back{white-space:nowrap;min-height:44px;flex:none;font-weight:800}
+.acad-head{justify-content:flex-start;flex-wrap:wrap}
+.acad-head h2,.acad-head h3{flex:1;min-width:8em}
+.acad-logo{width:44px;height:44px;border-radius:12px;flex:none;box-shadow:0 2px 4px rgba(0,0,0,.15)}
+.acad-head .acad-back{white-space:nowrap}
