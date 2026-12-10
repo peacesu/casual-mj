@@ -1445,3 +1445,21 @@ body.land .mode-seg button{padding:6px 8px}
 .tile.fl6 .fl-pic{background-image:url(assets/mj/fl_zhu.webp)}.tile.fl7 .fl-pic{background-image:url(assets/mj/fl_ju.webp)}
 .tile.xs .fl-pic,.tile.xs.flower .h{font-size:calc(var(--w)*.4)}
 .center,.me,body.compact.playing .felt,body.land .felt{background:#1d6a4a url(assets/mj/felt.webp) center/cover;border-style:solid;border-width:10px;border-image:url(assets/mj/frame.webp) 36 stretch;border-radius:0;box-shadow:0 6px 14px rgba(60,35,10,.35)}
+/* v61 背包與商城 */
+.bag-bar{display:flex;align-items:center;gap:10px;margin:4px 0 10px;font-weight:700}
+.bag-bar i{flex:1;height:12px;border-radius:6px;background:linear-gradient(90deg,#e0a100 var(--p),#f1e4c6 var(--p))}
+.bag-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.bag-it{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:86px;border-radius:12px;border:2px solid #e0a100;background:#fff6dc;color:#4a3216;padding:4px}
+.bag-it b{font-size:.72em;line-height:1.15;text-align:center}.bag-it small{font-size:.68em;color:#7a5534}
+.bag-ic{font-size:1.8em;line-height:1}
+.bag-empty{min-height:86px;border-radius:12px;border:2px dashed #e6d4ad;background:rgba(255,255,255,.4)}
+.shop-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.shop-top .shop-coins{margin:0}.shop-bag{min-height:44px}
+.shop-tabs{margin:8px 0}
+.shop-card.item{align-items:center}.shop-ic{font-size:2.4em;width:64px;text-align:center;flex:none}
+.xq-bagbtn{margin-top:8px;width:100%;min-height:46px}
+@media (max-width:420px){.bag-grid{grid-template-columns:repeat(4,1fr)}}
+.pz-panel .row-btns.sh-foot{flex-wrap:wrap}
+.pz-panel .label-sm{color:#7a5534}
+.xq-place button{white-space:normal;min-width:0}
+.xq-place button small{display:block;line-height:1.3}

@@ -218,7 +218,7 @@
   const Acc = window.YJAccount;
   let profile = null;
   game.players[0].coins = 0;
-  const KIND_TXT = { quiz: '每日一題', mission: '牌型任務', arena: '節慶擂台過關', match: '一圈賽名次獎勵', badge: '勳章獎勵', redpack: '福氣紅包', academy: '學堂獎勵', newbie: '新手禮', m3: '消消樂坊', go: '五子棋', xq: '榕樹象棋', xqticket: '象棋跳級券', xqpvp: '象棋真人對弈', gopvp: '五子棋真人對弈', sign: '連續簽到加碼', fest: '節慶任務', lvup: '升級禮', shop: '商店', daily: '每日簽到', aid: '麻將館補滿 300', win: '胡牌', self: '自摸', deal: '放槍', paid: '被自摸', other: '別家胡', draw: '流局' };
+  const KIND_TXT = { quiz: '每日一題', mission: '牌型任務', arena: '節慶擂台過關', match: '一圈賽名次獎勵', badge: '勳章獎勵', redpack: '福氣紅包', academy: '學堂獎勵', newbie: '新手禮', m3: '消消樂坊', go: '五子棋', xq: '榕樹象棋', xqticket: '象棋跳級券', sell: '賣回商城', xqpvp: '象棋真人對弈', gopvp: '五子棋真人對弈', sign: '連續簽到加碼', fest: '節慶任務', lvup: '升級禮', shop: '商店', daily: '每日簽到', aid: '麻將館補滿 300', win: '胡牌', self: '自摸', deal: '放槍', paid: '被自摸', other: '別家胡', draw: '流局' };
 
   // ---------- 事件 ----------
   function onEvent(type, d) {
@@ -840,7 +840,7 @@
           <details class="fold sm"><summary>帳號資料</summary><small>玩家編號 ${profile ? profile.playerId : ''}｜${profile ? PROVIDER_TXT[profile.provider] || '' : ''} 登入</small></details></div>
       </div>
       ${lvPanelHTML()}
-      <div class="acct-2btn"><button class="btn-pass" id="btn-records">📒 我的紀錄</button><button class="btn-pass" id="btn-report">🙋 客服回報</button></div>
+      <div class="acct-2btn"><button class="btn-pass" id="btn-bag">🎒 我的背包</button><button class="btn-pass" id="btn-records">📒 我的紀錄</button><button class="btn-pass" id="btn-report">🙋 客服回報</button></div>
       <button class="acct-switch" id="btn-logout"${running ? ' disabled' : ''}>切換帳號</button>
       <div class="row-btns sh-foot"><button class="btn-primary" id="btn-close-set">回到小鎮</button></div>`
     : M3S ? `<div class="pz-phead"><h2>✨ 樂坊設定</h2>${xBtn()}</div>
@@ -920,6 +920,7 @@
     sh.querySelector('#btn-open')?.addEventListener('click', () => saveOpen(oi.value));
     sh.querySelector('#btn-open-try')?.addEventListener('click', () => { setMyVoice(); AU.speakAs('me', oi.value || DEFAULT_OPEN, settings.voice); });
     sh.querySelector('#btn-records')?.addEventListener('click', () => { $('ov-settings').classList.remove('show'); showRecords(); });
+    sh.querySelector('#btn-bag')?.addEventListener('click', () => { $('ov-settings').classList.remove('show'); showBag('me'); });
     const rpb = sh.querySelector('#btn-report'); if (rpb) rpb.addEventListener('click', () => { $('ov-settings').classList.remove('show'); openReport(); });
     sh.querySelector('#btn-install')?.addEventListener('click', () => { $('ov-settings').classList.remove('show'); installApp(); });
     sh.querySelector('#btn-logout')?.addEventListener('click', () => {
@@ -2216,16 +2217,20 @@
       sound: kind => { if (kind === 'stone') tick(320, .09); else if (kind === 'cap') { tick(260, .1); setTimeout(() => tick(520, .07), 90); } else if (kind === 'no') tick(200, .06); else tick(700, .03); },
       onEnd: ({ win, step, dan }) => { const nb = []; if (step) tryAward('xqstep', nb); if (dan) tryAward('xqdan' + dan, nb); return chessEnd(win, 8, 6, nb); },
       spend: amt => { if (profile.coins < amt) return false; Acc.grant(profile, -amt, 'xqticket'); P0sync(); Acc.save(profile); return true; },
+      tickets: () => ({ 20: invCount('xqt20'), 10: invCount('xqt10') }),
+      useTicket: p => { const ok = invTake('xqt' + p, 1); if (ok) { P0sync(); Acc.save(profile); } return ok; },
+      buyTicket: p => buyItem('xqt' + p),
+      bag: () => showBag('xq'),
       settings: () => showSettings('m3'),
       onExit: () => showPlaza(),
       pvp: () => openBoardHall('xq'),
     };
   }
-  function openXiangqi() {
+  function openXiangqi(showPlace) {
     if (!window.YJXiangqi || !profile) return;
     setScene('m3');
     $('scr-plaza').classList.remove('show');
-    window.YJXiangqi.open(xqCtx());
+    window.YJXiangqi.open(xqCtx(), showPlace ? { place: true } : undefined);
   }
 
   // ================= v35 等級制度：樂活等級（平台）＋茶館稱號（麻將） =================
@@ -2313,6 +2318,103 @@
   const xBtn = () => '<button class="sh-x" aria-label="關閉">✕</button>';
   document.addEventListener('click', e => { const x = e.target.closest('.sh-x'); if (!x) return; const ov = x.closest('.overlay,.ov-block'); if (ov) ov.classList.remove('show'); tick(600, .03); });
 
+  // ================= v61 背包與道具：每樣道具佔格不同，背包滿了放公寓儲藏室（公寓 Lv5 開啟） =================
+  const ITEMS = {
+    xqt20: { name: '象棋跳級券・20 級', icon: '🎫', cat: 'tool', size: 1, stack: 10, price: 50, desc: '在榕樹象棋「級位檢測」直接挑戰 20 級（第 11 關）。贏了升為 20 級，輸了券會用掉。' },
+    xqt10: { name: '象棋跳級券・10 級', icon: '🎟️', cat: 'tool', size: 1, stack: 10, price: 100, desc: '在榕樹象棋「級位檢測」直接挑戰 10 級（第 21 關）。贏了升為 10 級，輸了券會用掉。' },
+    gfruit: { name: '水果禮盒', icon: '🍎', cat: 'gift', size: 1, stack: 5, price: 20, nosell: 1, soon: 1, desc: '送給鄰居，放在對方茶几上 3 天，溫馨度 +5。' },
+    gflower: { name: '花束', icon: '💐', cat: 'gift', size: 1, stack: 5, price: 30, nosell: 1, soon: 1, desc: '送給鄰居，插在對方花瓶 7 天，溫馨度 +8。' },
+    gcat: { name: '招財貓', icon: '🐱', cat: 'gift', size: 1, stack: 1, price: 60, nosell: 1, soon: 1, desc: '送給鄰居的小擺飾，可以永久擺在公寓裡。' },
+    gframe: { name: '全家福相框', icon: '🖼️', cat: 'gift', size: 1, stack: 1, price: 50, nosell: 1, soon: 1, desc: '送給鄰居的小擺飾，可以永久擺在公寓裡。' },
+  };
+  const BAG_BASE = 20, BAG_MAX = 60, BAG_STEP = 10, SELL_RATE = .3;
+  const bagPrice = n => 100 * (n + 1);                // 第 1 次擴充 100、第 2 次 200…
+  function inv() {
+    if (!profile) return null;
+    const v = profile.inv && typeof profile.inv === 'object' ? profile.inv : (profile.inv = {});
+    v.bag = v.bag || {}; v.store = v.store || {};
+    if (!v.bagCap) v.bagCap = BAG_BASE;
+    if (v.storeCap == null) v.storeCap = 0;          // 公寓開啟（Lv5）時給 20 格
+    return v;
+  }
+  const cellsOf = (id, n) => { const it = ITEMS[id]; return it ? it.size * Math.ceil(n / it.stack) : 0; };
+  const usedCells = box => Object.keys(box).reduce((a, id) => a + cellsOf(id, box[id]), 0);
+  const fits = (box, cap, id, n) => usedCells(box) - cellsOf(id, box[id] || 0) + cellsOf(id, (box[id] || 0) + n) <= cap;
+  function invCount(id) { const v = inv(); return v ? (v.bag[id] || 0) + (v.store[id] || 0) : 0; }
+  // 放進背包；背包放不下改放儲藏室；都放不下回傳 null
+  function invAdd(id, n = 1) {
+    const v = inv(); if (!v || !ITEMS[id]) return null;
+    if (fits(v.bag, v.bagCap, id, n)) { v.bag[id] = (v.bag[id] || 0) + n; return 'bag'; }
+    if (v.storeCap && fits(v.store, v.storeCap, id, n)) { v.store[id] = (v.store[id] || 0) + n; return 'store'; }
+    return null;
+  }
+  function invTake(id, n = 1) {
+    const v = inv(); if (!v || invCount(id) < n) return false;
+    let left = n;
+    for (const box of [v.bag, v.store]) { const k = Math.min(left, box[id] || 0); if (k) { box[id] -= k; left -= k; if (!box[id]) delete box[id]; } }
+    return true;
+  }
+  function payCoins(amt, kind) {
+    if (profile.coins < amt) return false;
+    profile.coins -= amt; if (game.players[0]) game.players[0].coins = profile.coins;
+    (profile.history = profile.history || []).unshift({ t: Date.now(), kind, delta: -amt });
+    return true;
+  }
+  function buyItem(id, n = 1) {
+    const it = ITEMS[id]; if (!it) return false;
+    const cost = it.price * n;
+    if (profile.coins < cost) { toast('銀幣不夠喔'); return false; }
+    const v = inv();
+    if (!fits(v.bag, v.bagCap, id, n) && !(v.storeCap && fits(v.store, v.storeCap, id, n))) { toast(v.storeCap ? '背包和儲藏室都滿了，先整理一下或擴充空間' : '背包滿了，可以先賣掉不用的東西，或在商城擴充背包'); return false; }
+    payCoins(cost, 'shop');
+    const where = invAdd(id, n);
+    P0sync(); Acc.save(profile); refreshCoinsAll(); tick(880, .06);
+    toast(`買好了！「${it.name}」放進${where === 'bag' ? '背包' : '公寓儲藏室'}`);
+    return true;
+  }
+  function sellItem(id) {
+    const it = ITEMS[id]; if (!it || it.nosell || !invTake(id, 1)) return false;
+    const got = Math.floor(it.price * SELL_RATE);
+    Acc.grant(profile, got, 'sell'); P0sync(); Acc.save(profile); refreshCoinsAll(); tick(700, .04);
+    toast(`賣掉一個「${it.name}」，拿回 ${got} 銀幣`);
+    return true;
+  }
+  function bagBar(v) { const u = usedCells(v.bag); return `<div class="bag-bar"><span>🎒 背包 <b>${u}</b>／${v.bagCap} 格</span><i style="--p:${Math.min(100, u / v.bagCap * 100)}%"></i></div>`; }
+  // 背包畫面；from：'plaza'｜'me'｜'shop'｜'xq'（決定「上一層」回哪裡）
+  function showBag(from = 'plaza') {
+    const v = inv(); if (!v) return;
+    const sh = $('result-sheet'); sh.classList.add('pz-panel');
+    const backTxt = { plaza: '回到小鎮', me: '回玩家資料', shop: '回商城', xq: '回象棋' }[from] || '回到小鎮';
+    const ids = Object.keys(v.bag).filter(id => ITEMS[id] && v.bag[id] > 0);
+    const used = usedCells(v.bag);
+    const cards = ids.map(id => { const it = ITEMS[id], n = v.bag[id]; return `<button class="bag-it" data-it="${id}" style="grid-column:span ${Math.min(it.size, 4)}"><span class="bag-ic">${it.icon}</span><b>${it.name}</b><small>×${n}・佔 ${cellsOf(id, n)} 格</small></button>`; }).join('');
+    const empty = Math.max(0, v.bagCap - used);
+    sh.innerHTML = `<div class="pz-phead"><h2>🎒 我的背包</h2>${fontBtnHTML()}${xBtn()}</div>
+      ${bagBar(v)}
+      <div class="bag-grid">${cards}${Array.from({ length: Math.min(empty, 40) }, () => '<span class="bag-empty"></span>').join('')}</div>
+      ${ids.length ? '' : '<p class="label-sm">背包還是空的。在商城買的道具會放在這裡。</p>'}
+      <p class="label-sm">每樣東西佔的格子不同；背包滿了，${v.storeCap ? '會改放到公寓儲藏室' : '可以賣掉不用的東西，或在商城擴充（公寓在樂活 Lv5 開放後還有儲藏室）'}。</p>
+      <div class="row-btns sh-foot"><button class="btn-pass" id="bag-shop">🛍️ 去商城</button><button class="btn-primary" id="bag-back">${backTxt}</button></div>`;
+    bindFontBtn(sh);
+    const back = () => { if (from === 'shop') return showShop(); if (from === 'me') { $('ov-result').classList.remove('show'); return showSettings('platform'); } $('ov-result').classList.remove('show'); if (from === 'xq' && window.YJXiangqi) window.YJXiangqi.refreshChooser && window.YJXiangqi.refreshChooser(); };
+    sh.querySelector('#bag-back').addEventListener('click', back);
+    sh.querySelector('#bag-shop').addEventListener('click', () => showShop('tool'));
+    sh.querySelectorAll('[data-it]').forEach(b => b.addEventListener('click', () => itemSheet(b.dataset.it, from)));
+    $('ov-result').classList.add('show');
+  }
+  function itemSheet(id, from) {
+    const it = ITEMS[id], n = invCount(id), sh = $('result-sheet');
+    const canUse = id === 'xqt20' || id === 'xqt10';
+    sh.innerHTML = `<div class="pz-phead"><h2>${it.icon} ${it.name}</h2>${xBtn()}</div>
+      <p class="m3-big">你有 <b>${n}</b> 個・每個佔 ${it.size} 格${it.stack > 1 ? `（同一格最多疊 ${it.stack} 個）` : ''}</p>
+      <p>${it.desc}</p>
+      ${it.nosell ? '<p class="label-sm">禮物不能賣回商城。</p>' : `<p class="label-sm">賣回商城可拿回 ${Math.floor(it.price * SELL_RATE)} 銀幣（原價 3 成）。</p>`}
+      <div class="row-btns sh-foot"><button class="btn-pass" id="it-back">← 回背包</button>${it.nosell ? '' : '<button class="btn-pass" id="it-sell">賣掉 1 個</button>'}${canUse ? '<button class="btn-primary" id="it-use">去使用 ▶</button>' : ''}</div>`;
+    sh.querySelector('#it-back').addEventListener('click', () => showBag(from));
+    const sl = sh.querySelector('#it-sell'); if (sl) sl.addEventListener('click', () => { if (!confirm(`賣掉 1 個「${it.name}」，拿回 ${Math.floor(it.price * SELL_RATE)} 銀幣？`)) return; sellItem(id); invCount(id) ? itemSheet(id, from) : showBag(from); });
+    const us = sh.querySelector('#it-use'); if (us) us.addEventListener('click', () => { $('ov-result').classList.remove('show'); $('ov-settings').classList.remove('show'); if (from === 'xq' && window.YJXiangqi && window.YJXiangqi.refreshChooser) return window.YJXiangqi.refreshChooser(true); openXiangqi(true); });
+  }
+
   // ================= v37 商店：節慶背景租借 =================
   // 每個背景：價格（銀幣）、販售期間、到期日（到期自動換回原本的小鎮）
   const BGS = [
@@ -2331,8 +2433,11 @@
   }
   function bgSrc() { const b = bgState(); return (BGS.find(x => x.id === b.use) || BGS[0]).src; }
   const onSale = it => { if (!it.sellFrom) return true; const md = Acc.today().slice(5); return md >= it.sellFrom && md <= it.sellTo; };
-  function showShop() {
-    const b = bgState(), sh = $('result-sheet'); sh.classList.add('pz-panel');
+  let shopTab = 'tool';
+  const SHOP_TABS = [['tool', '🎫 道具'], ['gift', '🎁 禮物'], ['space', '🎒 空間'], ['fest', '🎄 節慶']];
+  function showShop(tab) {
+    if (tab) shopTab = tab;
+    const b = bgState(), v = inv(), sh = $('result-sheet'); sh.classList.add('pz-panel');
     const card = it => {
       const own = it.id === 'base' || b.own[it.id], using = b.use === it.id;
       const exp = b.own[it.id] ? `可用到 ${b.own[it.id].slice(0, 4)}/${+b.own[it.id].slice(5, 7)}/${+b.own[it.id].slice(8)} 零時前` : '';
@@ -2343,17 +2448,43 @@
         <small>${it.id === 'base' ? '平常的小鎮，免費' : `${it.price} 銀幣・用到隔年 1/1`}</small>${exp ? `<small class="shop-exp">${exp}</small>` : ''}
         ${it.id === 'base' ? '' : `<details class="fold sm"><summary>詳情</summary><small>${it.note}。租到隔年 1/1 零時，到期自動換回原本的小鎮。</small></details>`}</div>${btn}</div>`;
     };
-    sh.innerHTML = `<div class="pz-phead"><h2>🛍️ 商店</h2>${fontBtnHTML()}${xBtn()}</div>
-      <p class="label-sm shop-coins">我的銀幣 <i class="coin"></i><b>${profile.coins}</b></p>
-      <div class="shop-sec">🎄 節慶背景</div>${BGS.map(card).join('')}
+    const itemCard = id => { const it = ITEMS[id], n = invCount(id);
+      return `<div class="shop-card item"><span class="shop-ic">${it.icon}</span><div class="shop-info"><b>${it.name}</b><small>${it.desc}</small><small class="shop-exp">佔 ${it.size} 格${n ? `・已有 ${n} 個` : ''}</small></div>
+        ${it.soon ? '<button class="btn-pass" disabled>公寓開放後上架</button>' : `<button class="btn-primary" data-item="${id}"><i class="coin"></i>${it.price} 購買</button>`}</div>`; };
+    let body = '';
+    if (shopTab === 'tool') body = Object.keys(ITEMS).filter(id => ITEMS[id].cat === 'tool').map(itemCard).join('');
+    else if (shopTab === 'gift') body = `<p class="label-sm">到鄰居的公寓參訪時送禮。銀家公寓在樂活 Lv5 開放後，禮物就會上架。</p>` + Object.keys(ITEMS).filter(id => ITEMS[id].cat === 'gift').map(itemCard).join('');
+    else if (shopTab === 'space') {
+      const nb = (v.bagCap - BAG_BASE) / BAG_STEP, maxed = v.bagCap >= BAG_MAX;
+      body = `<div class="shop-card item"><span class="shop-ic">🎒</span><div class="shop-info"><b>背包擴充 +${BAG_STEP} 格</b><small>目前 ${v.bagCap} 格，最多 ${BAG_MAX} 格；每次擴充價格會往上加。</small></div>
+        ${maxed ? '<button class="btn-pass" disabled>已經最大</button>' : `<button class="btn-primary" id="buy-bag"><i class="coin"></i>${bagPrice(nb)} 擴充</button>`}</div>
+        <div class="shop-card item"><span class="shop-ic">🏠</span><div class="shop-info"><b>公寓空間（客廳、儲藏室）</b><small>樂活 Lv5 開放銀家公寓後，可以在這裡買更大的客廳和儲藏室。</small></div><button class="btn-pass" disabled>公寓開放後上架</button></div>`;
+    } else body = BGS.map(card).join('');
+    sh.innerHTML = `<div class="pz-phead"><h2>🛍️ 商城</h2>${fontBtnHTML()}${xBtn()}</div>
+      <div class="shop-top"><span class="shop-coins">我的銀幣 <i class="coin"></i><b>${profile.coins}</b></span><button class="btn-pass shop-bag" id="shop-bag">🎒 背包 ${usedCells(v.bag)}／${v.bagCap}</button></div>
+      <div class="wk-tabs shop-tabs">${SHOP_TABS.map(([k, n]) => `<button data-stab="${k}" class="${shopTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      ${body}
       <div class="row-btns sh-foot"><button class="btn-primary" id="shop-close">回到小鎮</button></div>`;
     bindFontBtn(sh);
+    sh.querySelectorAll('[data-stab]').forEach(x => x.addEventListener('click', () => { tick(700, .03); showShop(x.dataset.stab); sh.scrollTop = 0; }));
+    sh.querySelector('#shop-bag').addEventListener('click', () => showBag('shop'));
+    sh.querySelectorAll('[data-item]').forEach(x => x.addEventListener('click', () => {
+      const id = x.dataset.item, it = ITEMS[id];
+      if (!confirm(`用 ${it.price} 銀幣買 1 個「${it.name}」？`)) return;
+      if (buyItem(id)) showShop();
+    }));
+    const bb = sh.querySelector('#buy-bag'); if (bb) bb.addEventListener('click', () => {
+      const nb = (v.bagCap - BAG_BASE) / BAG_STEP, price = bagPrice(nb);
+      if (profile.coins < price) return toast('銀幣不夠喔');
+      if (!confirm(`用 ${price} 銀幣把背包擴充到 ${v.bagCap + BAG_STEP} 格？`)) return;
+      payCoins(price, 'shop'); v.bagCap += BAG_STEP; P0sync(); Acc.save(profile); refreshCoinsAll(); tick(880, .06);
+      toast(`背包變大了！現在有 ${v.bagCap} 格`); showShop();
+    });
     sh.querySelectorAll('[data-buy]').forEach(x => x.addEventListener('click', () => {
       const it = BGS.find(y => y.id === x.dataset.buy);
       if (profile.coins < it.price) return toast('銀幣不夠喔');
       if (!confirm(`用 ${it.price} 銀幣租用「${it.name}」背景，到隔年 1/1 零時？`)) return;
-      profile.coins -= it.price; if (game.players[0]) game.players[0].coins = profile.coins;
-      (profile.history = profile.history || []).unshift({ t: Date.now(), kind: 'shop', delta: -it.price });
+      payCoins(it.price, 'shop');
       b.own[it.id] = bgExpire(Acc.today()); b.use = it.id; P0sync(); Acc.save(profile);
       tick(880, .06); AU.speakAs('dong', '換上新背景囉，聖誕快樂！', settings.voice, false);
       showShop(); refreshPlazaBg();

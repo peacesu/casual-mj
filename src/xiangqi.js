@@ -467,7 +467,7 @@
       <tr><td><i class="r">俥</i><i>車</i></td><td>直線走、不限格數</td></tr><tr><td><i class="r">炮</i><i>包</i></td><td>直線走、吃子要隔一個子</td></tr>
       <tr><td><i class="r">兵</i><i>卒</i></td><td>往前一格，過河後可左右</td></tr></table>`, [['ok', '知道了']]).then(() => chooser());
   }
-  function chooser() {
+  function chooser(openPlace) {
     const d = xdata(), nx = nextLv(d);
     let me = (ctx.profile.xqLast && ctx.profile.xqLast.me) || 1;
     const ov = root.querySelector('#xq-ov');
@@ -486,7 +486,7 @@
           <small>共 30 關，一關贏一盤就升一級：第 1 關是 30 級，第 30 關是 1 級。已過 ${passed} 關。</small></div></div>
         <div class="xq-track" aria-label="30 關進度">${dots}</div>
         ${done ? `<button class="btn-primary xq-go" data-k="ms">🏆 切磋賽：挑戰歷代名家 ▶<small>${DAN[d.dan || 0] || '尚未入段'}・已勝 ${Object.keys(d.ms.beat).length}/15 位</small></button>` : `<button class="btn-primary xq-go" data-k="go">第 ${stage(nx)} 關：挑戰 ${nx} 級 ▶<small>對手是 ${nx} 級電腦，贏了升為 ${nx} 級・首勝 +${prizeFor(nx)} 銀幣</small></button>`}
-        ${place.length ? `<details class="fold"><summary>已經會下棋？可以跳關定級</summary><div class="xq-place">${place.map(p => { const f = forfeit(d.grade == null ? 30 : d.grade - 1, p); return `<button class="btn-pass" data-place="${p}">跳到第 ${stage(p)} 關（${p} 級）<br><small>跳級券 ${TICKET[p]} 銀幣・放棄前面首勝 ${f} 銀幣</small></button>`; }).join('')}</div><small>每次挑戰用掉一張跳級券；贏了直接升為該級，輸了要再買券。只有一關一關打完、沒跳關的人，能拿到「一步一腳印」勳章。</small></details>` : ''}
+        ${place.length ? `<details class="fold" ${openPlace ? 'open' : ''}><summary>已經會下棋？可以跳關定級</summary><div class="xq-place">${place.map(p => { const f = forfeit(d.grade == null ? 30 : d.grade - 1, p), have = ctx.tickets ? ctx.tickets()[p] : 0; return `<button class="btn-pass" data-place="${p}">跳到第 ${stage(p)} 關（${p} 級）<br><small>${have ? `🎫 使用跳級券（背包有 ${have} 張）` : `買跳級券 ${TICKET[p]} 銀幣並使用`}・放棄前面首勝 ${f} 銀幣</small></button>`; }).join('')}</div><small>每次挑戰用掉一張跳級券；贏了直接升為該級，輸了要再用一張。跳級券也可以先在商城買好放背包。只有一關一關打完、沒跳關的人，能拿到「一步一腳印」勳章。</small>${ctx.bag ? '<button class="btn-pass xq-bagbtn" data-k="bag">🎒 看我的背包</button>' : ''}</details>` : ''}
         ${cleared.length ? `<details class="fold"><summary>自由練習（已通過的關，不升級）</summary><div class="xq-place">${cleared.slice(0, 30).map(p => `<button class="btn-pass" data-prac="${p}">${p} 級</button>`).join('')}</div><small>練習贏棋 +${PRACTICE_PRIZE} 銀幣（每天前 ${DAY_PRIZE_CAP} 盤）。</small></details>` : ''}
         <div class="go-side"><span>我要</span><button data-me="1" class="${me > 0 ? 'on' : ''}"><b style="color:#c62828">帥</b> 紅（先）</button><button data-me="-1" class="${me < 0 ? 'on' : ''}"><b>將</b> 黑（後）</button></div>
         ${ctx.pvp ? '<button class="btn-pass bm-pvp" data-k="pvp">👥 真人對弈<small>開桌、快速配對、旁觀高手</small></button>' : ''}
@@ -496,12 +496,20 @@
       ov.querySelector('[data-k=rules]').onclick = () => rules();
       const pv = ov.querySelector('[data-k=pvp]'); if (pv) pv.onclick = () => { ov.classList.remove('show'); root.classList.remove('show'); st = null; busy = false; ctx.pvp(); };
       const msb = ov.querySelector('[data-k=ms]'); if (msb) msb.onclick = () => masterList();
+      const bgb = ov.querySelector('[data-k=bag]'); if (bgb) bgb.onclick = () => ctx.bag();
       const go = ov.querySelector('[data-k=go]'); if (go) go.onclick = () => { ov.classList.remove('show'); newGame(nx, me, 'rank'); };
       ov.querySelectorAll('[data-place]').forEach(b => b.onclick = () => {
         const p = +b.dataset.place, price = TICKET[p];
-        if (ctx.profile.coins < price) { ctx.toast(`跳級券要 ${price} 銀幣，銀幣不夠喔`); return; }
-        if (!confirm(`用 ${price} 銀幣買一張跳級券，直接挑戰 ${p} 級？\n贏了升為 ${p} 級，前面關卡的首勝銀幣就領不到了；輸了券會用掉。`)) return;
-        if (!ctx.spend || !ctx.spend(price)) return;
+        const have = ctx.tickets ? ctx.tickets()[p] : 0;
+        if (have) {
+          if (!confirm(`用掉 1 張「${p} 級跳級券」，直接挑戰 ${p} 級？\n贏了升為 ${p} 級，前面關卡的首勝銀幣就領不到了；輸了券會用掉。`)) return;
+          if (!ctx.useTicket(p)) return;
+        } else {
+          if (ctx.profile.coins < price) { ctx.toast(`跳級券要 ${price} 銀幣，銀幣不夠喔`); return; }
+          if (!confirm(`用 ${price} 銀幣買一張跳級券並馬上使用，直接挑戰 ${p} 級？\n贏了升為 ${p} 級，前面關卡的首勝銀幣就領不到了；輸了券會用掉。`)) return;
+          if (ctx.buyTicket && ctx.useTicket) { if (!ctx.buyTicket(p) || !ctx.useTicket(p)) return; }
+          else if (!ctx.spend || !ctx.spend(price)) return;
+        }
         ctx.save();
         ov.classList.remove('show'); newGame(p, me, 'place');
       });
@@ -585,11 +593,11 @@
     st = null; busy = false;
     ctx.onExit && ctx.onExit();
   }
-  function open(c) {
+  function open(c, o) {
     ctx = c; ensureRoot(); root.classList.add('show');
     xdata();
     st = { lv: 30, me: 1, mode: 'rank', b: START.slice(), moves: [], turn: 1, over: null, sel: null, targets: [], undo: 0, hint: 0, check: false, quiet: 0 };
-    draw(); hud(); chooser();
+    draw(); hud(); chooser(o && o.place);
   }
   // ---------- v54 真人對弈（由 bmp.js 控制）----------
   function online(c, o) {
@@ -613,5 +621,5 @@
   function setOver(text) { if (!st) return; st.over = st.over || 'end'; st.ovText = text; st.sel = null; st.targets = []; draw(); hud(); }
   function refresh() { if (st && root) hud(); }
   function leaveOnline() { if (root) { root.classList.remove('show'); root.querySelector('#xq-ov').classList.remove('show'); } st = null; busy = false; }
-  window.YJXiangqi = { open, close, online, sync, setOver, refresh, leaveOnline, gradeName, DAN, ov: () => root && root.querySelector('#xq-ov'), _ai: { legal, bestMove, inCheck, START, pseudo, cfgFor, MASTERS }, _st: () => st, _masters: () => masterList() };
+  window.YJXiangqi = { open, close, online, refreshChooser: openPlace => { if (root && root.classList.contains('show') && (!st || !st.moves || !st.moves.length || st.over)) chooser(openPlace); }, sync, setOver, refresh, leaveOnline, gradeName, DAN, ov: () => root && root.querySelector('#xq-ov'), _ai: { legal, bestMove, inCheck, START, pseudo, cfgFor, MASTERS }, _st: () => st, _masters: () => masterList() };
 })();
