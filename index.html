@@ -2892,8 +2892,52 @@ html,body{overflow-x:hidden}
   const busy = () => pending > 0;
   const whenQuiet = () => (pending > 0 ? lastDone : Promise.resolve());
   // 點泡泡略過：中止語音，讓正在等待的流程立刻往下走
+  // ---------- v63 真人配音（AI 錄音）：有錄好的句子就播音檔，沒有的維持合成語音 ----------
+  const VO = {"chen|慢慢打，奶奶陪你們": "mj_chen_greet_01", "chen|今天奶奶手氣應該不錯喔": "mj_chen_greet_02", "chen|奶奶打牌不求贏，開心就好": "mj_chen_greet_03", "chen|大家吃飽了嗎？來打牌": "mj_chen_greet_04", "chen|碰碰！奶奶眼睛還很利喔": "mj_chen_pong_01", "chen|碰，奶奶要這張": "mj_chen_pong_02", "chen|碰～慢慢來": "mj_chen_pong_03", "chen|碰，謝謝乖孫": "mj_chen_pong_04", "chen|吃一口，奶奶最愛吃": "mj_chen_chow_01", "chen|吃！慢慢來": "mj_chen_chow_02", "chen|吃，奶奶牙齒還很好喔": "mj_chen_chow_03", "chen|槓上去！": "mj_chen_kong_01", "chen|槓，奶奶也會槓喔": "mj_chen_kong_02", "chen|槓，奶奶有四張": "mj_chen_kong_03", "chen|補花，花開好漂亮": "mj_chen_flower_01", "chen|又是花，奶奶的花園": "mj_chen_flower_02", "chen|奶奶聽牌了喔": "mj_chen_ting_01", "chen|奶奶也聽了，慢慢打": "mj_chen_ting_02", "chen|這張…奶奶看一下喔": "mj_chen_think_01", "chen|別急別急，奶奶慢慢想": "mj_chen_think_02", "chen|打牌要開心，輸贏不要緊": "mj_chen_think_03", "chen|奶奶的老花眼鏡呢？": "mj_chen_think_04", "chen|奶奶胡了，大家別生氣喔": "mj_chen_win_01", "chen|胡了！今天有拜拜有保佑": "mj_chen_win_02", "chen|胡了，奶奶請大家吃糖": "mj_chen_win_03", "chen|胡了，奶奶開心一整天": "mj_chen_win_04", "chen|自摸！祖先有保佑": "mj_chen_self_01", "chen|自摸啦，奶奶開心": "mj_chen_self_02", "chen|自摸！神明有在看": "mj_chen_self_03", "chen|乖孫打得真好": "mj_chen_cheer_01", "chen|真厲害，奶奶替你高興": "mj_chen_cheer_02", "chen|好棒好棒，奶奶拍拍手": "mj_chen_cheer_03", "chen|好好好，恭喜恭喜": "mj_chen_lose_01", "chen|你打得好，奶奶高興": "mj_chen_lose_02", "chen|唉喲，奶奶放的，沒關係": "mj_chen_dealIn_01", "chen|給你胡，奶奶開心": "mj_chen_dealIn_02", "chen|乖，輸一把沒關係": "mj_chen_comfort_01", "chen|奶奶也常常放槍，笑一笑就好": "mj_chen_comfort_02", "chen|流局，喝口水休息一下": "mj_chen_draw_01", "chen|流局，大家都平安": "mj_chen_draw_02", "chen|福氣啦，大家平平安安": "mj_chen_redpack_01", "chen|紅包，奶奶給你們沾喜氣": "mj_chen_redpack_02", "dong|大家好，我是大東，今天請多指教！": "mj_dong_greet_01", "dong|開打開打，我準備好了！": "mj_dong_greet_02", "dong|今天目標：不放槍！": "mj_dong_greet_03", "dong|來吧，熱血開局！": "mj_dong_greet_04", "dong|碰！這張我收啦，謝啦～": "mj_dong_pong_01", "dong|碰碰碰！手感來了！": "mj_dong_pong_02", "dong|碰！剛好等這張": "mj_dong_pong_03", "dong|碰！這叫天時地利人和！": "mj_dong_pong_04", "dong|碰～謝謝贊助！": "mj_dong_pong_05", "dong|碰！我就知道它會來找我": "mj_dong_pong_06", "dong|吃一個，順順的！": "mj_dong_chow_01", "dong|吃～謝謝前輩！": "mj_dong_chow_02", "dong|吃！今天胃口特別好": "mj_dong_chow_03", "dong|吃一口，補充能量！": "mj_dong_chow_04", "dong|吃！上家照顧我，感恩": "mj_dong_chow_05", "dong|槓！今天手氣超旺！": "mj_dong_kong_01", "dong|槓上去，衝啊！": "mj_dong_kong_02", "dong|槓！看我的槓上開花！": "mj_dong_kong_03", "dong|四張到齊，槓起來！": "mj_dong_kong_04", "dong|補花！花開富貴！": "mj_dong_flower_01", "dong|又一朵花，我今天桃花旺？": "mj_dong_flower_02", "dong|補花補花，錢花不完！": "mj_dong_flower_03", "dong|嘿嘿，我聽牌囉！": "mj_dong_ting_01", "dong|聽了聽了，大家小心～": "mj_dong_ting_02", "dong|叮咚，我聽牌了！": "mj_dong_ting_03", "dong|只差一張，好緊張！": "mj_dong_ting_04", "dong|這張…到底要不要打呢？": "mj_dong_think_01", "dong|讓我想三秒，好，就它了！": "mj_dong_think_02", "dong|大家出牌好快，我要跟上！": "mj_dong_think_03", "dong|這局牌有點難，但我不怕！": "mj_dong_think_04", "dong|小如姐，妳在笑什麼？是不是聽了？": "mj_dong_think_05", "dong|胡啦！大家承讓承讓～": "mj_dong_win_01", "dong|耶！胡了胡了！": "mj_dong_win_02", "dong|胡！這把我打得很帥對吧": "mj_dong_win_03", "dong|胡了！晚餐我請，開玩笑的啦": "mj_dong_win_04", "dong|胡啦！感謝大家成全": "mj_dong_win_05", "dong|自摸！這波帥吧！": "mj_dong_self_01", "dong|自摸～我自己都嚇一跳！": "mj_dong_self_02", "dong|自摸！手指會發光！": "mj_dong_self_03", "dong|自摸！今天是我的幸運日！": "mj_dong_self_04", "dong|哇，您打得好厲害，我要學起來！": "mj_dong_cheer_01", "dong|太強了吧，佩服佩服！": "mj_dong_cheer_02", "dong|漂亮！這手我給滿分！": "mj_dong_cheer_03", "dong|高手在我身邊，壓力好大！": "mj_dong_cheer_04", "dong|哎呀，被搶先一步！": "mj_dong_lose_01", "dong|好牌好牌，下把換我！": "mj_dong_lose_02", "dong|恭喜恭喜，我記住這招了！": "mj_dong_lose_03", "dong|啊，我放槍了，大家當作沒看到！": "mj_dong_dealIn_01", "dong|這張我送的，算我請客！": "mj_dong_dealIn_02", "dong|嗚，打錯了，下一把扳回來！": "mj_dong_dealIn_03", "dong|沒關係啦，下一把我們一起贏回來！": "mj_dong_comfort_01", "dong|放槍是正常的，連高手都會！": "mj_dong_comfort_02", "dong|流局～下一把再拚！": "mj_dong_draw_01", "dong|沒人胡？那大家都是贏家！": "mj_dong_draw_02", "dong|流局，牌神今天在休息": "mj_dong_draw_03", "dong|紅包耶！謝謝大家～": "mj_dong_redpack_01", "dong|發紅包啦，福氣跟著來！": "mj_dong_redpack_02", "dong|歡迎來到麻將學堂！我是大東。": "mj_dong_teach_01", "dong|這是什麼牌呢？": "mj_dong_teach_02", "dong|這手牌算幾台？": "mj_dong_teach_03", "dong|答對了！你好棒！": "mj_dong_teach_04", "dong|漂亮！完全正確！": "mj_dong_teach_05", "dong|讚喔，就是這張！": "mj_dong_teach_06", "dong|沒關係，我們一起看一下～": "mj_dong_teach_07", "dong|差一點點，再看一次就記住了！": "mj_dong_teach_08", "dong|我們遊戲見！": "mj_dong_teach_09", "dong|太厲害了，明天升級囉！": "mj_dong_teach_10", "dong|答對了，明天再來動動腦！": "mj_dong_teach_11", "dong|沒關係，明天再來一題。": "mj_dong_teach_12", "dong|第二課，跟著學堂練幾題，過一課就完成囉！": "mj_dong_teach_13", "dong|第二課完成！回小鎮，我帶你認識一下環境。": "mj_dong_teach_14", "li|好，開打！手下留情喔": "mj_li_greet_01", "li|今天伯伯精神好，來吧": "mj_li_greet_02", "li|打牌動腦，比吃補還好": "mj_li_greet_03", "li|來，讓伯伯看看大家的功力": "mj_li_greet_04", "li|碰！伯伯等這張很久了": "mj_li_pong_01", "li|碰，這張我要了": "mj_li_pong_02", "li|碰！老當益壯": "mj_li_pong_05", "li|吃！年輕人打得好": "mj_li_chow_01", "li|吃，謝啦": "mj_li_chow_02", "li|吃，這樣就通了": "mj_li_chow_03", "li|槓上去，嘿": "mj_li_kong_02", "li|槓！四張齊了": "mj_li_kong_03", "li|補花，嗯，好兆頭": "mj_li_flower_01", "li|花開了，伯伯要發了": "mj_li_flower_02", "li|伯伯聽了，嘿嘿": "mj_li_ting_01", "li|聽牌啦，年輕人小心": "mj_li_ting_02", "li|伯伯在等一張好牌": "mj_li_ting_03", "li|這張嘛…要想清楚": "mj_li_think_01", "li|打牌跟下棋一樣，要看三步": "mj_li_think_02", "li|慢慢來，急什麼": "mj_li_think_03", "li|伯伯年輕時一天打八圈": "mj_li_think_04", "li|胡啦！薑是老的辣": "mj_li_win_01", "li|胡了，承讓承讓": "mj_li_win_02", "li|胡！這叫經驗": "mj_li_win_03", "li|胡了，伯伯當年也是高手": "mj_li_win_04", "li|自摸！哈哈哈": "mj_li_self_01", "li|自摸！伯伯寶刀未老": "mj_li_self_02", "li|自摸！運氣也是實力的一部分": "mj_li_self_03", "li|好牌好牌，佩服": "mj_li_cheer_01", "li|不錯喔，有練過": "mj_li_cheer_02", "li|這手打得有學問": "mj_li_cheer_03", "li|年輕人進步很快喔": "mj_li_cheer_04", "li|好，伯伯服氣": "mj_li_lose_01", "li|這把打得好，伯伯記住了": "mj_li_lose_02", "li|後生可畏啊": "mj_li_lose_03", "li|唉，伯伯老眼昏花，放槍了": "mj_li_dealIn_01", "li|這張我給的，打得好": "mj_li_dealIn_02", "li|勝敗乃兵家常事，別在意": "mj_li_comfort_01", "li|下一把穩穩打就好": "mj_li_comfort_02", "li|流局，大家打得很穩喔": "mj_li_draw_01", "li|流局，下一把再見真章": "mj_li_draw_02", "li|沾沾福氣，謝謝啦": "mj_li_redpack_01", "li|紅包好，大家身體健康": "mj_li_redpack_02", "me_f|碰！這張我要了": "mj_mef_pong_01", "me_f|碰！剛好": "mj_mef_pong_02", "me_f|碰！謝謝囉": "mj_mef_pong_03", "me_f|碰！手氣來了": "mj_mef_pong_04", "me_f|吃！": "mj_mef_chow_01", "me_f|吃一個，順了": "mj_mef_chow_02", "me_f|吃！謝謝上家": "mj_mef_chow_03", "me_f|槓！": "mj_mef_kong_01", "me_f|槓！看我的": "mj_mef_kong_02", "me_f|槓上去！": "mj_mef_kong_03", "me_f|補花！": "mj_mef_flower_01", "me_f|補花，好兆頭": "mj_mef_flower_02", "me_f|我聽牌了！": "mj_mef_ting_01", "me_f|聽牌囉，只差一張": "mj_mef_ting_02", "me_f|胡了！謝謝大家": "mj_mef_win_01", "me_f|我胡啦！": "mj_mef_win_02", "me_f|胡牌！太開心了": "mj_mef_win_03", "me_f|自摸！": "mj_mef_self_01", "me_f|自摸！耶！": "mj_mef_self_02", "me_f|自摸，我自己摸到的": "mj_mef_self_03", "me_f|啊，放槍了": "mj_mef_dealIn_01", "me_f|唉呀，下一把再來": "mj_mef_dealIn_02", "me_m|碰！這張我要了": "mj_mem_pong_01", "me_m|碰！剛好": "mj_mem_pong_02", "me_m|碰！謝謝囉": "mj_mem_pong_03", "me_m|碰！手氣來了": "mj_mem_pong_04", "me_m|吃！": "mj_mem_chow_01", "me_m|吃一個，順了": "mj_mem_chow_02", "me_m|吃！謝謝上家": "mj_mem_chow_03", "me_m|槓！": "mj_mem_kong_01", "me_m|槓！看我的": "mj_mem_kong_02", "me_m|槓上去！": "mj_mem_kong_03", "me_m|補花！": "mj_mem_flower_01", "me_m|補花，好兆頭": "mj_mem_flower_02", "me_m|我聽牌了！": "mj_mem_ting_01", "me_m|聽牌囉，只差一張": "mj_mem_ting_02", "me_m|胡了！謝謝大家": "mj_mem_win_01", "me_m|我胡啦！": "mj_mem_win_02", "me_m|胡牌！太開心了": "mj_mem_win_03", "me_m|自摸！": "mj_mem_self_01", "me_m|自摸！耶！": "mj_mem_self_02", "me_m|自摸，我自己摸到的": "mj_mem_self_03", "me_m|啊，放槍了": "mj_mem_dealIn_01", "me_m|唉呀，下一把再來": "mj_mem_dealIn_02", "narr|一萬": "mj_narr_tile_01", "narr|二萬": "mj_narr_tile_02", "narr|三萬": "mj_narr_tile_03", "narr|四萬": "mj_narr_tile_04", "narr|五萬": "mj_narr_tile_05", "narr|六萬": "mj_narr_tile_06", "narr|七萬": "mj_narr_tile_07", "narr|八萬": "mj_narr_tile_08", "narr|九萬": "mj_narr_tile_09", "narr|一筒": "mj_narr_tile_10", "narr|二筒": "mj_narr_tile_11", "narr|三筒": "mj_narr_tile_12", "narr|四筒": "mj_narr_tile_13", "narr|五筒": "mj_narr_tile_14", "narr|六筒": "mj_narr_tile_15", "narr|七筒": "mj_narr_tile_16", "narr|八筒": "mj_narr_tile_17", "narr|九筒": "mj_narr_tile_18", "narr|一條": "mj_narr_tile_19", "narr|二條": "mj_narr_tile_20", "narr|三條": "mj_narr_tile_21", "narr|四條": "mj_narr_tile_22", "narr|五條": "mj_narr_tile_23", "narr|六條": "mj_narr_tile_24", "narr|七條": "mj_narr_tile_25", "narr|八條": "mj_narr_tile_26", "narr|九條": "mj_narr_tile_27", "narr|東風": "mj_narr_tile_28", "narr|南風": "mj_narr_tile_29", "narr|西風": "mj_narr_tile_30", "narr|北風": "mj_narr_tile_31", "narr|紅中": "mj_narr_tile_32", "narr|發財": "mj_narr_tile_33", "narr|白板": "mj_narr_tile_34", "narr|春花": "mj_narr_tile_35", "narr|夏花": "mj_narr_tile_36", "narr|秋花": "mj_narr_tile_37", "narr|冬花": "mj_narr_tile_38", "narr|梅花": "mj_narr_tile_39", "narr|蘭花": "mj_narr_tile_40", "narr|竹花": "mj_narr_tile_41", "narr|菊花": "mj_narr_tile_42", "narr|吃": "mj_narr_act_01", "narr|碰": "mj_narr_act_02", "narr|槓": "mj_narr_act_03", "narr|胡": "mj_narr_act_04", "narr|自摸": "mj_narr_act_05", "narr|聽牌": "mj_narr_act_06", "narr|補花": "mj_narr_act_07", "narr|流局": "mj_narr_act_08", "narr|可以吃": "mj_narr_claim_01", "narr|可以碰": "mj_narr_claim_02", "narr|可以槓": "mj_narr_claim_03", "narr|可以胡": "mj_narr_claim_04", "narr|要不要？": "mj_narr_claim_05", "narr|建議胡": "mj_narr_claim_06", "narr|建議槓": "mj_narr_claim_07", "narr|建議碰": "mj_narr_claim_08", "narr|建議吃": "mj_narr_claim_09", "narr|建議過": "mj_narr_claim_10", "narr|建議打": "mj_narr_claim_11", "narr|可以自摸胡牌了！": "mj_narr_sys_01", "narr|恭喜你胡牌了！": "mj_narr_sys_02", "narr|福氣紅包，全桌都有喔": "mj_narr_sys_03", "narr|今天的局數打完了，休息一下，明天見": "mj_narr_sys_04", "narr|今天的局數打完了，明天再來喔": "mj_narr_sys_05", "narr|玩了一段時間了，起來喝口水，動一動吧": "mj_narr_sys_06", "narr|恭喜完成今日任務！": "mj_narr_sys_07", "narr|恭喜你拿下這一圈第一名！": "mj_narr_sys_08", "narr|前兩名才能晉級，再挑戰一次吧": "mj_narr_sys_09", "narr|恭喜四關全破，你是擂台王！": "mj_narr_sys_10", "narr|一般模式，節奏比較快喔": "mj_narr_sys_11", "narr|高齡模式，我們慢慢打": "mj_narr_sys_12", "narr|十銀幣桌": "mj_narr_sys_13", "narr|二十銀幣桌": "mj_narr_sys_14", "narr|三十銀幣桌": "mj_narr_sys_15", "narr|歡迎來到麻將茶館": "mj_narr_sys_16", "narr|自己玩，先選模式和籌碼，再按快速入桌": "mj_narr_sys_17", "narr|今天辛苦了，期待下次再一起玩": "mj_narr_sys_18", "narr|今天的題目答過了，明天再來喔": "mj_narr_sys_19", "narr|AI輔助開啟": "mj_narr_sys_20", "narr|AI輔助關閉，下次需要再打開": "mj_narr_sys_21", "narr|代打開啟，AI 幫你打": "mj_narr_sys_22", "narr|代打關閉，換你自己打": "mj_narr_sys_23", "ru|大家好，我是小如，我們輕鬆打就好。": "mj_ru_greet_01", "ru|準備好了嗎？我們開始吧。": "mj_ru_greet_02", "ru|不急，一張一張看清楚再打。": "mj_ru_greet_03", "ru|今天也一起動動腦吧。": "mj_ru_greet_04", "ru|碰。這張我需要，謝謝。": "mj_ru_pong_01", "ru|碰，慢慢來，不急喔。": "mj_ru_pong_02", "ru|碰，這張剛好。": "mj_ru_pong_03", "ru|碰，謝謝你的好牌。": "mj_ru_pong_04", "ru|碰，我們繼續。": "mj_ru_pong_05", "ru|吃一張，謝謝你。": "mj_ru_chow_01", "ru|吃，我們繼續。": "mj_ru_chow_02", "ru|吃，這樣牌型比較順。": "mj_ru_chow_03", "ru|吃，謝謝上家。": "mj_ru_chow_04", "ru|槓，這張我先收下。": "mj_ru_kong_01", "ru|槓，大家注意喔。": "mj_ru_kong_02", "ru|槓，我補一張牌。": "mj_ru_kong_03", "ru|補花，花開好兆頭。": "mj_ru_flower_01", "ru|補一張花，繼續。": "mj_ru_flower_02", "ru|我聽牌了，大家出牌要小心喔。": "mj_ru_ting_01", "ru|我聽了，大家打安全一點。": "mj_ru_ting_02", "ru|我在等一張牌了。": "mj_ru_ting_03", "ru|大東，別一直看我，專心打牌。": "mj_ru_think_01", "ru|這張先留著，我再想想。": "mj_ru_think_02", "ru|大家打得很穩，我也要用心。": "mj_ru_think_03", "ru|記得看看別人打過哪些牌喔。": "mj_ru_think_04", "ru|胡了，謝謝大家。": "mj_ru_win_01", "ru|我胡囉，大家都打得很好。": "mj_ru_win_02", "ru|胡了，剛剛那張很關鍵。": "mj_ru_win_03", "ru|胡了，下一把換你們加油。": "mj_ru_win_04", "ru|自摸，今天運氣不錯。": "mj_ru_self_01", "ru|自摸了，謝謝大家陪我打。": "mj_ru_self_02", "ru|自摸，牌要一張一張等。": "mj_ru_self_03", "ru|打得真好，你越來越厲害了。": "mj_ru_cheer_01", "ru|很棒，就是這樣打。": "mj_ru_cheer_02", "ru|這手很漂亮，記得剛才的思路。": "mj_ru_cheer_03", "ru|你看，慢慢打也能胡。": "mj_ru_cheer_04", "ru|恭喜你，打得很好。": "mj_ru_lose_01", "ru|這把輸得心服口服。": "mj_ru_lose_02", "ru|下一把我會更小心。": "mj_ru_lose_03", "ru|這張是我放的，恭喜你。": "mj_ru_dealIn_01", "ru|我沒注意到，你很厲害。": "mj_ru_dealIn_02", "ru|沒關係，放槍是學習的一部分。": "mj_ru_comfort_01", "ru|下一把先看清楚別人打過的牌，你一定可以。": "mj_ru_comfort_02", "ru|流局了，大家都打得很穩。": "mj_ru_draw_01", "ru|流局沒關係，休息一下再來。": "mj_ru_draw_02", "ru|大家都有福氣，真好。": "mj_ru_redpack_01", "ru|紅包來了，大家平安順心。": "mj_ru_redpack_02", "ru|我是小如，選一課，我們開始吧。": "mj_ru_teach_01", "ru|哪一張牌來了就能胡？": "mj_ru_teach_02", "ru|答對了，很好。": "mj_ru_teach_03", "ru|沒錯，就是這樣。": "mj_ru_teach_04", "ru|很棒，你抓到訣竅了。": "mj_ru_teach_05", "ru|不要緊，我們再看一次。": "mj_ru_teach_06", "ru|沒關係，慢慢來，看看為什麼。": "mj_ru_teach_07", "ru|我們遊戲見！": "mj_ru_teach_08", "ru|太厲害了，明天升級囉！": "mj_ru_teach_09", "ru|答對了，明天再來動動腦！": "mj_ru_teach_10", "ru|沒關係，明天再來一題。": "mj_ru_teach_11", "ru|你好，我是小如姐。今天我和王阿姨、李伯伯陪你打四局。": "mj_ru_teach_12", "ru|有黃色亮框的牌，就是建議你打的牌。點一下選牌，再點一下就打出去，不用急，慢慢來。": "mj_ru_teach_13", "ru|第一局：輪到你的時候，跟著亮框打牌就好。": "mj_ru_teach_14", "ru|第二局：別人打出你要的牌，會出現「吃」或「碰」，按亮起來的按鈕就可以。": "mj_ru_teach_15", "ru|第三局：手牌只差一張就能胡，叫做「聽牌」，畫面會告訴你在等哪幾張。": "mj_ru_teach_16", "ru|最後一局！我幫你配了一手好牌，等一下摸到要的牌，記得按「胡」！": "mj_ru_teach_17", "ru|恭喜你完成第一課！以後隨時都可以來茶館找我們打牌。": "mj_ru_teach_18", "ru|請把手機轉橫拿，牌會比較大喔。": "mj_ru_teach_19", "wang|大家好，今天也一起開心打牌！": "mj_wang_greet_01", "wang|來來來，阿姨準備好了": "mj_wang_greet_02", "wang|阿姨今天帶了好運來喔": "mj_wang_greet_03", "wang|打完牌我們去公園走走": "mj_wang_greet_04", "wang|碰！這張阿姨收下囉": "mj_wang_pong_01", "wang|碰～謝謝你喔": "mj_wang_pong_02", "wang|碰！剛好缺這張": "mj_wang_pong_03", "wang|碰！阿姨眼明手快吧": "mj_wang_pong_04", "wang|碰～今天運氣真好": "mj_wang_pong_05", "wang|吃一個，剛剛好": "mj_wang_chow_01", "wang|吃！阿姨順順打": "mj_wang_chow_02", "wang|吃～謝謝喔，下次請你吃水果": "mj_wang_chow_03", "wang|吃！阿姨肚子剛好餓": "mj_wang_chow_04", "wang|槓！今天手氣不錯喔": "mj_wang_kong_01", "wang|槓～阿姨要發財囉": "mj_wang_kong_02", "wang|槓！四個都在阿姨這裡": "mj_wang_kong_03", "wang|補花，花花綠綠真漂亮": "mj_wang_flower_01", "wang|又是花，阿姨今天花開富貴": "mj_wang_flower_02", "wang|阿姨聽牌囉～": "mj_wang_ting_01", "wang|哎呀，阿姨聽了喔": "mj_wang_ting_02", "wang|阿姨只差一張啦": "mj_wang_ting_03", "wang|哎呀，這張好難決定喔": "mj_wang_think_01", "wang|我孫子說要多看別人的牌": "mj_wang_think_02", "wang|大東啊，你有沒有女朋友啊？": "mj_wang_think_03", "wang|這張打出去應該不會怎樣吧": "mj_wang_think_04", "wang|胡了！阿姨請大家喝茶": "mj_wang_win_01", "wang|哎呀，胡啦！不好意思喔": "mj_wang_win_02", "wang|胡了胡了，阿姨今天好開心": "mj_wang_win_03", "wang|胡啦！等一下請大家吃鳳梨酥": "mj_wang_win_04", "wang|自摸！阿姨自己摸到的啦": "mj_wang_self_01", "wang|自摸！今天穿紅衣服有效喔": "mj_wang_self_02", "wang|自摸～阿姨的手是金手指": "mj_wang_self_03", "wang|恭喜恭喜，打得真好": "mj_wang_cheer_01", "wang|哇，你好厲害喔": "mj_wang_cheer_02", "wang|年輕人就是頭腦好": "mj_wang_cheer_03", "wang|這把胡得漂亮喔": "mj_wang_cheer_04", "wang|哎喲，被你胡走了": "mj_wang_lose_01", "wang|恭喜啦，下次換阿姨": "mj_wang_lose_02", "wang|沒關係，阿姨輸得起": "mj_wang_lose_03", "wang|哎呀，阿姨放槍了啦": "mj_wang_dealIn_01", "wang|是阿姨給的，算阿姨請客": "mj_wang_dealIn_02", "wang|沒關係啦，阿姨也常常放槍": "mj_wang_comfort_01", "wang|來，喝口茶，下一把會更好": "mj_wang_comfort_02", "wang|流局，沒關係，再來再來": "mj_wang_draw_01", "wang|流局啦，大家喝口茶": "mj_wang_draw_02", "wang|恭喜發財，大家都有紅包喔": "mj_wang_redpack_01", "wang|紅包拿來，阿姨開心": "mj_wang_redpack_02"};
+  const VO_NARR = Object.keys(VO).filter(k => k.startsWith('narr|')).map(k => k.slice(5)).sort((a, b) => b.length - a.length);
+  const PUNCT = /[\s，。！？、～…,.!?~：:「」]/;
+  function voPlan(id, text) {
+    const who = id === 'me' ? 'me_' + (NPC.me && NPC.me.gender === 'f' ? 'f' : 'm') : id;
+    const k = who + '|' + text; if (VO[k]) return [VO[k]];
+    if (id !== 'narr') return null;
+    const memo = {};
+    const go = i => {                       // 旁白：用錄好的片段拼起來，例如「可以碰」＋「八萬」
+      if (i >= text.length) return [];
+      if (i in memo) return memo[i];
+      if (PUNCT.test(text[i])) return (memo[i] = go(i + 1));
+      for (const w of VO_NARR) if (text.startsWith(w, i)) { const r = go(i + w.length); if (r) return (memo[i] = [VO['narr|' + w]].concat(r)); }
+      return (memo[i] = null);
+    };
+    return go(0);
+  }
+  let vctx = null, vgen = 0; const vbufs = {}; let vplaying = [];
+  function vctxGet() {
+    if (!vctx) { try { vctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { vctx = null; } }
+    if (vctx && vctx.state === 'suspended') vctx.resume().catch(() => { });
+    return vctx;
+  }
+  ['pointerdown', 'touchend', 'keydown'].forEach(ev => { try { document.addEventListener(ev, () => vctxGet(), { passive: true }); } catch (e) { } });
+  function vload(n) {
+    if (!vbufs[n]) vbufs[n] = fetch('assets/vo/' + n + '.mp3').then(r => { if (!r.ok) throw new Error('vo'); return r.arrayBuffer(); })
+      .then(ab => new Promise((res, rej) => vctx.decodeAudioData(ab, res, rej))).catch(e => { delete vbufs[n]; throw e; });
+    return vbufs[n];
+  }
+  function vstop() { vgen++; vplaying.forEach(s => { try { s.stop(); } catch (e) { } }); vplaying = []; }
+  async function vplay(names) {
+    const c = vctxGet(); if (!c || c.state !== 'running') throw new Error('locked');
+    const g = vgen, bs = await Promise.all(names.map(vload));
+    for (const b of bs) {
+      if (g !== vgen) return;
+      await new Promise(res => {
+        const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination);
+        s.onended = () => { vplaying = vplaying.filter(x => x !== s); res(); };
+        vplaying.push(s); s.start();
+      });
+    }
+  }
   let skipRes = null, skipP = new Promise(r => { skipRes = r; });
   function skip() {
+    vstop();
     try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) { }
     const r = skipRes; skipP = new Promise(x => { skipRes = x; }); r();
   }
@@ -2903,7 +2947,9 @@ html,body{overflow-x:hidden}
     const rate = Math.min(2, n.rate * rateMul);
     const minRead = Math.min(3000, 500 + text.length * 110 / rate);   // 至少留時間看泡泡
     const prev = interrupt ? Promise.resolve() : lastDone;
-    const canSpeak = enabled && 'speechSynthesis' in window;
+    const plan = enabled ? voPlan(id, text) : null;
+    if (plan && interrupt) { vstop(); try { speechSynthesis.cancel(); } catch (e) { } }
+    const canSpeak = enabled && !plan && 'speechSynthesis' in window;
     let u = null;
     if (canSpeak) {
       try {
@@ -2916,9 +2962,18 @@ html,body{overflow-x:hidden}
       } catch (e) { u = null; }
     }
     const sp = skipP;
+    const ttsNow = () => {        // 音檔播不出來（例如還沒點過畫面）時，改用合成語音
+      if (!('speechSynthesis' in window)) return Promise.resolve();
+      try {
+        const v = new SpeechSynthesisUtterance(text); v.lang = 'zh-TW'; v.rate = rate;
+        const pv = pickVoice(n); if (pv.voice) v.voice = pv.voice; v.pitch = pv.real ? n.pitchReal : n.pitch;
+        return new Promise(res => { const t = setTimeout(res, Math.min(6500, 700 + text.length * 280 / rate) + 800); v.onend = v.onerror = () => { clearTimeout(t); res(); }; speechSynthesis.speak(v); });
+      } catch (e) { return Promise.resolve(); }
+    };
     lastDone = Promise.race([sp, prev.then(() => {
-      const read = new Promise(r => setTimeout(r, minRead));
-      if (!u) return read;
+      const read = new Promise(r => setTimeout(r, Math.min(minRead, 1200)));
+      if (plan) return Promise.all([read, vplay(plan).catch(() => ttsNow())]);
+      if (!u) return new Promise(r => setTimeout(r, minRead));
       const est = Math.min(6500, 700 + text.length * 280 / rate);
       const spoken = new Promise(res => {
         const t = setTimeout(res, est + 800);
@@ -3073,7 +3128,7 @@ html,body{overflow-x:hidden}
     },
   };
 
-  window.YJAudio = { npcLine, speakAs, bgm, NPC, pick, setRate: m => { rateMul = m; }, waitSpeech: () => lastDone, skip, narrate, busy, whenQuiet };
+  window.YJAudio = { hasVO: (id, t) => !!voPlan(id, t), npcLine, speakAs, bgm, NPC, pick, setRate: m => { rateMul = m; }, waitSpeech: () => lastDone, skip, narrate, busy, whenQuiet };
 })();
 </script>
 <script>/* 麻將茶館 — 多人連線「麻將館」（開桌／入座／桌長手機當主機）
@@ -5230,7 +5285,7 @@ html,body{overflow-x:hidden}
       const line = k === 1 ? '恭喜！你已經是銀家 1 級棋士，級位檢測全部完成！下一步可以挑戰切磋賽。'
         : promo.from == null ? `恭喜定級！你現在是銀家 ${k} 級，繼續往上挑戰吧！`
         : big ? `太厲害了！升上 ${k} 級，已經是${k <= 10 ? '進階' : '中級'}棋友了！` : `恭喜升上 ${k} 級，下一關是 ${k - 1} 級。`;
-      ctx.speak(host.who, line);
+      ctx.speak(host.who, big || promo.from == null ? line : '恭喜升級，繼續往下一關挑戰吧！');   // 一般晉級用固定句，方便真人配音
       promoHTML = `<div class="xq-promo ${big ? 'big' : ''}"><img src="assets/${host.av}.webp" alt=""><div><b>${host.n}</b><p>${line}</p></div></div>`;
     }
     const title = win ? (promo ? `🎉 晉升 ${k} 級！` : '🎉 你贏了！') : st.over === 'ai' ? '這盤電腦贏了' : '🤝 和棋';
@@ -5370,7 +5425,7 @@ html,body{overflow-x:hidden}
     let promoHTML = '';
     if (promo) {
       const line = `恭喜！你已經勝過 ${Object.keys(d.ms.beat).length} 位歷代名家，晉升銀家象棋${DAN[promo]}！`;
-      setTimeout(() => ctx.speak('dong', line), 1800);
+      setTimeout(() => ctx.speak('dong', `恭喜！晉升銀家象棋${DAN[promo]}！`), 1800);
       promoHTML = `<div class="xq-promo big"><img src="assets/avdong.webp" alt=""><div><b>大東哥</b><p>${line}</p></div></div>`;
     }
     const why = st.over === 'draw' ? '雙方很久都沒吃子，算和棋' : st.check ? '將死' : '困斃（沒有棋可以走）';
@@ -5965,7 +6020,7 @@ html,body{overflow-x:hidden}
     if (res && res.promo) {
       const line = `恭喜！真人對弈積分達到 ${res.nr}，晉升銀家象棋${DAN_TXT[res.promo]}！`;
       promoHTML = `<div class="xq-promo big"><img src="assets/avdong.webp" alt=""><div><b>大東哥</b><p>${line}</p></div></div>`;
-      setTimeout(() => H.speak('dong', line), 1500);
+      setTimeout(() => H.speak('dong', `恭喜！晉升銀家象棋${DAN_TXT[res.promo]}！`), 1500);
     }
     const html = `<h2>${win ? '🎉 你贏了！' : draw ? '🤝 和棋' : '這盤輸了'}</h2><p class="m3-big">${esc(r.why)}・共 ${Math.ceil((t.moves || []).length / 2)} 回合</p>${promoHTML}
       ${res ? `<p class="go-prize">${res.delta ? `<i class="coin"></i> ${res.delta > 0 ? '+' : ''}${res.delta} 銀幣` : '籌碼退回'}</p><p class="label-sm">${GAMES[t.g].name}積分 ${res.nr}（${res.dr >= 0 ? '+' : ''}${res.dr}）</p>${res.extra}` : ''}`;
@@ -8358,7 +8413,7 @@ html,body{overflow-x:hidden}
       ${tier ? `<p class="lvup-title">新稱號「${tier[1]}」</p>` : ''}<p>升級禮 <b>+${coins}</b> 銀幣</p>${perk.length ? `<p>解鎖：${perk.join('、')}</p>` : ''}
       <button class="btn-primary" id="lvup-ok">太好了！</button></div>`;
     el.classList.add('show'); tick(880, .08);
-    AU.speakAs('dong', tier ? `恭喜升到${L}級，你現在是${tier[1]}了！` : `恭喜升到${L}級！`, settings.voice, false);
+    AU.speakAs('dong', tier ? `恭喜升級，你現在是${tier[1]}了！` : '恭喜升級！又往前一步了！', settings.voice, false);
     el.querySelector('#lvup-ok').onclick = () => { el.classList.remove('show'); refreshCoinsAll(); };
   }
   function refreshCoinsAll() { const c = document.querySelector('.pz-coins'); if (c && profile) c.innerHTML = `<i class="coin"></i>${profile.coins}`; }

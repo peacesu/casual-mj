@@ -2285,7 +2285,7 @@
       ${tier ? `<p class="lvup-title">新稱號「${tier[1]}」</p>` : ''}<p>升級禮 <b>+${coins}</b> 銀幣</p>${perk.length ? `<p>解鎖：${perk.join('、')}</p>` : ''}
       <button class="btn-primary" id="lvup-ok">太好了！</button></div>`;
     el.classList.add('show'); tick(880, .08);
-    AU.speakAs('dong', tier ? `恭喜升到${L}級，你現在是${tier[1]}了！` : `恭喜升到${L}級！`, settings.voice, false);
+    AU.speakAs('dong', tier ? `恭喜升級，你現在是${tier[1]}了！` : '恭喜升級！又往前一步了！', settings.voice, false);
     el.querySelector('#lvup-ok').onclick = () => { el.classList.remove('show'); refreshCoinsAll(); };
   }
   function refreshCoinsAll() { const c = document.querySelector('.pz-coins'); if (c && profile) c.innerHTML = `<i class="coin"></i>${profile.coins}`; }

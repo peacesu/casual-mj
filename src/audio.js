@@ -132,8 +132,52 @@
   const busy = () => pending > 0;
   const whenQuiet = () => (pending > 0 ? lastDone : Promise.resolve());
   // 點泡泡略過：中止語音，讓正在等待的流程立刻往下走
+  // ---------- v63 真人配音（AI 錄音）：有錄好的句子就播音檔，沒有的維持合成語音 ----------
+  const VO = /*__VO__*/{};
+  const VO_NARR = Object.keys(VO).filter(k => k.startsWith('narr|')).map(k => k.slice(5)).sort((a, b) => b.length - a.length);
+  const PUNCT = /[\s，。！？、～…,.!?~：:「」]/;
+  function voPlan(id, text) {
+    const who = id === 'me' ? 'me_' + (NPC.me && NPC.me.gender === 'f' ? 'f' : 'm') : id;
+    const k = who + '|' + text; if (VO[k]) return [VO[k]];
+    if (id !== 'narr') return null;
+    const memo = {};
+    const go = i => {                       // 旁白：用錄好的片段拼起來，例如「可以碰」＋「八萬」
+      if (i >= text.length) return [];
+      if (i in memo) return memo[i];
+      if (PUNCT.test(text[i])) return (memo[i] = go(i + 1));
+      for (const w of VO_NARR) if (text.startsWith(w, i)) { const r = go(i + w.length); if (r) return (memo[i] = [VO['narr|' + w]].concat(r)); }
+      return (memo[i] = null);
+    };
+    return go(0);
+  }
+  let vctx = null, vgen = 0; const vbufs = {}; let vplaying = [];
+  function vctxGet() {
+    if (!vctx) { try { vctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { vctx = null; } }
+    if (vctx && vctx.state === 'suspended') vctx.resume().catch(() => { });
+    return vctx;
+  }
+  ['pointerdown', 'touchend', 'keydown'].forEach(ev => { try { document.addEventListener(ev, () => vctxGet(), { passive: true }); } catch (e) { } });
+  function vload(n) {
+    if (!vbufs[n]) vbufs[n] = fetch('assets/vo/' + n + '.mp3').then(r => { if (!r.ok) throw new Error('vo'); return r.arrayBuffer(); })
+      .then(ab => new Promise((res, rej) => vctx.decodeAudioData(ab, res, rej))).catch(e => { delete vbufs[n]; throw e; });
+    return vbufs[n];
+  }
+  function vstop() { vgen++; vplaying.forEach(s => { try { s.stop(); } catch (e) { } }); vplaying = []; }
+  async function vplay(names) {
+    const c = vctxGet(); if (!c || c.state !== 'running') throw new Error('locked');
+    const g = vgen, bs = await Promise.all(names.map(vload));
+    for (const b of bs) {
+      if (g !== vgen) return;
+      await new Promise(res => {
+        const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination);
+        s.onended = () => { vplaying = vplaying.filter(x => x !== s); res(); };
+        vplaying.push(s); s.start();
+      });
+    }
+  }
   let skipRes = null, skipP = new Promise(r => { skipRes = r; });
   function skip() {
+    vstop();
     try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) { }
     const r = skipRes; skipP = new Promise(x => { skipRes = x; }); r();
   }
@@ -143,7 +187,9 @@
     const rate = Math.min(2, n.rate * rateMul);
     const minRead = Math.min(3000, 500 + text.length * 110 / rate);   // 至少留時間看泡泡
     const prev = interrupt ? Promise.resolve() : lastDone;
-    const canSpeak = enabled && 'speechSynthesis' in window;
+    const plan = enabled ? voPlan(id, text) : null;
+    if (plan && interrupt) { vstop(); try { speechSynthesis.cancel(); } catch (e) { } }
+    const canSpeak = enabled && !plan && 'speechSynthesis' in window;
     let u = null;
     if (canSpeak) {
       try {
@@ -156,9 +202,18 @@
       } catch (e) { u = null; }
     }
     const sp = skipP;
+    const ttsNow = () => {        // 音檔播不出來（例如還沒點過畫面）時，改用合成語音
+      if (!('speechSynthesis' in window)) return Promise.resolve();
+      try {
+        const v = new SpeechSynthesisUtterance(text); v.lang = 'zh-TW'; v.rate = rate;
+        const pv = pickVoice(n); if (pv.voice) v.voice = pv.voice; v.pitch = pv.real ? n.pitchReal : n.pitch;
+        return new Promise(res => { const t = setTimeout(res, Math.min(6500, 700 + text.length * 280 / rate) + 800); v.onend = v.onerror = () => { clearTimeout(t); res(); }; speechSynthesis.speak(v); });
+      } catch (e) { return Promise.resolve(); }
+    };
     lastDone = Promise.race([sp, prev.then(() => {
-      const read = new Promise(r => setTimeout(r, minRead));
-      if (!u) return read;
+      const read = new Promise(r => setTimeout(r, Math.min(minRead, 1200)));
+      if (plan) return Promise.all([read, vplay(plan).catch(() => ttsNow())]);
+      if (!u) return new Promise(r => setTimeout(r, minRead));
       const est = Math.min(6500, 700 + text.length * 280 / rate);
       const spoken = new Promise(res => {
         const t = setTimeout(res, est + 800);
@@ -313,5 +368,5 @@
     },
   };
 
-  window.YJAudio = { npcLine, speakAs, bgm, NPC, pick, setRate: m => { rateMul = m; }, waitSpeech: () => lastDone, skip, narrate, busy, whenQuiet };
+  window.YJAudio = { hasVO: (id, t) => !!voPlan(id, t), npcLine, speakAs, bgm, NPC, pick, setRate: m => { rateMul = m; }, waitSpeech: () => lastDone, skip, narrate, busy, whenQuiet };
 })();

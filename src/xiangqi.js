@@ -426,7 +426,7 @@
       const line = k === 1 ? '恭喜！你已經是銀家 1 級棋士，級位檢測全部完成！下一步可以挑戰切磋賽。'
         : promo.from == null ? `恭喜定級！你現在是銀家 ${k} 級，繼續往上挑戰吧！`
         : big ? `太厲害了！升上 ${k} 級，已經是${k <= 10 ? '進階' : '中級'}棋友了！` : `恭喜升上 ${k} 級，下一關是 ${k - 1} 級。`;
-      ctx.speak(host.who, line);
+      ctx.speak(host.who, big || promo.from == null ? line : '恭喜升級，繼續往下一關挑戰吧！');   // 一般晉級用固定句，方便真人配音
       promoHTML = `<div class="xq-promo ${big ? 'big' : ''}"><img src="assets/${host.av}.webp" alt=""><div><b>${host.n}</b><p>${line}</p></div></div>`;
     }
     const title = win ? (promo ? `🎉 晉升 ${k} 級！` : '🎉 你贏了！') : st.over === 'ai' ? '這盤電腦贏了' : '🤝 和棋';
@@ -566,7 +566,7 @@
     let promoHTML = '';
     if (promo) {
       const line = `恭喜！你已經勝過 ${Object.keys(d.ms.beat).length} 位歷代名家，晉升銀家象棋${DAN[promo]}！`;
-      setTimeout(() => ctx.speak('dong', line), 1800);
+      setTimeout(() => ctx.speak('dong', `恭喜！晉升銀家象棋${DAN[promo]}！`), 1800);
       promoHTML = `<div class="xq-promo big"><img src="assets/avdong.webp" alt=""><div><b>大東哥</b><p>${line}</p></div></div>`;
     }
     const why = st.over === 'draw' ? '雙方很久都沒吃子，算和棋' : st.check ? '將死' : '困斃（沒有棋可以走）';

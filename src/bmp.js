@@ -535,7 +535,7 @@
     if (res && res.promo) {
       const line = `恭喜！真人對弈積分達到 ${res.nr}，晉升銀家象棋${DAN_TXT[res.promo]}！`;
       promoHTML = `<div class="xq-promo big"><img src="assets/avdong.webp" alt=""><div><b>大東哥</b><p>${line}</p></div></div>`;
-      setTimeout(() => H.speak('dong', line), 1500);
+      setTimeout(() => H.speak('dong', `恭喜！晉升銀家象棋${DAN_TXT[res.promo]}！`), 1500);
     }
     const html = `<h2>${win ? '🎉 你贏了！' : draw ? '🤝 和棋' : '這盤輸了'}</h2><p class="m3-big">${esc(r.why)}・共 ${Math.ceil((t.moves || []).length / 2)} 回合</p>${promoHTML}
       ${res ? `<p class="go-prize">${res.delta ? `<i class="coin"></i> ${res.delta > 0 ? '+' : ''}${res.delta} 銀幣` : '籌碼退回'}</p><p class="label-sm">${GAMES[t.g].name}積分 ${res.nr}（${res.dr >= 0 ? '+' : ''}${res.dr}）</p>${res.extra}` : ''}`;
