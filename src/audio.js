@@ -150,7 +150,7 @@
     };
     return go(0);
   }
-  let vctx = null, vgen = 0; const vbufs = {}; let vplaying = [];
+  let vctx = null, vgen = 0, voOff = false;   // voOff：這個版本沒放音檔（例如預覽版）就全部改用合成語音 const vbufs = {}; let vplaying = [];
   function vctxGet() {
     if (!vctx) { try { vctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { vctx = null; } }
     if (vctx && vctx.state === 'suspended') vctx.resume().catch(() => { });
@@ -158,7 +158,7 @@
   }
   ['pointerdown', 'touchend', 'keydown'].forEach(ev => { try { document.addEventListener(ev, () => vctxGet(), { passive: true }); } catch (e) { } });
   function vload(n) {
-    if (!vbufs[n]) vbufs[n] = fetch('assets/vo/' + n + '.mp3').then(r => { if (!r.ok) throw new Error('vo'); return r.arrayBuffer(); })
+    if (!vbufs[n]) vbufs[n] = fetch('assets/vo/' + n + '.mp3').then(r => { if (!r.ok) { if (r.status === 404) voOff = true; throw new Error('vo'); } return r.arrayBuffer(); })
       .then(ab => new Promise((res, rej) => vctx.decodeAudioData(ab, res, rej))).catch(e => { delete vbufs[n]; throw e; });
     return vbufs[n];
   }
@@ -187,7 +187,7 @@
     const rate = Math.min(2, n.rate * rateMul);
     const minRead = Math.min(3000, 500 + text.length * 110 / rate);   // 至少留時間看泡泡
     const prev = interrupt ? Promise.resolve() : lastDone;
-    const plan = enabled ? voPlan(id, text) : null;
+    const plan = enabled && !voOff ? voPlan(id, text) : null;
     if (plan && interrupt) { vstop(); try { speechSynthesis.cancel(); } catch (e) { } }
     const canSpeak = enabled && !plan && 'speechSynthesis' in window;
     let u = null;
