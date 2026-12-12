@@ -454,7 +454,7 @@
     if (master) setBack('← 名家榜', () => { if (unfinished() && !confirm('這盤還沒下完，回名家榜的話這盤不算。確定嗎？')) return; masterList(); });
     else setBack('← 選關', () => { if (unfinished() && !confirm('這盤還沒下完，回選關的話這盤不算。確定嗎？')) return; chooser(); });
     draw(); hud();
-    if (master) { const M = MASTERS[master - 1]; ctx.speak(M.f ? 'ru' : 'li', `在下${M.name}，請多指教。`); }
+    if (master) { const M = MASTERS[master - 1]; ctx.speak(M.f ? 'mstf' : 'mst', `在下${M.name}，請多指教。`); }
     else ctx.speak(OPP.who, pick(LINES[OPP.who].start));
     if (me < 0) aiTurn();
   }
@@ -560,7 +560,7 @@
       if (nd > (d.dan || 0)) { promo = nd; d.dan = nd; }
     }
     if (prize) ctx.grant(prize);
-    ctx.speak(M.f ? 'ru' : 'li', win ? `${M.name}佩服，下得好！` : '承讓了，改日再來切磋。');
+    ctx.speak(M.f ? 'mstf' : 'mst', win ? `${M.name}佩服，下得好！` : '承讓了，改日再來切磋。');
     const extra = ctx.onEnd ? ctx.onEnd({ win, lv: 1, master: n, dan: promo }) : '';
     ctx.save(); hud();
     let promoHTML = '';

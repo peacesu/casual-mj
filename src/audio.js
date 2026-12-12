@@ -104,6 +104,8 @@
       dealIn: ['啊，放槍了', '唉呀，下一把再來'] },
   };
   const pick = a => a[Math.floor(Math.random() * a.length)];
+  // v63 象棋歷代名家（真人配音用；沒有錄音時沿用李伯伯／小如姐的合成聲）
+  NPC.mst = Object.assign({}, NPC.li, { name: '名家' }); NPC.mstf = Object.assign({}, NPC.ru, { name: '名家' });
 
   let zhVoices = [];
   let rateMul = 1;   // 一般模式語速加快
